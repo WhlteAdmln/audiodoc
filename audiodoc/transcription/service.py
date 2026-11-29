@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.work_queue import WorkQueue, await_worker, run_in_slot
-from audiodoc.config import settings
+from audiodoc.config import AUTO_LANGUAGE, settings
 from audiodoc.errors.messages import ERROR_MESSAGES
 from audiodoc.errors.transcription import (
     AudioTooLongError,
@@ -132,9 +132,10 @@ def _transcribe_sync(
         raise ModelNotReadyError from error
 
     audio = _decode_audio(path, deadline)
+    language = settings.WHISPER_LANGUAGE
     segments, info = model.transcribe(
         audio,
-        language=settings.WHISPER_LANGUAGE,
+        language=None if language == AUTO_LANGUAGE else language,
         beam_size=settings.WHISPER_BEAM_SIZE,
         vad_filter=True,
     )

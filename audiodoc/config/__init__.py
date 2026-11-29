@@ -2,6 +2,7 @@
 """Centralized application configuration and environment readers."""
 
 from audiodoc.config.settings import (
+    AUTO_LANGUAGE,
     ConfigError,
     Settings,
     get_settings,
@@ -12,6 +13,7 @@ from audiodoc.config.settings import (
 from audiodoc.env_readers import load_env_file
 
 __all__ = [
+    "AUTO_LANGUAGE",
     "ConfigError",
     "Settings",
     "get_settings",

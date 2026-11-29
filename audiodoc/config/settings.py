@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Application settings read from the environment."""
 
+import importlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
@@ -13,6 +14,8 @@ from audiodoc.env_readers import (
     get_int,
     resolve_home_path,
 )
+
+AUTO_LANGUAGE = "auto"
 
 
 class ConfigError(ValueError):
@@ -87,11 +90,31 @@ class _EnvironmentReader:
             self.errors.append(str(error))
             return default
 
+    def read_whisper_language(self, name: str, default: str) -> str:
+        """Return a Whisper language code or the automatic detection value."""
+        value = self.read_str(name, default, strip=True, lower=True)
+        if value == AUTO_LANGUAGE or value in _whisper_language_codes():
+            return value
+        self.errors.append(
+            f"Setting {name} must be a Whisper language code or {AUTO_LANGUAGE!r}."
+            f" Got: {self.environ.get(name, default)!r}"
+        )
+        return default
+
+
+@lru_cache(maxsize=1)
+def _whisper_language_codes() -> frozenset[str]:
+    """Return the language codes that faster-whisper accepts."""
+    tokenizer = importlib.import_module("faster_whisper.tokenizer")
+    # pylint: disable-next=protected-access  # faster-whisper has no public list
+    return frozenset(tokenizer._LANGUAGE_CODES)  # noqa: SLF001  # no public list
+
 
 def load_settings(environ: Mapping[str, str]) -> Settings:
     """Build settings from an environment mapping and collect validation errors."""
     reader = _EnvironmentReader(environ)
     read_str, read_bool, read_int = reader.read_str, reader.read_bool, reader.read_int
+    read_whisper_language = reader.read_whisper_language
     home = get_home_dir(environ)
     defaults = Settings(TEMP_DIR=str(home / "tmp"))
 
@@ -107,7 +130,9 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         WHISPER_CPU_THREADS=read_int(
             "WHISPER_CPU_THREADS", defaults.WHISPER_CPU_THREADS
         ),
-        WHISPER_LANGUAGE=read_str("WHISPER_LANGUAGE", defaults.WHISPER_LANGUAGE),
+        WHISPER_LANGUAGE=read_whisper_language(
+            "WHISPER_LANGUAGE", defaults.WHISPER_LANGUAGE
+        ),
         WHISPER_BEAM_SIZE=read_int("WHISPER_BEAM_SIZE", defaults.WHISPER_BEAM_SIZE),
         WHISPER_TIMEOUT=read_int("WHISPER_TIMEOUT", defaults.WHISPER_TIMEOUT),
         WHISPER_DEVICE=read_str(

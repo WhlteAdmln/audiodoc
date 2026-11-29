@@ -17,6 +17,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#201](https://github.com/WhlteAdmln/audiodoc/issues/201) The architecture document lists the invariants of the request and document pipelines with the test file that checks each of them.
 - [#229](https://github.com/WhlteAdmln/audiodoc/issues/229) A test checks that every subclass of `AppError` has a non-empty code and an HTTP error status.
 - [#228](https://github.com/WhlteAdmln/audiodoc/issues/228) A test checks that the document pipeline inspects the input, detects the format, validates ZIP containers and extracts the text in this order.
+- [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) `WHISPER_LANGUAGE=auto` lets Whisper detect the language of each recording.
 
 ### Changed
 
@@ -27,6 +28,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) An unsupported `WHISPER_LANGUAGE` fails the settings check at startup instead of every transcription, and the value is trimmed and lowercased.
 - [#235](https://github.com/WhlteAdmln/audiodoc/issues/235) The ZIP guard checks the size and compression of every member that carries data, whatever its name, and a DOCX table row wider than 256 cells is rejected.
 - [#234](https://github.com/WhlteAdmln/audiodoc/issues/234) A request to `/transcribe` or `/process-document` without a valid key is rejected before its body is read, and the requests in flight are bounded by the size of each work queue.
 - [#223](https://github.com/WhlteAdmln/audiodoc/issues/223) The project requires and pins `av` 18.1.1 instead of the yanked 18.1.0.
