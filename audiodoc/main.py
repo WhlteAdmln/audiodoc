@@ -88,6 +88,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         configured_settings.MAX_WAITING_DOCUMENTS,
         error_factory=ServerBusyError,
     )
+    # Each API admits no more requests, uploads included, than its queue holds.
+    app.state.transcription_uploads = WorkQueue(
+        configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS
+        + configured_settings.MAX_WAITING_TRANSCRIPTIONS,
+        0,
+        error_factory=ServerBusyError,
+    )
+    app.state.document_uploads = WorkQueue(
+        MAX_CONCURRENT_DOCUMENTS + configured_settings.MAX_WAITING_DOCUMENTS,
+        0,
+        error_factory=ServerBusyError,
+    )
     register_error_handlers(app)
     app.add_middleware(
         BodySizeLimitMiddleware,

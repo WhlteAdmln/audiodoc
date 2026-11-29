@@ -22,3 +22,13 @@ def get_transcription_queue(request: Request) -> WorkQueue:
 def get_document_queue(request: Request) -> WorkQueue:
     """Return the document queue owned by the request application."""
     return cast("WorkQueue", request.app.state.document_queue)
+
+
+def get_transcription_uploads(request: Request) -> WorkQueue:
+    """Return the queue that bounds transcription requests in flight."""
+    return cast("WorkQueue", request.app.state.transcription_uploads)
+
+
+def get_document_uploads(request: Request) -> WorkQueue:
+    """Return the queue that bounds document requests in flight."""
+    return cast("WorkQueue", request.app.state.document_uploads)

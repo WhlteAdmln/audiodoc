@@ -4,7 +4,7 @@
 import hmac
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import Header, HTTPException, Request
 
 from audiodoc.config import Settings, get_settings
 
@@ -59,11 +59,6 @@ def require_key(
             )
 
     return dependency
-
-
-def key_protected_router(get_expected: Callable[[Settings], str]) -> APIRouter:
-    """Create a router whose routes all require the key chosen from settings."""
-    return APIRouter(dependencies=[Depends(require_key(get_expected))])
 
 
 def check_security_settings(settings: Settings) -> None:

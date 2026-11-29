@@ -27,6 +27,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#234](https://github.com/WhlteAdmln/audiodoc/issues/234) A request to `/transcribe` or `/process-document` without a valid key is rejected before its body is read, and the requests in flight are bounded by the size of each work queue.
 - [#223](https://github.com/WhlteAdmln/audiodoc/issues/223) The project requires and pins `av` 18.1.1 instead of the yanked 18.1.0.
 - [#224](https://github.com/WhlteAdmln/audiodoc/issues/224) `make install-dev` installs `uv` and `make lock` runs it from the virtual environment, so no global `uv` is needed.
 - [#207](https://github.com/WhlteAdmln/audiodoc/issues/207) An XLSX row ends at its last non-empty cell instead of carrying empty separators up to the column cap.

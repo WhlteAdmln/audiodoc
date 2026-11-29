@@ -736,6 +736,20 @@ def test_sizes_document_queue_from_settings() -> None:
     assert actual == expected, "the document queue ignored its settings"
 
 
+def test_bounds_transcription_requests_in_flight_by_the_queue_size() -> None:
+    app = main_module.create_app(_queue_settings())
+    actual = measure_capacity(app.state.transcription_uploads)
+    expected = QueueCapacity(active=5, waiting=0)
+    assert actual == expected, "transcription uploads are not bounded by the queue"
+
+
+def test_bounds_document_requests_in_flight_by_the_queue_size() -> None:
+    app = main_module.create_app(_queue_settings())
+    actual = measure_capacity(app.state.document_uploads)
+    expected = QueueCapacity(active=MAX_CONCURRENT_DOCUMENTS + 1, waiting=0)
+    assert actual == expected, "document uploads are not bounded by the queue"
+
+
 @pytest.mark.parametrize(
     ("observation", "expected"),
     [

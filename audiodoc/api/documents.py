@@ -7,8 +7,8 @@ from typing import Annotated
 
 from fastapi import Depends, File, Form, UploadFile
 
-from audiodoc.api.auth import key_protected_router
-from audiodoc.api.dependencies import get_document_queue
+from audiodoc.api.admission import admitted_router
+from audiodoc.api.dependencies import get_document_queue, get_document_uploads
 from audiodoc.api.schemas import DocumentResponse, ErrorResponse
 from audiodoc.common.limited_upload import read_upload_limited
 from audiodoc.common.safe_log import log_safe
@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 
 PROCESSING_FAILED_DETAIL = "Document processing failed"
 
-router = key_protected_router(
-    lambda configured_settings: configured_settings.AUDIODOC_DOCUMENT_KEY
+router = admitted_router(
+    lambda configured_settings: configured_settings.AUDIODOC_DOCUMENT_KEY,
+    get_document_uploads,
 )
 
 
@@ -37,7 +38,7 @@ async def _process_upload(
     queue: WorkQueue,
 ) -> DocumentResult:
     """Read the upload inside a queue slot and run Document Engine on it."""
-    # Reserve admission before copying multipart data into application memory.
+    # The work slot is taken before the spooled upload is read into memory.
     async with queue.slot():
         data = await read_upload_limited(file, MAX_DOCUMENT_SIZE)
         logger.info(

@@ -26,9 +26,16 @@ def app_with_router(
         app.state.document_queue = document_queue
     if transcription_queue is not None:
         app.state.transcription_queue = transcription_queue
+    app.state.transcription_uploads = open_queue()
+    app.state.document_uploads = open_queue()
     register_error_handlers(app)
     app.include_router(router)
     return app
+
+
+def open_queue() -> WorkQueue:
+    """Return a work queue that admits one request at a time."""
+    return WorkQueue(workers=1, max_waiting=0, error_factory=ServerBusyError)
 
 
 def closed_queue() -> WorkQueue:
