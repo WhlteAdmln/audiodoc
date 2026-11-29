@@ -38,7 +38,7 @@ RUN apt-get update \
 COPY --from=builder /wheels /wheels
 COPY --from=builder /build/requirements-lock.txt /tmp/requirements-lock.txt
 
-RUN python -m pip install \
+RUN /opt/venv/bin/python -m pip install \
     --no-cache-dir \
     --no-index \
     --find-links=/wheels \
