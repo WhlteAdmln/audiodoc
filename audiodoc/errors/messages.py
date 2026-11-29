@@ -51,6 +51,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "unsupported_ocr_image_format": "Формат изображения не поддерживается для OCR",
     "invalid_pdf_page_size": "Размер страницы PDF некорректен",
     "pdf_page_too_large": "Страница PDF слишком велика для безопасного OCR",
+    "docx_table_row_too_wide": "Строка таблицы DOCX слишком широкая",
     "pdf_too_many_pages": "\u0412 PDF слишком много страниц",
 }
 

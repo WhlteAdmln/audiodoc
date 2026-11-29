@@ -8,9 +8,10 @@ MAX_DOCUMENT_PAGES = 500
 # Extraction output
 MAX_EXTRACTED_TEXT_LENGTH = 2_000_000
 
-# Tabular formats: protection against oversized and sparse ranges
+# Tabular formats and document tables: protection against oversized and sparse ranges
 MAX_SHEET_ROWS = 100_000
 MAX_SHEET_COLUMNS = 256
+MAX_TABLE_ROW_CELLS = 256
 
 # ZIP archives: DOCX, XLSX, PPTX, EPUB, ODT, ODS, ODP
 MAX_ARCHIVE_FILES = 100

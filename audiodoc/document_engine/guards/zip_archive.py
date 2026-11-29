@@ -81,9 +81,6 @@ def _validate_archive_entries(archive: zipfile.ZipFile) -> None:
     total_unpacked_size = 0
     for item in files:
         declared_size = _validate_archive_entry(item, total_unpacked_size)
-        if item.is_dir():
-            continue
-
         actual_size = _read_archive_member(
             archive,
             item,
@@ -120,9 +117,6 @@ def _validate_archive_entry(
     if item.filename.lower().endswith(".zip"):
         message = f"Nested ZIP archives are not allowed: {item.filename}"
         raise ValueError(message)
-
-    if item.is_dir():
-        return 0
 
     if item.file_size > MAX_ARCHIVE_FILE_SIZE:
         message = f"File inside archive is too large: {item.filename}"

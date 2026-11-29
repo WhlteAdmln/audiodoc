@@ -182,6 +182,28 @@ def test_rejects_member_with_declared_compression_ratio_over_the_limit() -> None
     assert message == expected, "a highly compressed member was accepted"
 
 
+def test_rejects_directory_named_member_over_the_compression_ratio() -> None:
+    archive = lying_zip(
+        [ZipMember("Pictures/a/", bytes(70000), compression=zipfile.ZIP_DEFLATED)]
+    )
+
+    message = _rejection(archive)
+
+    expected = "Suspicious compression ratio: Pictures/a/"
+    assert message == expected, "a directory-named member skipped the ratio check"
+
+
+def test_reads_data_of_a_directory_named_member() -> None:
+    archive = lying_zip(
+        [ZipMember("Медиа/кадры/", b"\x7f\x10payload-9", declared_file_size=0)]
+    )
+
+    message = _rejection(archive)
+
+    expected = "Declared file size does not match actual size: Медиа/кадры/"
+    assert message == expected, "the data of a directory-named member was not read"
+
+
 def test_rejects_member_larger_than_its_declared_size_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

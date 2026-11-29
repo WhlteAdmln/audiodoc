@@ -2,15 +2,43 @@
 
 """Tests for extractors docx."""
 
+import zipfile
 from io import BytesIO
 
+import pytest
 from docx import Document
 
 from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.docx import extract_docx
+from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
+from audiodoc.errors.documents import DocumentRejectedError
 from tests.support.builders import create_docx
+
+
+def _docx_with_spanned_cell(span: int, text: str) -> bytes:
+    document_part = "word/document.xml"
+    document = Document()
+    table = document.add_table(rows=1, cols=2)
+    merged = table.cell(0, 0).merge(table.cell(0, 1))
+    merged.text = text
+    saved = BytesIO()
+    document.save(saved)
+    output = BytesIO()
+    with (
+        zipfile.ZipFile(BytesIO(saved.getvalue())) as source,
+        zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target,
+    ):
+        for item in source.infolist():
+            data = source.read(item)
+            if item.filename == document_part:
+                data = data.replace(
+                    b'<w:gridSpan w:val="2"/>',
+                    f'<w:gridSpan w:val="{span}"/>'.encode(),
+                )
+            target.writestr(item, data)
+    return output.getvalue()
 
 
 def test_docx_extracts_paragraphs_and_table_cells() -> None:
@@ -76,3 +104,23 @@ def test_docx_skips_empty_content_and_truncates_table_rows() -> None:
     assert (text, budget.truncated) == expected, (
         "empty content was kept or the table row was not truncated"
     )
+
+
+def test_docx_rejects_a_table_row_wider_than_the_limit() -> None:
+    data = _docx_with_spanned_cell(2_000_000_000, "Überspannt")
+
+    with pytest.raises(DocumentRejectedError) as error:
+        extract_docx(data)
+
+    message = str(error.value)
+    expected_message = "Строка таблицы DOCX слишком широкая"
+    assert message == expected_message, "a table cell with a huge span must be rejected"
+
+
+def test_docx_repeats_a_spanned_cell_up_to_the_row_limit() -> None:
+    data = _docx_with_spanned_cell(MAX_TABLE_ROW_CELLS, "q7")
+
+    text = extract_docx(data)
+
+    expected = " | ".join(["q7"] * MAX_TABLE_ROW_CELLS)
+    assert text == expected, "a row at the width limit was not extracted"
