@@ -5,11 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from scripts.check_vendored import (
-    PACKAGE_VENDORED_FILES,
-    VENDORED_FILES,
-    VENDORED_HEADER,
-)
 from scripts.release_notes import extract_release_notes
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -23,10 +18,6 @@ def _release_entry(changelog: str, version: str) -> str:
     return changelog.split(f"## [{version}] - ", maxsplit=1)[1].split(
         "\n## [", maxsplit=1
     )[0]
-
-
-def _first_line(path: Path) -> str:
-    return path.read_text(encoding="utf-8").splitlines()[0]
 
 
 def test_extract_release_notes_selects_only_the_requested_version() -> None:
@@ -358,25 +349,6 @@ def test_sdist_manifest_includes_only_the_safe_environment_template() -> None:
     manifest = _read_project_file("MANIFEST.in").splitlines()
     expected_manifest = ["include .env.example", "exclude .env"]
     assert manifest == expected_manifest, "MANIFEST.in must ship only .env.example"
-
-
-def test_project_vendored_files_have_required_headers() -> None:
-    headers = {path: _first_line(ROOT_DIR / path) for path in VENDORED_FILES}
-    expected_headers = dict.fromkeys(VENDORED_FILES, VENDORED_HEADER)
-    assert headers == expected_headers, "every vendored file needs the shared header"
-
-
-def test_project_has_exactly_one_package_with_vendored_files() -> None:
-    package_files = sorted(ROOT_DIR.glob("*/log_filters.py"))
-    expected_count = 1
-    assert len(package_files) == expected_count, "exactly one package must vendor files"
-
-
-def test_package_vendored_files_have_required_headers() -> None:
-    package_dir = min(ROOT_DIR.glob("*/log_filters.py")).parent
-    headers = {name: _first_line(package_dir / name) for name in PACKAGE_VENDORED_FILES}
-    expected_headers = dict.fromkeys(PACKAGE_VENDORED_FILES, VENDORED_HEADER)
-    assert headers == expected_headers, "every package vendored file needs the header"
 
 
 def test_declares_project_version_031() -> None:

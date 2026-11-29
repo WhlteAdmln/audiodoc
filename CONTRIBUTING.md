@@ -31,15 +31,6 @@ On a pull request the `pr-size` CI job runs `scripts/report_pr_size.py --base HE
 
 SonarQube Cloud analyzes every pull request with automatic analysis and its GitHub App posts the quality gate result in the pull request; `.sonarcloud.properties` sets the analyzed sources (`audiodoc`, `scripts`), the tests (`tests`) and the Python versions. The quality profiles have every rule active, and the quality gate fails on any new issue, on an unreviewed security hotspot, on a rating worse than A and on any new duplicated line. Automatic analysis does not import coverage reports, so coverage stays enforced by pytest.
 
-## Files shared with bot-obormot
-
-`.editorconfig`, `.pre-commit-config.yaml`, `.github/renovate.json5`, `.markdownlint-cli2.yaml`, `AGENTS.md`, `CLAUDE.md`, `docs/development-principles.md`, `docs/development-principles.ru.md`,
-`scripts/build_release.sh`, `scripts/check_changelog.py`, `scripts/check_lock.py`, `scripts/check_test_layout.py`,
-`scripts/check_test_rules.py`, `scripts/check_vendored.py`, `scripts/coverage_gaps.py`, `scripts/docs_checks/code_paths.py`, `scripts/docs_checks/links.py`, `scripts/docs_checks/markdown.py`, `scripts/docs_checks/russian.py`, `scripts/report_pr_size.py`, `tests/unit/scripts/test_check_changelog.py`, `tests/unit/scripts/test_check_test_rules.py`, `tests/unit/scripts/test_check_vendored.py`, `tests/unit/scripts/test_report_pr_size.py`, `tests/unit/scripts/docs_checks/test_code_paths.py`, `tests/unit/scripts/docs_checks/test_links.py`, `tests/unit/scripts/docs_checks/test_markdown.py`, `tests/unit/scripts/docs_checks/test_russian.py`, `tests/unit/scripts/docs_checks/test_settings.py`, the `ruff`, `mypy` and `pylint` tables of `pyproject.toml`,
-`audiodoc/log_filters.py` and `audiodoc/env_readers.py` are copied into bot-obormot.
-audiodoc is the source of truth. After changing one of them, copy it to the bot repository
-and run `python scripts/check_vendored.py --other ../bot-obormot` in both repositories.
-
 ## Documentation checks
 
 `make docs-check` runs `scripts/check_docs.py`. It runs the changelog check and the modules of `scripts/docs_checks/`: `links.py` (local links and their anchors), `russian.py` (H2 section parity and Cyrillic text of `.ru.md` twins), `settings.py` (settings against `.env.example` and `docs/configuration.md`), `cli_commands.py` (documented CLI commands against the real parser), `code_paths.py` (paths under `audiodoc/`, `scripts/` and `tests/` named in the inline code of `README*.md`, `CONTRIBUTING*.md` and `docs/` exist), one project-specific check, and `markdown.py` (helpers the others share). Each module has its tests in `tests/unit/scripts/docs_checks/`.

@@ -1,4 +1,3 @@
-# VENDORED: keep identical in bot-obormot and audiodoc. Source of truth: audiodoc.
 # Copyright (c) 2026 Nikolai Zelensky
 """Shared environment-variable readers."""
 
@@ -10,8 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# The application name comes from the top-level package ("audiodoc" or
-# "bot_obormot"), so this module stays identical in both repositories.
+# The application name comes from the top-level package.
 _APP_NAME = __name__.partition(".")[0].replace("_", "-")
 HOME_VARIABLE = f"{_APP_NAME.upper().replace('-', '_')}_HOME"
 
@@ -19,8 +17,7 @@ HOME_VARIABLE = f"{_APP_NAME.upper().replace('-', '_')}_HOME"
 def get_home_dir(environ: Mapping[str, str] | None = None) -> Path:
     """Return the application home directory.
 
-    The directory comes from ``<APP>_HOME`` (``AUDIODOC_HOME`` or
-    ``BOT_OBORMOT_HOME``) and defaults to ``~/<app-name>``.
+    The directory comes from ``AUDIODOC_HOME`` and defaults to ``~/audiodoc``.
     """
     source = os.environ if environ is None else environ
     configured_home = source.get(HOME_VARIABLE, "").strip()
