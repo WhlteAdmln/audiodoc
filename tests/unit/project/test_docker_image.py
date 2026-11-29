@@ -39,6 +39,7 @@ def test_dockerfile_starts_with_the_runtime_base_argument() -> None:
         "--no-index",
         "--find-links=/wheels",
         "python -m venv /opt/venv",
+        "RUN /opt/venv/bin/python -m pip install",
     ],
 )
 def test_dockerfile_builds_a_multi_stage_offline_python_image(snippet: str) -> None:
