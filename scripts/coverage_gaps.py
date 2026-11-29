@@ -1,4 +1,3 @@
-# VENDORED: keep identical in bot-obormot and audiodoc. Source of truth: audiodoc.
 # Copyright (c) 2026 Nikolai Zelensky
 """Report the files with the lowest measured coverage."""
 

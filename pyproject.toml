@@ -1,4 +1,3 @@
-# VENDORED: keep identical in bot-obormot and audiodoc. Source of truth: audiodoc.
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"

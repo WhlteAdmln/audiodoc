@@ -80,9 +80,7 @@
     {
       "description": "Packages that parse untrusted input or serve the network: only patches are merged automatically.",
       "matchPackageNames": [
-        "aiogram",
         "aiohttp",
-        "aiosqlite",
         "av",
         "beautifulsoup4",
         "defusedxml",
