@@ -8,14 +8,15 @@ Document flow:
 
 1. `RequestIdMiddleware` validates or generates `X-Request-ID` and makes it available through a `contextvars.ContextVar`.
 2. `BodySizeLimitMiddleware` limits the whole request body before multipart parsing.
-3. `api/documents.py` validates the dedicated Bearer key, reserves a bounded queue slot before copying the upload, and reads the `file` field with the file-size limit.
-4. `document_engine/runner.py` sends synchronous extraction to a worker thread and keeps the slot until the worker has actually finished.
-5. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
-6. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
+3. `api/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
+4. `api/documents.py` reserves a bounded queue slot before copying the upload and reads the `file` field with the file-size limit.
+5. `document_engine/runner.py` sends synchronous extraction to a worker thread and keeps the slot until the worker has actually finished.
+6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
+7. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
 
 Audio flow:
 
-1. `api/transcribe.py` validates the separate Whisper key and model state.
+1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read; `api/transcribe.py` checks the model state.
 2. A bounded transcription queue reserves capacity before the upload is copied to a private temporary file.
 3. `transcription/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
@@ -173,3 +174,4 @@ Each rule below must hold for every request; the test file named after it checks
 - An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.
 - `/ready` needs no API key: `tests/unit/api/test_ready.py`.
 - Each POST route accepts only its own Bearer key, and startup fails closed without keys: `tests/unit/api/test_auth.py`.
+- A POST route rejects a missing key before it reads the body and bounds the requests in flight: `tests/unit/api/test_admission.py`.

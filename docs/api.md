@@ -17,7 +17,7 @@ Clients should use `code` for programmatic handling and may continue to display 
 | Code | Status | Endpoint | Meaning |
 | --- | ---: | --- | --- |
 | `internal_error` | 500 | Both processing endpoints | Unexpected internal failure |
-| `server_busy` | 503 | Both processing endpoints | The bounded work queue is full; `Retry-After: 30` is returned |
+| `server_busy` | 503 | Both processing endpoints | The bounded work queue is full, or as many requests as it holds are already in flight; `Retry-After: 30` is returned |
 | `document_rejected` | 400 | `/process-document` | The document cannot be processed |
 | `unsupported_format` | 400 | `/process-document` | The format is not supported |
 | `payload_too_large` | 413 | Both processing endpoints | The upload or processing payload exceeds its configured limit |
@@ -76,7 +76,7 @@ Response `200`:
 | Status | Meaning |
 | ---: | --- |
 | 400 | Audio is unreadable (`invalid_audio`) or exceeds `MAX_AUDIO_DURATION` (`audio_too_long`) |
-| 401 | Missing or invalid audio key |
+| 401 | Missing or invalid audio key; the request body is not read |
 | 413 | Upload exceeds `MAX_AUDIO_SIZE` (`payload_too_large`); early request-size rejections retain their existing response format |
 | 503 | Whisper model is not loaded (`model_not_ready`) or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
 | 504 | Transcription deadline elapsed (`transcription_timeout`) |
@@ -116,7 +116,7 @@ Response `200`:
 | Status | Meaning |
 | ---: | --- |
 | 400 | Empty, corrupt, prohibited XML, or unsupported document (`document_rejected`, `unsupported_format`) |
-| 401 | Missing or invalid document key |
+| 401 | Missing or invalid document key; the request body is not read |
 | 413 | Document processing payload exceeds its configured limit (`payload_too_large`); early request-size rejections retain their existing response format |
 | 503 | A required native dependency is missing (`dependency_missing`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
 | 504 | `DOCUMENT_PROCESSING_TIMEOUT` elapsed (`processing_timeout`) |

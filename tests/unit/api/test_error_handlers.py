@@ -196,6 +196,7 @@ def _upload_document(
     monkeypatch.setattr(documents, "process_document", process_document)
     app = FastAPI()
     app.state.document_queue = WorkQueue(1, 4, error_factory=ServerBusyError)
+    app.state.document_uploads = WorkQueue(5, 0, error_factory=ServerBusyError)
     register_error_handlers(app)
     app.include_router(documents.router)
     response = TestClient(app).post(

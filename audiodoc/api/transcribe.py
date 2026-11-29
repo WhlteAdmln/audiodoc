@@ -6,8 +6,12 @@ from typing import Annotated
 
 from fastapi import Depends, File, UploadFile
 
-from audiodoc.api.auth import key_protected_router
-from audiodoc.api.dependencies import get_model_holder, get_transcription_queue
+from audiodoc.api.admission import admitted_router
+from audiodoc.api.dependencies import (
+    get_model_holder,
+    get_transcription_queue,
+    get_transcription_uploads,
+)
 from audiodoc.api.schemas import ErrorResponse, TranscribeResponse
 from audiodoc.common.limited_upload import save_upload_limited
 from audiodoc.common.work_queue import WorkQueue
@@ -23,8 +27,9 @@ logger = logging.getLogger(__name__)
 MODEL_NOT_LOADED_DETAIL = "Whisper model is not loaded"
 TRANSCRIPTION_FAILED_DETAIL = "Transcription failed"
 
-router = key_protected_router(
-    lambda configured_settings: configured_settings.AUDIODOC_AUDIO_KEY
+router = admitted_router(
+    lambda configured_settings: configured_settings.AUDIODOC_AUDIO_KEY,
+    get_transcription_uploads,
 )
 
 
@@ -34,7 +39,7 @@ async def _transcribe_upload(
     configured_model_holder: ModelHolder,
 ) -> TranscriptionResult:
     """Copy the upload to private storage inside a queue slot and transcribe it."""
-    # Admission happens before the upload is copied to private storage.
+    # The work slot is taken before the spooled upload is copied to private storage.
     async with queue.slot():
         with temp_audio_file(file.filename or "audio") as file_path:
             await save_upload_limited(file, file_path, settings.MAX_AUDIO_SIZE)
