@@ -112,10 +112,9 @@ def test_docx_rejects_a_table_row_wider_than_the_limit() -> None:
     with pytest.raises(DocumentRejectedError) as error:
         extract_docx(data)
 
+    message = str(error.value)
     expected_message = "Строка таблицы DOCX слишком широкая"
-    assert str(error.value) == expected_message, (
-        "a table cell with a huge span must be rejected"
-    )
+    assert message == expected_message, "a table cell with a huge span must be rejected"
 
 
 def test_docx_repeats_a_spanned_cell_up_to_the_row_limit() -> None:
