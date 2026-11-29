@@ -43,6 +43,7 @@ def admitted_router(
             handle = super().get_route_handler()
 
             async def admit_then_handle(request: Request) -> Response:
+                """Check the key and take an upload slot, then read the body."""
                 await check_key(request, request.headers.get("authorization"))
                 async with get_uploads(request).slot():
                     return await handle(request)
