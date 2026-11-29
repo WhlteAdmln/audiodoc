@@ -43,7 +43,7 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 | `WHISPER_COMPUTE_TYPE` | `int8` | Compute type compatible with the selected device | `WHISPER_COMPUTE_TYPE=int8` |
 | `WHISPER_OFFLINE` | `false` | Loads only local model files and prevents model downloads | `WHISPER_OFFLINE=true` |
 | `WHISPER_CPU_THREADS` | `6` | CPU threads used by Whisper | `WHISPER_CPU_THREADS=6` |
-| `WHISPER_LANGUAGE` | `ru` | Language hint passed to transcription | `WHISPER_LANGUAGE=ru` |
+| `WHISPER_LANGUAGE` | `ru` | Language of the audio as a code that Whisper supports, such as `ru` or `en`, or `auto` to detect the language from the first 30 seconds; the value is trimmed and lowercased, and any other value fails at startup | `WHISPER_LANGUAGE=auto` |
 | `WHISPER_BEAM_SIZE` | `5` | Whisper beam size | `WHISPER_BEAM_SIZE=5` |
 | `WHISPER_TIMEOUT` | `180` | Timeout in seconds for the Whisper model operation | `WHISPER_TIMEOUT=180` |
 | `ENABLE_DOCS` | `false` | Enables `/docs` and `/openapi.json`; keep disabled on production deployments unless access is restricted | `ENABLE_DOCS=false` |

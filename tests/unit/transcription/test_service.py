@@ -221,6 +221,33 @@ def test_transcribe_file_returns_stripped_text_and_detected_language(
     assert actual == expected, "the result has the wrong text or language"
 
 
+def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "speech.wav"
+    path.write_bytes(create_wav())
+    captured: dict[str, object] = {}
+
+    def transcribe(_audio: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        return iter([]), SimpleNamespace(language="kk", duration=0.75)
+
+    configured_model_holder = loaded_model_holder(
+        SimpleNamespace(transcribe=transcribe)
+    )
+    monkeypatch.setattr(transcription_service.settings, "WHISPER_LANGUAGE", "auto")
+
+    asyncio.run(
+        transcription_service.transcribe_file(
+            path,
+            configured_model_holder=configured_model_holder,
+            queue=_test_queue(),
+        )
+    )
+
+    assert captured["language"] is None, "auto did not ask Whisper to detect"
+
+
 @pytest.mark.parametrize(
     "audio_data",
     [

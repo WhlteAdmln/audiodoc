@@ -385,6 +385,33 @@ def test_load_settings_rejects_each_invalid_boolean(name: str, raw: str) -> None
     assert caught.value.errors == expected, f"{name}={raw!r} was accepted"
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(" EN", "en"), ("de\t", "de"), ("Auto ", "auto"), ("haw", "haw")],
+)
+def test_load_settings_normalizes_a_whisper_language(raw: str, expected: str) -> None:
+    environ = {"WHISPER_LANGUAGE": raw}
+
+    loaded = load_settings(environ)
+
+    assert expected == loaded.WHISPER_LANGUAGE, f"{raw!r} was not normalized"
+
+
+@pytest.mark.parametrize("raw", ["", "  ", "xx", "russian", "r u", "ru,en"])
+def test_load_settings_rejects_an_unsupported_whisper_language(raw: str) -> None:
+    environ = {"WHISPER_LANGUAGE": raw}
+
+    with pytest.raises(ConfigError, match=r".") as caught:
+        load_settings(environ)
+
+    message = (
+        "Setting WHISPER_LANGUAGE must be a Whisper language code or 'auto'."
+        f" Got: {raw!r}"
+    )
+    expected = (message,)
+    assert caught.value.errors == expected, f"WHISPER_LANGUAGE={raw!r} was accepted"
+
+
 def test_load_settings_collects_all_errors() -> None:
     environ = {
         "WHISPER_CPU_THREADS": "invalid",
