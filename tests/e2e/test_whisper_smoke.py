@@ -4,12 +4,13 @@
 import asyncio
 import re
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from audiodoc.common.work_queue import WorkQueue
-from audiodoc.config import settings
+from audiodoc.config import get_settings
 from audiodoc.transcription.model import ModelHolder
 from audiodoc.transcription.service import transcribe_file
 
@@ -62,26 +63,29 @@ def test_real_tiny_whisper_transcribes_generated_speech(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 
-    monkeypatch.setattr(settings, "WHISPER_MODEL_SIZE", "tiny")
-    monkeypatch.setattr(settings, "WHISPER_MODEL_PATH", "")
-    monkeypatch.setattr(settings, "WHISPER_LANGUAGE", "en")
-    monkeypatch.setattr(settings, "WHISPER_DEVICE", "cpu")
-    monkeypatch.setattr(settings, "WHISPER_COMPUTE_TYPE", "int8")
-    monkeypatch.setattr(settings, "WHISPER_CPU_THREADS", 2)
-    monkeypatch.setattr(settings, "WHISPER_OFFLINE", True)
+    configured_settings = replace(
+        get_settings(),
+        WHISPER_MODEL_SIZE="tiny",
+        WHISPER_MODEL_PATH="",
+        WHISPER_LANGUAGE="en",
+        WHISPER_DEVICE="cpu",
+        WHISPER_COMPUTE_TYPE="int8",
+        WHISPER_CPU_THREADS=2,
+        WHISPER_OFFLINE=True,
+    )
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
 
-    configured_model_holder = ModelHolder(settings)
+    configured_model_holder = ModelHolder(configured_settings)
     configured_model_holder.load()
     transcription = asyncio.run(
         transcribe_file(
             speech_audio,
             queue=WorkQueue(
-                settings.MAX_CONCURRENT_TRANSCRIPTIONS,
-                settings.MAX_WAITING_TRANSCRIPTIONS,
+                configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
+                configured_settings.MAX_WAITING_TRANSCRIPTIONS,
             ),
             configured_model_holder=configured_model_holder,
-            configured_settings=settings,
+            configured_settings=configured_settings,
         )
     )
     recognized_text = " ".join(re.findall(r"[a-z]+", transcription["text"].casefold()))

@@ -10,14 +10,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from audiodoc.config import Settings
-from audiodoc.env_readers import get_home_dir, resolve_home_path
+from audiodoc.env_readers import get_home_dir, resolve_temp_dir
 
 
 def temp_dir(configured_settings: Settings) -> Path:
     """Return the private temporary audio directory from the given settings."""
-    home = get_home_dir()
-    configured = (configured_settings.TEMP_DIR or "").strip()
-    return resolve_home_path(configured, home) if configured else home / "tmp"
+    return resolve_temp_dir(get_home_dir(), configured_settings.TEMP_DIR or "")
 
 
 STALE_AFTER_SECONDS = 3600

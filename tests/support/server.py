@@ -7,14 +7,14 @@ import socket
 import threading
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import pytest
 import uvicorn
 
 from audiodoc.api.middleware import BodySizeLimitMiddleware
-from audiodoc.config import Settings, settings
+from audiodoc.config import Settings, get_settings
 from audiodoc.main import create_app
 from audiodoc.transcription import model as model_module
 
@@ -77,19 +77,20 @@ class _FakeWhisperModel:
         return iter((_FakeSegment(),)), _FakeInfo()
 
 
-def _configure_live_server_settings(
-    options: LiveServerOptions,
-    monkeypatch: pytest.MonkeyPatch,
-    temp_dir: Path,
-) -> None:
-    """Configure isolated application settings for a live test."""
-    monkeypatch.setattr(settings, "AUDIODOC_AUDIO_KEY", options.whisper_api_key)
-    monkeypatch.setattr(settings, "AUDIODOC_DOCUMENT_KEY", options.document_api_key)
-    monkeypatch.setattr(
-        settings, "ALLOW_UNAUTHENTICATED", options.allow_unauthenticated
+def _live_server_settings(options: LiveServerOptions, temp_dir: Path) -> Settings:
+    """Return isolated application settings for a live test."""
+    return replace(
+        get_settings(),
+        AUDIODOC_AUDIO_KEY=options.whisper_api_key,
+        AUDIODOC_DOCUMENT_KEY=options.document_api_key,
+        ALLOW_UNAUTHENTICATED=options.allow_unauthenticated,
+        ENABLE_DOCS=options.enable_docs,
+        TEMP_DIR=str(temp_dir),
     )
-    monkeypatch.setattr(settings, "ENABLE_DOCS", options.enable_docs)
-    monkeypatch.setattr(settings, "TEMP_DIR", str(temp_dir))
+
+
+def _use_fake_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the Whisper model factory with a fast fake."""
 
     def build_fake_model(
         _configured_settings: Settings | None,
@@ -99,9 +100,11 @@ def _configure_live_server_settings(
     monkeypatch.setattr(model_module, "_build_model", build_fake_model)
 
 
-def _create_live_application(options: LiveServerOptions) -> FastAPI:
+def _create_live_application(
+    options: LiveServerOptions, configured_settings: Settings
+) -> FastAPI:
     """Create the application with optional test-specific body limits."""
-    application = create_app()
+    application = create_app(configured_settings)
     if options.max_body_size is not None:
         middleware = next(
             (
@@ -152,7 +155,8 @@ def fixture_live_server(
     if not isinstance(options, LiveServerOptions):
         raise TypeError
 
-    _configure_live_server_settings(options, monkeypatch, tmp_path)
+    _use_fake_model(monkeypatch)
+    configured_settings = _live_server_settings(options, tmp_path)
 
     whisper_api_key = options.whisper_api_key
     document_api_key = options.document_api_key
@@ -166,7 +170,7 @@ def fixture_live_server(
         port = listener.getsockname()[1]
 
         config = uvicorn.Config(
-            app=_create_live_application(options),
+            app=_create_live_application(options, configured_settings),
             host=host,
             port=port,
             lifespan="on",

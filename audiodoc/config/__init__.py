@@ -8,7 +8,6 @@ from audiodoc.config.settings import (
     get_settings,
     load_settings,
     reset_settings_cache,
-    settings,
 )
 from audiodoc.env_readers import load_env_file
 
@@ -20,5 +19,4 @@ __all__ = [
     "load_env_file",
     "load_settings",
     "reset_settings_cache",
-    "settings",
 ]

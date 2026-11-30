@@ -7,7 +7,11 @@ from hypothesis import strategies as st
 
 from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import StopReason, TextBudget
-from audiodoc.document_engine.extractors.base import ExtractContext, add_rows
+from audiodoc.document_engine.extractors.base import (
+    ExtractContext,
+    add_chunk,
+    add_rows,
+)
 
 
 @given(
@@ -51,3 +55,19 @@ def test_add_rows_keeps_a_sheet_that_ends_at_the_cap_complete() -> None:
     add_rows([], context, rows, str, max_rows=2)
 
     assert context.budget.truncated is False, "a sheet within the cap was truncated"
+
+
+def test_add_chunk_reports_a_budget_cut_by_the_chunk() -> None:
+    context = ExtractContext(TextBudget(6), Deadline(31))
+
+    truncated = add_chunk([], context, "Abschnitt-9")
+
+    assert truncated is True, "a cut chunk did not report the truncation"
+
+
+def test_add_chunk_reports_no_cut_for_a_chunk_that_fits() -> None:
+    context = ExtractContext(TextBudget(40), Deadline(17))
+
+    truncated = add_chunk([], context, "глава 3")
+
+    assert truncated is False, "a fitting chunk reported a truncation"

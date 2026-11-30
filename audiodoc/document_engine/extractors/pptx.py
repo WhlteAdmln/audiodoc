@@ -43,18 +43,17 @@ def _extract_slide_text(
     result: list[str],
 ) -> bool:
     ctx.check()
-    add_chunk(
+    if add_chunk(
         result,
         ctx,
         EXTRACTION_MESSAGES["pptx_slide_label"].format(slide_number=slide_number),
-    )
-    if ctx.budget.is_truncated():
+    ):
         return True
 
     for shape in _iter_shapes(slide.shapes):
         ctx.check()
         _extract_shape_text(shape, ctx, result)
-        if ctx.budget.is_truncated():
+        if ctx.budget.truncated:
             return True
 
     return False
@@ -84,12 +83,10 @@ def _extract_shape_text(
         if text:
             add_chunk(result, ctx, text)
 
-    if shape.has_table and not ctx.budget.is_truncated():
+    if shape.has_table and not ctx.budget.truncated:
         table_shape: GraphicFrame = cast("GraphicFrame", shape)
         for row in table_shape.table.rows:
             ctx.check()
             line = " | ".join(cell.text.strip() for cell in row.cells)
-            if line:
-                add_chunk(result, ctx, line)
-            if ctx.budget.is_truncated():
+            if line and add_chunk(result, ctx, line):
                 break

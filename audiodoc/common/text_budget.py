@@ -8,6 +8,8 @@ It records the first reason that stopped the extraction.
 
 from enum import StrEnum
 
+from audiodoc.common.validation import is_integer
+
 
 class StopReason(StrEnum):
     """Why an extraction stopped before the end of its source."""
@@ -56,7 +58,7 @@ class TextBudget:
 
     def __init__(self, limit: int) -> None:
         """Create a budget with a positive maximum number of output characters."""
-        if isinstance(limit, bool) or not _is_integer(limit) or limit < 1:
+        if not is_integer(limit) or limit < 1:
             raise _InvalidTextBudgetLimitError
         self.limit = limit
         self.used = 0
@@ -105,11 +107,7 @@ class TextBudget:
         """
         if not isinstance(text, str):
             raise _InvalidTextChunkTypeError
-        if (
-            isinstance(separator_length, bool)
-            or not _is_integer(separator_length)
-            or separator_length < 0
-        ):
+        if not is_integer(separator_length) or separator_length < 0:
             raise _InvalidSeparatorLengthError
         if not text:
             return ""
@@ -131,14 +129,6 @@ class TextBudget:
             self._stop(StopReason.TEXT_LIMIT)
         return piece
 
-    def is_truncated(self) -> bool:
-        """Return the current truncation state."""
-        return self.truncated
-
     def _stop(self, reason: StopReason) -> None:
         if self._stop_reason is StopReason.NONE:
             self._stop_reason = reason
-
-
-def _is_integer(value: object) -> bool:
-    return isinstance(value, int)

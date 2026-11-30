@@ -16,7 +16,13 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from typing import Literal
 
-from audiodoc.env_readers import get_bool, get_home_dir, resolve_home_path
+from audiodoc.env_readers import (
+    get_bool,
+    get_home_dir,
+    read_host,
+    resolve_temp_dir,
+    split_keys,
+)
 
 MAX_PORT = 65_535
 HEALTH_PROBE_TIMEOUT_SECONDS = 2.0
@@ -91,8 +97,7 @@ def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
 
 def _key_values(environ: Mapping[str, str], name: str) -> set[str]:
     """Read comma-separated API keys from one environment variable."""
-    value = environ.get(name, "")
-    return {item.strip() for item in value.split(",") if item.strip()}
+    return set(split_keys(environ.get(name, "")))
 
 
 def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
@@ -172,7 +177,7 @@ def binds_all_interfaces(host: str) -> bool:
 
 def check_bind_address(environ: Mapping[str, str]) -> DiagnosticCheck:
     """Warn when the server is configured to bind on every network interface."""
-    host = (environ.get("AUDIODOC_HOST", "127.0.0.1").strip()) or "127.0.0.1"
+    host = read_host(environ)
     if binds_all_interfaces(host):
         return DiagnosticCheck(
             "Bind address",
@@ -191,10 +196,8 @@ def _probe_writable(directory: Path) -> None:
 
 def check_temp_directory(environ: Mapping[str, str]) -> DiagnosticCheck:
     """Check that the configured temporary directory can accept writes."""
-    home = get_home_dir(environ)
-    configured_path = environ.get("BACKEND_TEMP_DIR", "").strip()
-    directory = (
-        resolve_home_path(configured_path, home) if configured_path else home / "tmp"
+    directory = resolve_temp_dir(
+        get_home_dir(environ), environ.get("BACKEND_TEMP_DIR", "")
     )
     try:
         _probe_writable(directory)
@@ -248,7 +251,7 @@ def _serves_audiodoc_health(host: str, port: int) -> bool:
 
 def check_port(environ: Mapping[str, str]) -> DiagnosticCheck:
     """Check that the configured server TCP port is available."""
-    host = (environ.get("AUDIODOC_HOST", "127.0.0.1").strip()) or "127.0.0.1"
+    host = read_host(environ)
     raw_port = environ.get("AUDIODOC_PORT", "8000").strip()
     try:
         port = int(raw_port)

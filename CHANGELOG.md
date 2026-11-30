@@ -27,6 +27,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#202](https://github.com/WhlteAdmln/audiodoc/issues/202) The Docker base images are pinned by digest, so the same commit is always built on the same base.
 - [#199](https://github.com/WhlteAdmln/audiodoc/issues/199) Document extraction records whether the text limit or the page limit stopped it and logs that reason with the format.
 - [#243](https://github.com/WhlteAdmln/audiodoc/issues/243) The transcription endpoint, the transcription service and the temporary audio files use the settings passed to `create_app` instead of the process settings.
+- [#244](https://github.com/WhlteAdmln/audiodoc/issues/244) Repeated helpers have one implementation each, and the settings proxy, `WorkQueue.waiting` and other production code that only tests used are removed.
 
 ### Fixed
 

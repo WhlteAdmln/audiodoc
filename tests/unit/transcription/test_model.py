@@ -8,7 +8,7 @@ from types import ModuleType
 import pytest
 
 import audiodoc.transcription.model as model_module
-from audiodoc.config import settings
+from audiodoc.config import Settings
 
 
 def test_whisper_model_factory_uses_configurable_device_and_offline_options(
@@ -24,14 +24,16 @@ def test_whisper_model_factory_uses_configurable_device_and_offline_options(
     fake_module = ModuleType("faster_whisper")
     fake_module.WhisperModel = fake_whisper_model
     monkeypatch.setitem(sys.modules, "faster_whisper", fake_module)
-    monkeypatch.setattr(settings, "WHISPER_MODEL_SIZE", "small")
-    monkeypatch.setattr(settings, "WHISPER_MODEL_PATH", "/opt/models/whisper-small")
-    monkeypatch.setattr(settings, "WHISPER_DEVICE", "cuda")
-    monkeypatch.setattr(settings, "WHISPER_COMPUTE_TYPE", "float16")
-    monkeypatch.setattr(settings, "WHISPER_CPU_THREADS", 6)
-    monkeypatch.setattr(settings, "WHISPER_OFFLINE", True)
+    configured_settings = Settings(
+        WHISPER_MODEL_SIZE="small",
+        WHISPER_MODEL_PATH="/opt/models/whisper-small",
+        WHISPER_DEVICE="cuda",
+        WHISPER_COMPUTE_TYPE="float16",
+        WHISPER_CPU_THREADS=6,
+        WHISPER_OFFLINE=True,
+    )
 
-    model_module.ModelHolder().load()
+    model_module.ModelHolder(configured_settings).load()
 
     expected_options = {
         "model_path": "/opt/models/whisper-small",

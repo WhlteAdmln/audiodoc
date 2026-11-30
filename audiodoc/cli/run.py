@@ -10,6 +10,7 @@ import uvicorn
 
 from audiodoc.cli.parser import parse_port
 from audiodoc.config import ConfigError, load_env_file, load_settings
+from audiodoc.env_readers import read_host
 from audiodoc.logging_setup import configure_logging, split_secrets
 from audiodoc.system_diagnostics import binds_all_interfaces
 
@@ -32,9 +33,7 @@ def _run_server(host: str | None, port: int | None, env_file: Path | None) -> No
     """Load configuration, configure logging, and start Uvicorn."""
     load_env_file(env_file)
     configured_settings = load_settings(os.environ)
-    resolved_host = (
-        host or os.environ.get("AUDIODOC_HOST", "127.0.0.1").strip()
-    ) or "127.0.0.1"
+    resolved_host = host or read_host(os.environ)
     if port is None:
         try:
             resolved_port = parse_port(os.environ.get("AUDIODOC_PORT", "8000"))

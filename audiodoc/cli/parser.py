@@ -4,6 +4,7 @@
 import argparse
 from pathlib import Path
 
+from audiodoc.env_readers import DEFAULT_HOST
 from audiodoc.service import SYSTEM_MODE, USER_MODE
 from audiodoc.transcription.model_revisions import MODEL_REVISIONS
 
@@ -68,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser.add_argument("--model", choices=SUPPORTED_MODEL_NAMES, default="small")
     init_parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     init_parser.add_argument("--compute-type", type=_parse_compute_type)
-    init_parser.add_argument("--host", type=_parse_host, default="127.0.0.1")
+    init_parser.add_argument("--host", type=_parse_host, default=DEFAULT_HOST)
     init_parser.add_argument("--port", type=parse_port, default=8000)
     init_parser.add_argument("--force", action="store_true")
 

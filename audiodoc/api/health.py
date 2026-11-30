@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from audiodoc.api.dependencies import get_model_holder
-from audiodoc.config import settings
+from audiodoc.config import Settings, get_settings
 from audiodoc.transcription.model import ModelHolder
 
 router = APIRouter()
@@ -24,7 +24,9 @@ async def health(
         A JSON-compatible status object. This endpoint requires no API key.
 
     """
-    configured_settings = getattr(request.app.state, "settings", settings)
+    configured_settings: Settings | None = getattr(request.app.state, "settings", None)
+    if configured_settings is None:
+        configured_settings = get_settings()
     configured_path = configured_settings.WHISPER_MODEL_PATH
     model_name = (
         Path(configured_path).name

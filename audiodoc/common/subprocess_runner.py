@@ -10,6 +10,8 @@ import threading
 from contextlib import suppress
 from typing import IO, cast
 
+from audiodoc.common.validation import is_integer
+
 MAX_SUBPROCESS_OUTPUT = 20 * 1024 * 1024
 MAX_STDERR_PREVIEW = 4096
 POSIX_OS_NAME = "posix"
@@ -79,7 +81,7 @@ def _validate_run_limited_args(
     timeout_value = float(timeout)
     if not math.isfinite(timeout_value) or timeout_value <= 0:
         raise _InvalidSubprocessTimeoutError
-    if isinstance(max_output, bool) or not _is_integer(max_output) or max_output < 0:
+    if not is_integer(max_output) or max_output < 0:
         raise _InvalidSubprocessOutputLimitError
     return timeout_value
 
@@ -169,7 +171,3 @@ def run_limited(
         stderr_file.seek(0)
         stderr_preview = stderr_file.read(MAX_STDERR_PREVIEW)
         return int(process.returncode or 0), output, stderr_preview
-
-
-def _is_integer(value: object) -> bool:
-    return isinstance(value, int)

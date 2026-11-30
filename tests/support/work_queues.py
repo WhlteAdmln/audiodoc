@@ -15,24 +15,28 @@ class QueueCapacity:
     waiting: int
 
 
-async def _hold_slot(queue: WorkQueue, release: asyncio.Event) -> None:
+async def _hold_slot(
+    queue: WorkQueue, release: asyncio.Event, entered: list[None]
+) -> None:
     async with queue.slot():
+        entered.append(None)
         await release.wait()
 
 
 async def _measure(queue: WorkQueue, attempts: int) -> QueueCapacity:
     release = asyncio.Event()
     admitted: list[asyncio.Task[None]] = []
+    entered: list[None] = []
     for _ in range(attempts):
-        task = asyncio.create_task(_hold_slot(queue, release))
+        task = asyncio.create_task(_hold_slot(queue, release, entered))
         await asyncio.sleep(0)
         if task.done():
             task.exception()
             break
         admitted.append(task)
     capacity = QueueCapacity(
-        active=len(admitted) - queue.waiting,
-        waiting=queue.waiting,
+        active=len(entered),
+        waiting=len(admitted) - len(entered),
     )
     release.set()
     await asyncio.gather(*admitted)

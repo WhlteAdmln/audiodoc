@@ -5,6 +5,7 @@ import logging
 
 from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.common.validation import is_integer
 from audiodoc.document_engine.detection import detect_format
 from audiodoc.document_engine.extractors import REGISTRY
 from audiodoc.document_engine.extractors.base import ExtractContext
@@ -124,8 +125,7 @@ def _run_extraction(
 def _get_text_limit(max_characters: int | None) -> int:
     if max_characters is not None:
         if (
-            isinstance(max_characters, bool)
-            or not _is_integer(max_characters)
+            not is_integer(max_characters)
             or not 1 <= max_characters <= MAX_EXTRACTED_TEXT_LENGTH
         ):
             raise _InvalidTextLimitError
@@ -165,7 +165,3 @@ def _extract_document_text(
     except Exception as error:
         logger.exception("Document extractor failed: format=%s", filetype)
         raise _DocumentExtractionFailedError from error
-
-
-def _is_integer(value: object) -> bool:
-    return isinstance(value, int)
