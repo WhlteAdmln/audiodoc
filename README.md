@@ -1,8 +1,8 @@
 # audiodoc
 
-Backend for a Telegram bot: Whisper audio transcription and document text extraction.
+A standalone HTTP service for Whisper audio transcription and document text extraction.
 
-A standalone FastAPI service. It exposes `/transcribe` for audio and `/process-document` for document text. The bot remains an HTTP client; image, animation, and video processing stay on the bot side.
+A FastAPI service with a versioned HTTP contract. It exposes `/transcribe` for audio and `/process-document` for document text to any client that follows the [HTTP API](docs/api.md).
 
 ## Features
 
@@ -12,7 +12,7 @@ A standalone FastAPI service. It exposes `/transcribe` for audio and `/process-d
 - Bounded upload sizes, processing time, extracted text, and work queues.
 - Dependency diagnostics at `/ready`, request correlation with `X-Request-ID`, and log-secret redaction.
 
-Legacy Office formats (`.doc`, `.xls`, `.ppt`) and standalone images are unsupported. Image, animation, and video handling belongs to the bot.
+Legacy Office formats (`.doc`, `.xls`, `.ppt`) and standalone images are unsupported. Image, animation, and video processing are outside this service.
 
 ## Requirements
 
@@ -66,7 +66,7 @@ chmod 600 .env
 
 ## Configuration
 
-Set different, long random values for `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY`, using ASCII characters only (the service refuses to start with a non-ASCII key); keep `ALLOW_UNAUTHENTICATED=false` outside local development. Generate a key with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. See [Configuration](docs/configuration.md) for every setting, defaults, examples, and the `audiodoc pair` command. See the [bot connection guide](docs/connecting-the-bot.md) for bot-side settings.
+Set different, long random values for `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY`, using ASCII characters only (the service refuses to start with a non-ASCII key); keep `ALLOW_UNAUTHENTICATED=false` outside local development. Generate a key with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. See [Configuration](docs/configuration.md) for every setting, defaults, examples, and the `audiodoc pair` command. See [Connecting a client](docs/connecting-a-client.md) for the values a client needs.
 
 ## Run and verify
 
@@ -94,6 +94,6 @@ The first command runs the contract and unit tests, as `make test` does; a bare 
 
 - [Architecture](docs/architecture.md) · [Архитектура](docs/architecture.ru.md)
 - [HTTP API](docs/api.md) · [Configuration](docs/configuration.md)
-- [Telegram bot connection](docs/connecting-the-bot.md)
+- [Connecting a client](docs/connecting-a-client.md)
 - [Operations and production deployment](docs/operations.md)
 - [Adding a format](docs/adding-a-format.md) · [Security checklist](docs/security-checklist.md)

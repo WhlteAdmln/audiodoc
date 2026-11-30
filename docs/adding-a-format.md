@@ -1,6 +1,6 @@
 # Adding a document format
 
-Keep the detector, extractor registry, limits, tests, and public documentation in sync. Do not change the existing HTTP response fields used by the Telegram bot.
+Keep the detector, extractor registry, limits, tests, and public documentation in sync. Do not change the existing HTTP response fields of the [API contract](api.md#contract-version-and-compatibility).
 
 1. **Register detection.** In `audiodoc/document_engine/detection/formats.py`, add the format code and extension. Add a signature in `signatures.py` when the format has a reliable one. Preserve the detector's ordering and existing image rejection behavior.
 2. **Create an extractor.** Add `audiodoc/document_engine/extractors/<name>.py` with a typed public function following the current extractor contract. It receives raw bytes and `ExtractContext`, adds output through `ctx.budget.add(...)`, exits when `ctx.budget.exhausted` is true, and checks `ctx.deadline.check()` inside potentially long loops. Validate containers before passing data to third-party parsers.
