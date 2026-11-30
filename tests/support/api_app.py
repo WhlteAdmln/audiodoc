@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 
 from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.common.work_queue import WorkQueue
+from audiodoc.config import get_settings
 from audiodoc.errors.base import ServerBusyError
 from audiodoc.transcription.model import ModelHolder
 
@@ -20,6 +21,7 @@ def app_with_router(
 ) -> FastAPI:
     """Build an app with the router, error handlers and the given state."""
     app = FastAPI()
+    app.state.settings = get_settings()
     if model_holder is not None:
         app.state.model_holder = model_holder
     if document_queue is not None:

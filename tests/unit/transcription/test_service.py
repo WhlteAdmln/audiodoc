@@ -17,6 +17,7 @@ import pytest
 import audiodoc.transcription.service as transcription_service
 from audiodoc.common import deadline as deadline_module
 from audiodoc.common.work_queue import WorkQueue
+from audiodoc.config import Settings
 from audiodoc.errors.transcription import (
     AudioTooLongError,
     InvalidAudioError,
@@ -67,6 +68,7 @@ def test_transcribe_file_runs_model_in_worker_thread(tmp_path: Path) -> None:
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
+            configured_settings=Settings(),
             queue=_test_queue(),
         )
     )
@@ -77,7 +79,7 @@ def test_transcribe_file_runs_model_in_worker_thread(tmp_path: Path) -> None:
 
 
 def test_transcribe_file_rejects_audio_over_duration_before_iterating_segments(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "audio.ogg"
     path.write_bytes(create_wav())
@@ -92,19 +94,20 @@ def test_transcribe_file_rejects_audio_over_duration_before_iterating_segments(
     too_long_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(too_long_model)
-    monkeypatch.setattr(transcription_service.settings, "MAX_AUDIO_DURATION", 600)
+    configured_settings = Settings(MAX_AUDIO_DURATION=450)
 
     with pytest.raises(AudioTooLongError) as error:
         asyncio.run(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=configured_settings,
                 queue=_test_queue(),
             )
         )
 
     expected_public_message = (
-        "Аудио слишком длинное. Максимальная длительность: 600 \u0441."
+        "Аудио слишком длинное. Максимальная длительность: 450 \u0441."
     )
     assert error.value.public_message == expected_public_message, (
         "the duration limit was not reported"
@@ -121,6 +124,7 @@ def test_transcribe_file_reports_model_not_ready(tmp_path: Path) -> None:
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=Settings(),
                 queue=_test_queue(),
             )
         )
@@ -134,6 +138,7 @@ def test_transcribe_file_requires_model_holder(tmp_path: Path) -> None:
         # pylint: disable-next=missing-kwoa  # the call omits it on purpose
         transcription_service.transcribe_file(
             tmp_path / "audio.ogg",
+            configured_settings=Settings(),
             queue=_test_queue(),
         )
 
@@ -157,7 +162,6 @@ def fixture_decoding_settings(
 def fixture_decoded_run(
     decoding_settings: tuple[Callable[[], bytes], str, int],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> SimpleNamespace:
     """Transcribe real audio and return what the model received and returned."""
     builder, language, beam_size = decoding_settings
@@ -176,17 +180,15 @@ def fixture_decoded_run(
     recording_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(recording_model)
-    monkeypatch.setattr(transcription_service.settings, "WHISPER_LANGUAGE", language)
-    monkeypatch.setattr(
-        transcription_service.settings,
-        "WHISPER_BEAM_SIZE",
-        beam_size,
+    configured_settings = Settings(
+        WHISPER_LANGUAGE=language, WHISPER_BEAM_SIZE=beam_size
     )
 
     captured.result = asyncio.run(
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
+            configured_settings=configured_settings,
             queue=_test_queue(),
         )
     )
@@ -222,7 +224,7 @@ def test_transcribe_file_returns_stripped_text_and_detected_language(
 
 
 def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "speech.wav"
     path.write_bytes(create_wav())
@@ -235,12 +237,13 @@ def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
     configured_model_holder = loaded_model_holder(
         SimpleNamespace(transcribe=transcribe)
     )
-    monkeypatch.setattr(transcription_service.settings, "WHISPER_LANGUAGE", "auto")
+    configured_settings = Settings(WHISPER_LANGUAGE="auto")
 
     asyncio.run(
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
+            configured_settings=configured_settings,
             queue=_test_queue(),
         )
     )
@@ -270,6 +273,7 @@ def test_transcribe_file_rejects_invalid_audio(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=Settings(),
                 queue=_test_queue(),
             )
         )
@@ -278,19 +282,18 @@ def test_transcribe_file_rejects_invalid_audio(
     assert error.value.code == expected_code, "invalid audio was not rejected"
 
 
-def test_transcribe_file_rejects_audio_over_decoded_duration(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_transcribe_file_rejects_audio_over_decoded_duration(tmp_path: Path) -> None:
     path = tmp_path / "long.wav"
     path.write_bytes(create_wav())
     configured_model_holder = loaded_model_holder(FakeWhisperModel())
-    monkeypatch.setattr(transcription_service.settings, "MAX_AUDIO_DURATION", 0.1)
+    configured_settings = Settings(MAX_AUDIO_DURATION=0.1)
 
     with pytest.raises(AudioTooLongError) as error:
         asyncio.run(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=configured_settings,
                 queue=_test_queue(),
             )
         )
@@ -319,7 +322,7 @@ def test_transcribe_file_reports_deadline_exceeded_for_slow_model(
     slow_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(slow_model)
-    monkeypatch.setattr(transcription_service.settings, "WHISPER_TIMEOUT", 0.1)
+    configured_settings = Settings(WHISPER_TIMEOUT=0.1)
     monkeypatch.setattr(deadline_module, "time", clock)
 
     with pytest.raises(TranscriptionTimeoutError):
@@ -327,6 +330,7 @@ def test_transcribe_file_reports_deadline_exceeded_for_slow_model(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=configured_settings,
                 queue=_test_queue(),
             )
         )
@@ -359,6 +363,7 @@ def test_transcriptions_respect_the_concurrency_semaphore(tmp_path: Path) -> Non
                 transcription_service.transcribe_file(
                     path,
                     configured_model_holder=configured_model_holder,
+                    configured_settings=Settings(),
                     queue=queue,
                 )
             )
@@ -401,6 +406,7 @@ def test_cancelled_transcription_waits_for_worker_even_when_cancelled_twice(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
+                configured_settings=Settings(),
                 queue=_test_queue(),
             )
         )
