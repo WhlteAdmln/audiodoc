@@ -7,20 +7,26 @@ cap on its data memory and is killed when the time runs out. The log records of
 the child travel back with the outcome and pass through the parent's handlers.
 """
 
+from __future__ import annotations
+
 import copy
 import logging
 import pickle
 import queue
 import resource
-from collections.abc import Callable
 from contextlib import suppress
 from logging.handlers import QueueHandler
-from multiprocessing.connection import Connection
-from multiprocessing.context import ForkServerContext
-from multiprocessing.process import BaseProcess
-from typing import NamedTuple, TypeVar, cast
+from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from multiprocessing.connection import Connection
+    from multiprocessing.context import ForkServerContext
+    from multiprocessing.process import BaseProcess
 
 _Result = TypeVar("_Result")
+
+logger = logging.getLogger(__name__)
 
 MAX_FORWARDED_RECORDS = 200
 EXIT_GRACE_SECONDS = 5.0
@@ -93,7 +99,8 @@ def _run_target(
         return target(*args), False
     except MemoryError:
         return IsolatedMemoryError(), True
-    except Exception as error:  # noqa: BLE001  # the parent re-raises it
+    except Exception as error:
+        logger.debug("Isolated call failed; the parent re-raises it", exc_info=True)
         return _portable(error), True
 
 
@@ -111,7 +118,7 @@ def _portable(error: Exception) -> Exception:
 
 
 def _serve(
-    sender: Connection,
+    sender: Connection[_Outcome, object],
     target: Callable[..., object],
     args: tuple[object, ...],
     memory_limit: int,
@@ -132,12 +139,14 @@ def _serve(
             sender.send(_Outcome([], _UnpicklableOutcomeError(), failed=True))
 
 
-def _receive(process: BaseProcess, receiver: Connection, timeout: float) -> _Outcome:
+def _receive(
+    process: BaseProcess, receiver: Connection[object, _Outcome], timeout: float
+) -> _Outcome:
     """Wait for the outcome of the child until the timeout, then for its exit."""
     if not receiver.poll(timeout):
         raise IsolatedTimeoutError
     try:
-        outcome = cast("_Outcome", receiver.recv())
+        outcome = receiver.recv()
     except EOFError as error:
         raise IsolatedMemoryError from error
     process.join(EXIT_GRACE_SECONDS)
