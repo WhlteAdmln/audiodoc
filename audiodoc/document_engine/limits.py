@@ -27,6 +27,9 @@ SUBPROCESS_TIMEOUT = 60
 # Concurrent processing
 MAX_CONCURRENT_DOCUMENTS = 2
 
+# Memory: data memory of the child process that extracts one document (Linux)
+MAX_DOCUMENT_MEMORY = 2 * 1024 * 1024 * 1024
+
 # File reading
 READ_CHUNK_SIZE = 1024 * 1024
 

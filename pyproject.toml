@@ -230,6 +230,8 @@ markers = [
 [tool.coverage.run]
 branch = true
 source = ["audiodoc"]
+# Document extraction runs in children of a multiprocessing fork server.
+patch = ["subprocess", "fork", "_exit"]
 
 [tool.coverage.report]
 show_missing = true

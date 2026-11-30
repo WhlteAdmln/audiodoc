@@ -51,7 +51,7 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 
 Multiple comma-separated values are accepted for each current key during a rotation window. Do not combine the audio and document keys.
 
-The Document Engine also enforces limits that are not environment settings, including document size, page count, extracted characters, processing deadline, and active document workers. See `audiodoc/document_engine/limits.py` for those fixed limits.
+The Document Engine also enforces limits that are not environment settings, including document size, page count, extracted characters, processing deadline, the memory cap of the extraction process (Linux only), and active document workers. See `audiodoc/document_engine/limits.py` for those fixed limits.
 
 ## Generate bot settings with `audiodoc pair`
 

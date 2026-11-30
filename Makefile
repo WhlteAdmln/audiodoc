@@ -159,4 +159,4 @@ build:
 	bash scripts/build_release.sh "$(VERSION)"
 
 clean:
-	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage coverage.xml htmlcov junit.xml dist build
+	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage .coverage.* coverage.xml htmlcov junit.xml dist build

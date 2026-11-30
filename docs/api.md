@@ -123,10 +123,10 @@ Response `200`:
 | ---: | --- |
 | 400 | Empty, corrupt, prohibited XML, or unsupported document (`document_rejected`, `unsupported_format`) |
 | 401 | Missing or invalid document key (`unauthorized`); the request body is not read |
-| 413 | Document processing payload or request body exceeds its configured limit (`payload_too_large`) |
+| 413 | Document processing payload or request body exceeds its configured limit, or extraction exceeds the memory cap of its child process (`payload_too_large`) |
 | 422 | The multipart form has no `file` field or an invalid `max_characters` (`invalid_request`) |
 | 503 | A required native dependency is missing (`dependency_missing`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
-| 504 | `DOCUMENT_PROCESSING_TIMEOUT` elapsed (`processing_timeout`) |
+| 504 | `DOCUMENT_PROCESSING_TIMEOUT` elapsed and the extraction process was stopped (`processing_timeout`) |
 | 500 | Unexpected internal failure (`internal_error`); implementation details are not returned |
 
 ### Supported formats
