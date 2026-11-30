@@ -1,12 +1,12 @@
 # Security checklist before production
 
-Complete this checklist on the actual machines A (bot) and B (audiodoc/LLM). The addresses below are examples from the deployment plan (`10.8.0.1` for B, `10.8.0.2` for A); replace them with the real private/VPN addresses. Do not enable a firewall until the administrator's SSH source has an explicit allow rule. Start on a test machine.
+Complete this checklist on the actual machines A (client) and B (audiodoc/LLM). The addresses below are examples from the deployment plan (`10.8.0.1` for B, `10.8.0.2` for A); replace them with the real private/VPN addresses. Do not enable a firewall until the administrator's SSH source has an explicit allow rule. Start on a test machine.
 
 | # | Check | How to verify | Expected |
 | ---: | --- | --- | --- |
 | 1 | Services bind only to private addresses | B: `ss -tlnp \| grep -E ':8000\|:8080'` | `10.8.0.1` or `127.0.0.1`; not `0.0.0.0` or `*` |
 | 2 | Other machines cannot reach service ports | From a third machine: `curl -m 3 http://10.8.0.1:8000/health` | No connection |
-| 3 | Firewall is enabled and restrictive | B: `sudo ufw status verbose` | Incoming denied except bot/admin/VPN allowances |
+| 3 | Firewall is enabled and restrictive | B: `sudo ufw status verbose` | Incoming denied except client/admin/VPN allowances |
 | 4 | A-to-B channel is encrypted | `sudo wg show` or verify HTTPS certificate chain | Recent WireGuard handshake or trusted TLS |
 | 5 | No document access without key | `curl -i -F file=@a.txt http://10.8.0.1:8000/process-document` | `401` |
 | 6 | Document access works with correct key | Repeat with `Authorization: Bearer <key>` | `200` |

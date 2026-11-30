@@ -1,4 +1,4 @@
-# /etc/wireguard/wg0.conf on machine A (Telegram bot).
+# /etc/wireguard/wg0.conf on machine A (client).
 # Generate the private key on A; replace placeholders locally. Never share it.
 [Interface]
 Address = 10.8.0.2/24

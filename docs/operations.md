@@ -4,7 +4,7 @@ This document describes a conservative, single-service deployment. Adapt paths, 
 
 ## Production deployment
 
-This section is the canonical production-deployment guide. The files under `deploy/` are templates, not drop-in configurations, except `deploy/audiodoc.service.example`, which only points to `audiodoc service install`. The examples assume machine A (the bot) uses WireGuard address `10.8.0.2` and machine B (audiodoc and the LLM) uses `10.8.0.1`; backend TCP `8000`, LLM TCP `8080`, and WireGuard UDP `51820` are examples only. Replace every address, path, username, resource limit, certificate path, and allowed SSH source address before use. No real secret is included in the templates.
+This section is the canonical production-deployment guide. The files under `deploy/` are templates, not drop-in configurations, except `deploy/audiodoc.service.example`, which only points to `audiodoc service install`. The examples assume machine A (the client) uses WireGuard address `10.8.0.2` and machine B (audiodoc and the LLM) uses `10.8.0.1`; backend TCP `8000`, LLM TCP `8080`, and WireGuard UDP `51820` are examples only. Replace every address, path, username, resource limit, certificate path, and allowed SSH source address before use. No real secret is included in the templates.
 
 ### Dedicated service account and filesystem
 
@@ -48,17 +48,17 @@ The hardened unit denies network access except the configured private subnet and
 
 ### UFW firewall
 
-The [example UFW script](../deploy/ufw-rules.sh.example) sets incoming traffic to deny and outgoing traffic to allow, permits backend and LLM ports only from the bot's VPN address, and permits SSH only from an explicit administrator address. With WireGuard, it can also permit UDP `51820` only from the bot's public endpoint.
+The [example UFW script](../deploy/ufw-rules.sh.example) sets incoming traffic to deny and outgoing traffic to allow, permits backend and LLM ports only from the client's VPN address, and permits SSH only from an explicit administrator address. With WireGuard, it can also permit UDP `51820` only from the client's public endpoint.
 
 **Before running the script:** establish a second SSH session or console access, set `ADMIN_SSH_IP`, and verify the source address. A wrong rule can lock you out. Review the script before using `sudo`:
 
 ```bash
 sed -n '1,200p' deploy/ufw-rules.sh.example
-ADMIN_SSH_IP=203.0.113.25 BOT_VPN_IP=10.8.0.2 sudo -E sh deploy/ufw-rules.sh.example
+ADMIN_SSH_IP=203.0.113.25 CLIENT_VPN_IP=10.8.0.2 sudo -E sh deploy/ufw-rules.sh.example
 sudo ufw status verbose
 ```
 
-For WireGuard, also set `BOT_WG_PUBLIC_IP` to the bot machine's public source address. If that address changes, update the firewall rule deliberately.
+For WireGuard, also set `CLIENT_WG_PUBLIC_IP` to the client machine's public source address. If that address changes, update the firewall rule deliberately. The deprecated names `BOT_VPN_IP` and `BOT_WG_PUBLIC_IP` are still read when the new variables are unset, and the script prints a warning for each of them.
 
 ### WireGuard
 
@@ -69,7 +69,7 @@ umask 077
 wg genkey | tee privatekey | wg pubkey > publickey
 ```
 
-Place each private key only in that host's protected `/etc/wireguard/wg0.conf`, replacing the matching placeholder in the corresponding template. Exchange only public keys. Set the backend's public endpoint in the bot peer configuration, then secure and start the final config:
+Place each private key only in that host's protected `/etc/wireguard/wg0.conf`, replacing the matching placeholder in the corresponding template (`deploy/wireguard-backend.conf.example` on B, `deploy/wireguard-client.conf.example` on A). Exchange only public keys. Set the backend's public endpoint in the client peer configuration, then secure and start the final config:
 
 ```bash
 sudo chown root:root /etc/wireguard/wg0.conf
@@ -79,7 +79,7 @@ sudo systemctl enable wg-quick@wg0
 sudo wg show
 ```
 
-The WireGuard UDP port must be reachable from the bot endpoint. Keep backend TCP ports `8000` and `8080` private to the VPN. The bot's backend URL uses `http://10.8.0.1:8000`; the LLM URL uses `http://10.8.0.1:8080`.
+The WireGuard UDP port must be reachable from the client endpoint. Keep backend TCP ports `8000` and `8080` private to the VPN. The client's backend URL uses `http://10.8.0.1:8000`; the LLM URL uses `http://10.8.0.1:8080`.
 
 ### nginx HTTPS alternative
 
