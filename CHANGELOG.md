@@ -18,6 +18,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#229](https://github.com/WhlteAdmln/audiodoc/issues/229) A test checks that every subclass of `AppError` has a non-empty code and an HTTP error status.
 - [#228](https://github.com/WhlteAdmln/audiodoc/issues/228) A test checks that the document pipeline inspects the input, detects the format, validates ZIP containers and extracts the text in this order.
 - [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) `WHISPER_LANGUAGE=auto` lets Whisper detect the language of each recording.
+- [#245](https://github.com/WhlteAdmln/audiodoc/issues/245) Tests cover vertically merged DOCX cells, text budget cuts in DOCX tables, PPTX slide labels, EPUB, ODT, RTF, HTML and plain text, ODF pictures, invalid and encrypted PDF pages and external XML entities in DOCX, XLSX, PPTX, ODF and EPUB.
 - [#272](https://github.com/WhlteAdmln/audiodoc/issues/272) The development principles require every HTTP error response to carry `detail` and `code`, and a new error code to be added to `ErrorCode`, the OpenAPI contract and the API reference.
 
 ### Changed

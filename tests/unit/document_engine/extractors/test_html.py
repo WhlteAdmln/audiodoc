@@ -4,6 +4,9 @@
 
 import pytest
 
+from audiodoc.common.deadline import Deadline
+from audiodoc.common.text_budget import TextBudget
+from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.html import extract_html
 
 
@@ -31,3 +34,14 @@ def test_html_removes_non_content_elements(
     assert hidden_text not in extracted_text, (
         f"non-content text {hidden_text!r} was extracted"
     )
+
+
+def test_html_cuts_text_at_the_budget() -> None:
+    budget = TextBudget(3)
+    context = ExtractContext(budget=budget, deadline=Deadline(10))
+
+    text = extract_html(b"<p>Abend</p><p>Nacht</p>", context=context)
+
+    expected = ("Abe", True)
+    actual = (text, budget.truncated)
+    assert actual == expected, "the HTML text was not cut"

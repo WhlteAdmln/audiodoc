@@ -4,6 +4,7 @@
 
 import zipfile
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from docx import Document
@@ -15,6 +16,7 @@ from audiodoc.document_engine.extractors.docx import extract_docx
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
 from audiodoc.errors.documents import DocumentRejectedError
 from tests.support.builders import create_docx
+from tests.support.hostile_documents import with_external_entity
 
 
 def _docx_with_spanned_cell(span: int, text: str) -> bytes:
@@ -62,7 +64,8 @@ def test_docx_marks_truncation_when_another_paragraph_follows_an_exact_fit() -> 
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Ёлка №3", True)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "an exact fit followed by more text must be marked as truncated"
     )
 
@@ -80,7 +83,8 @@ def test_docx_exact_fit_at_end_of_document_is_not_truncated() -> None:
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Fin. ½", False)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "an exact fit at the end of the document must not be truncated"
     )
 
@@ -101,7 +105,8 @@ def test_docx_skips_empty_content_and_truncates_table_rows() -> None:
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Σίσ", True)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "empty content was kept or the table row was not truncated"
     )
 
@@ -124,3 +129,52 @@ def test_docx_repeats_a_spanned_cell_up_to_the_row_limit() -> None:
 
     expected = " | ".join(["q7"] * MAX_TABLE_ROW_CELLS)
     assert text == expected, "a row at the width limit was not extracted"
+
+
+def test_docx_repeats_a_vertically_merged_cell_in_each_row() -> None:
+    document = Document()
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).merge(table.cell(1, 0)).text = "Север"
+    table.cell(0, 1).text = "a1"
+    table.cell(1, 1).text = "b2"
+    table.cell(2, 0).text = "Юг"
+    table.cell(2, 1).text = "c3"
+    output = BytesIO()
+    document.save(output)
+
+    text = extract_docx(output.getvalue())
+
+    expected = "Север | a1\nСевер | b2\nЮг | c3"
+    assert text == expected, "a vertically merged cell was not repeated in its rows"
+
+
+def test_docx_stops_at_the_table_row_that_fills_the_budget() -> None:
+    document = Document()
+    table = document.add_table(rows=2, cols=1)
+    table.cell(0, 0).text = "Zeile 1"
+    table.cell(1, 0).text = "Zeile 2"
+    output = BytesIO()
+    document.save(output)
+    budget = TextBudget(len("Zeile 1"))
+    context = ExtractContext(budget=budget, deadline=Deadline(10))
+
+    text = extract_docx(output.getvalue(), context=context)
+
+    expected = ("Zeile 1", True)
+    actual = (text, budget.truncated)
+    assert actual == expected, (
+        "the row after a full budget was read or not marked as truncated"
+    )
+
+
+def test_docx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> None:
+    secret = tmp_path / "secret.txt"
+    secret.write_text("Пароль-8812", encoding="utf-8")
+    data = with_external_entity(
+        create_docx(), "word/document.xml", "Document engine works!", secret
+    )
+
+    text = extract_docx(data)
+
+    expected = "DOCX test\nName | Value"
+    assert text == expected, "an external entity was resolved into the text"

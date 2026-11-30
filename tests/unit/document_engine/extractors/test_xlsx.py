@@ -2,7 +2,10 @@
 
 """Tests for extractors xlsx."""
 
+from pathlib import Path
+
 import pytest
+from defusedxml.common import EntitiesForbidden
 
 import audiodoc.document_engine.extractors.xlsx as xlsx_module
 from audiodoc.common.deadline import Deadline
@@ -10,6 +13,7 @@ from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xlsx import extract_xlsx
 from tests.support.builders import create_xlsx
+from tests.support.hostile_documents import with_external_entity
 from tests.support.openpyxl_workbooks import FakeSheet, FakeWorkbook
 
 
@@ -154,3 +158,18 @@ def test_xlsx_extracts_sheet_name_and_rows(expected_fragment: str) -> None:
     text = extract_xlsx(create_xlsx())
 
     assert expected_fragment in text, "the sheet header and rows must be extracted"
+
+
+def test_xlsx_rejects_a_worksheet_with_an_external_entity(tmp_path: Path) -> None:
+    secret = tmp_path / "ledger.csv"
+    secret.write_text("IBAN DE44 5001", encoding="utf-8")
+    data = with_external_entity(
+        create_xlsx(), "xl/worksheets/sheet1.xml", "Document engine", secret
+    )
+
+    with pytest.raises(ValueError, match="Unable to read workbook") as caught:
+        extract_xlsx(data)
+
+    assert isinstance(caught.value.__cause__, EntitiesForbidden), (
+        "the worksheet entity was not refused by defusedxml"
+    )
