@@ -60,12 +60,14 @@ def fixture_transcribe_response(
         *,
         _slot_acquired: bool = False,
         configured_model_holder: object | None = None,
+        configured_settings: object | None = None,
         queue: WorkQueue,
     ) -> dict[str, object]:
         transcription_calls.append(
             {
                 "slot_acquired": _slot_acquired,
                 "model_holder": configured_model_holder,
+                "settings": configured_settings,
                 "queue": queue,
             }
         )
@@ -110,7 +112,7 @@ def _document_shape(payload: dict[str, Any]) -> dict[str, object]:
 
 
 @pytest.mark.usefixtures("transcribe_response")
-def test_transcribe_passes_slot_model_and_queue_to_transcription(
+def test_transcribe_passes_slot_model_queue_and_settings_to_transcription(
     app: FastAPI,
     transcription_calls: list[dict[str, object]],
 ) -> None:
@@ -119,13 +121,14 @@ def test_transcribe_passes_slot_model_and_queue_to_transcription(
             call["slot_acquired"],
             call["model_holder"] is app.state.model_holder,
             call["queue"] is app.state.transcription_queue,
+            call["settings"] is app.state.settings,
         )
         for call in transcription_calls
     ]
 
-    expected_arguments = [(True, True, True)]
+    expected_arguments = [(True, True, True, True)]
     assert passed_arguments == expected_arguments, (
-        "transcription did not get the acquired slot, model holder and queue"
+        "transcription did not get the slot, model holder, queue and settings"
     )
 
 

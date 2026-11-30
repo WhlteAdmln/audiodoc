@@ -6,7 +6,13 @@ from typing import cast
 from fastapi import Request
 
 from audiodoc.common.work_queue import WorkQueue
+from audiodoc.config import Settings
 from audiodoc.transcription.model import ModelHolder
+
+
+def get_app_settings(request: Request) -> Settings:
+    """Return the settings the request application was created with."""
+    return cast("Settings", request.app.state.settings)
 
 
 def get_model_holder(request: Request) -> ModelHolder:

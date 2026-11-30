@@ -81,6 +81,7 @@ def test_real_tiny_whisper_transcribes_generated_speech(
                 settings.MAX_WAITING_TRANSCRIPTIONS,
             ),
             configured_model_holder=configured_model_holder,
+            configured_settings=settings,
         )
     )
     recognized_text = " ".join(re.findall(r"[a-z]+", transcription["text"].casefold()))

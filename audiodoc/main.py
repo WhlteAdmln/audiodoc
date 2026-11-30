@@ -42,8 +42,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     os.umask(0o077)
     check_security_settings(configured_settings)
-    ensure_temp_dir()
-    cleanup_stale_files()
+    ensure_temp_dir(configured_settings)
+    cleanup_stale_files(configured_settings)
     configured_model_holder = ModelHolder(configured_settings)
     _app.state.model_holder = configured_model_holder
     await asyncio.to_thread(configured_model_holder.load)

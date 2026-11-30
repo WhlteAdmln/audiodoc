@@ -211,8 +211,8 @@ def _patch_startup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         main_module, "check_security_settings", lambda _configured: None
     )
-    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda: tmp_path)
-    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda: None)
+    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
+    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
     monkeypatch.setattr(
         model_module, "_build_model", lambda _configured_settings: silent_model()
     )
@@ -274,8 +274,8 @@ def _record_startup(
 ) -> tuple[list[tuple[str, object]], tuple[int, object], FastAPI]:
     events: list[tuple[str, object]] = []
 
-    def record_temp_dir() -> Path:
-        events.append(("temp", tmp_path))
+    def record_temp_dir(configured: Settings) -> Path:
+        events.append(("temp", configured))
         return tmp_path
 
     monkeypatch.setattr(os, "umask", lambda mask: events.append(("umask", mask)))
@@ -286,7 +286,9 @@ def _record_startup(
     )
     monkeypatch.setattr(main_module, "ensure_temp_dir", record_temp_dir)
     monkeypatch.setattr(
-        main_module, "cleanup_stale_files", lambda: events.append(("cleanup", None))
+        main_module,
+        "cleanup_stale_files",
+        lambda configured: events.append(("cleanup", configured)),
     )
     monkeypatch.setattr(
         model_module, "_build_model", lambda _configured_settings: silent_model()
@@ -302,7 +304,7 @@ def _fail_startup_on_temp_dir(
 ) -> tuple[str, list[str]]:
     events: list[str] = []
 
-    def fail_ensure_temp_dir() -> None:
+    def fail_ensure_temp_dir(_configured: Settings) -> None:
         raise _TempDirectoryPermissionError
 
     def record_model(_configured_settings: Settings) -> object:
@@ -315,7 +317,7 @@ def _fail_startup_on_temp_dir(
     )
     monkeypatch.setattr(main_module, "ensure_temp_dir", fail_ensure_temp_dir)
     monkeypatch.setattr(
-        main_module, "cleanup_stale_files", lambda: events.append("cleanup")
+        main_module, "cleanup_stale_files", lambda _configured: events.append("cleanup")
     )
     monkeypatch.setattr(model_module, "_build_model", record_model)
     with (
@@ -783,10 +785,29 @@ def test_prepares_storage_in_order_during_startup(
     expected = [
         ("umask", 0o077),
         ("security", application.state.settings),
-        ("temp", tmp_path),
-        ("cleanup", None),
+        ("temp", application.state.settings),
+        ("cleanup", application.state.settings),
     ]
     assert events == expected, "startup must restrict umask before touching storage"
+
+
+def test_creates_the_temp_dir_named_by_passed_settings_during_startup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    configured = tmp_path / "переданный tmp"
+    application = main_module.create_app(
+        Settings(TEMP_DIR=str(configured), ALLOW_UNAUTHENTICATED=True)
+    )
+    monkeypatch.setattr(main_module, "configure_logging", lambda _level, _secrets: None)
+    monkeypatch.setattr(os, "umask", lambda _mask: 0o077)
+    monkeypatch.setattr(
+        model_module, "_build_model", lambda _configured_settings: silent_model()
+    )
+
+    with TestClient(application):
+        created = configured.is_dir()
+
+    assert created is True, "startup ignored the TEMP_DIR passed to create_app"
 
 
 def test_loads_model_during_startup(
@@ -826,8 +847,8 @@ def test_redacts_every_configured_api_key(
 
     monkeypatch.setattr(main_module, "configure_logging", capture_logging)
     monkeypatch.setattr(os, "umask", lambda _mask: 0o077)
-    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda: tmp_path)
-    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda: None)
+    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
+    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
     monkeypatch.setattr(
         model_module, "_build_model", lambda _configured_settings: silent_model()
     )

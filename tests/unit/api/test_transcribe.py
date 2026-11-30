@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from audiodoc.common import deadline as deadline_module
-from audiodoc.config import settings
+from audiodoc.config import Settings, settings
 from audiodoc.main import create_app
 from audiodoc.transcription.model import ModelHolder
 from tests.support.api_app import app_with_router, closed_queue
@@ -195,6 +195,23 @@ def test_rejects_audio_over_size_limit(
 
     expected_status = 413
     assert response.status_code == expected_status, "oversized audio was accepted"
+
+
+def test_rejects_audio_over_the_size_limit_passed_to_create_app(
+    audio_dir: Path,
+) -> None:
+    configured_settings = Settings(
+        TEMP_DIR=str(audio_dir), ALLOW_UNAUTHENTICATED=True, MAX_AUDIO_SIZE=19
+    )
+    application = create_app(configured_settings)
+    application.state.model_holder = loaded_model_holder(speech_model())
+
+    response = TestClient(application).post(
+        "/transcribe", files={"file": ("interview-3.wav", create_wav(), "audio/wav")}
+    )
+
+    expected_status = 413
+    assert response.status_code == expected_status, "the passed size limit was ignored"
 
 
 def test_removes_the_partial_file_after_size_rejection(

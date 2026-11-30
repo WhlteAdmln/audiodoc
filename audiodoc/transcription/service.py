@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 
 from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.work_queue import WorkQueue, await_worker, run_in_slot
-from audiodoc.config import AUTO_LANGUAGE, settings
+from audiodoc.config import AUTO_LANGUAGE, Settings
 from audiodoc.errors.messages import ERROR_MESSAGES
 from audiodoc.errors.transcription import (
     AudioTooLongError,
@@ -38,16 +38,17 @@ def _collect_audio_frames(
     frames: list[av.AudioFrame],
     chunks: list[NDArray[np.float32]],
     sample_count: int,
-    maximum_samples: int,
+    max_duration: float,
     deadline: Deadline,
 ) -> int:
     """Collect resampled frames while enforcing the duration limit."""
+    maximum_samples = max_duration * SAMPLE_RATE
     for frame in frames:
         deadline.check()
         sample_count += frame.samples
         if sample_count > maximum_samples:
             message = ERROR_MESSAGES["audio_too_long_with_limit"].format(
-                limit=settings.MAX_AUDIO_DURATION
+                limit=max_duration
             )
             raise AudioTooLongError(message)
         samples = np.asarray(
@@ -59,11 +60,13 @@ def _collect_audio_frames(
 
 
 def _decode_stream(
-    path: Path, deadline: Deadline, chunks: list[NDArray[np.float32]]
+    path: Path,
+    deadline: Deadline,
+    chunks: list[NDArray[np.float32]],
+    max_duration: float,
 ) -> bool:
     """Decode the first audio stream into chunks; return whether one exists."""
     sample_count = 0
-    maximum_samples = settings.MAX_AUDIO_DURATION * SAMPLE_RATE
 
     with av.open(str(path), mode="r") as container:
         audio_stream = next(
@@ -90,7 +93,7 @@ def _decode_stream(
                 resampler.resample(frame),
                 chunks,
                 sample_count,
-                maximum_samples,
+                max_duration,
                 deadline,
             )
 
@@ -98,19 +101,21 @@ def _decode_stream(
             resampler.resample(None),
             chunks,
             sample_count,
-            maximum_samples,
+            max_duration,
             deadline,
         )
     return True
 
 
-def _decode_audio(path: Path, deadline: Deadline) -> NDArray[np.float32]:
+def _decode_audio(
+    path: Path, deadline: Deadline, max_duration: float
+) -> NDArray[np.float32]:
     """Decode audio into mono float32 samples at 16 kHz."""
     deadline.check()
     chunks: list[NDArray[np.float32]] = []
 
     try:
-        has_audio_stream = _decode_stream(path, deadline, chunks)
+        has_audio_stream = _decode_stream(path, deadline, chunks, max_duration)
     except (av.error.FFmpegError, OSError, ValueError) as error:
         raise InvalidAudioError from error
 
@@ -125,26 +130,27 @@ def _transcribe_sync(
     path: Path,
     deadline: Deadline,
     configured_model_holder: ModelHolder,
+    configured_settings: Settings,
 ) -> TranscriptionResult:
     try:
         model = configured_model_holder.get()
     except RuntimeError as error:
         raise ModelNotReadyError from error
 
-    audio = _decode_audio(path, deadline)
-    language = settings.WHISPER_LANGUAGE
+    audio = _decode_audio(path, deadline, configured_settings.MAX_AUDIO_DURATION)
+    language = configured_settings.WHISPER_LANGUAGE
     segments, info = model.transcribe(
         audio,
         language=None if language == AUTO_LANGUAGE else language,
-        beam_size=settings.WHISPER_BEAM_SIZE,
+        beam_size=configured_settings.WHISPER_BEAM_SIZE,
         vad_filter=True,
     )
 
     deadline.check()
     duration = float(info.duration)
-    if duration > settings.MAX_AUDIO_DURATION:
+    if duration > configured_settings.MAX_AUDIO_DURATION:
         message = ERROR_MESSAGES["audio_too_long_with_limit"].format(
-            limit=settings.MAX_AUDIO_DURATION
+            limit=configured_settings.MAX_AUDIO_DURATION
         )
         raise AudioTooLongError(message)
 
@@ -161,15 +167,17 @@ def _transcribe_sync(
 async def _run_transcription(
     path: Path,
     configured_model_holder: ModelHolder,
+    configured_settings: Settings,
 ) -> TranscriptionResult:
     """Run the non-cancellable model thread while retaining its worker slot."""
-    deadline = Deadline(settings.WHISPER_TIMEOUT)
+    deadline = Deadline(configured_settings.WHISPER_TIMEOUT)
     worker = asyncio.create_task(
         asyncio.to_thread(
             _transcribe_sync,
             path,
             deadline,
             configured_model_holder,
+            configured_settings,
         )
     )
     try:
@@ -182,6 +190,7 @@ async def transcribe_file(
     path: Path,
     *,
     configured_model_holder: ModelHolder,
+    configured_settings: Settings,
     queue: WorkQueue,
     _slot_acquired: bool = False,
 ) -> TranscriptionResult:
@@ -189,10 +198,11 @@ async def transcribe_file(
 
     ``_slot_acquired`` is reserved for the HTTP layer, which admits the request
     before copying the uploaded file to private temporary storage.
-    ``queue`` is owned by the application or direct caller.
+    ``queue`` is owned by the application or direct caller, and
+    ``configured_settings`` supplies the duration, language, beam size and timeout.
     """
     return await run_in_slot(
         queue,
-        partial(_run_transcription, path, configured_model_holder),
+        partial(_run_transcription, path, configured_model_holder, configured_settings),
         slot_acquired=_slot_acquired,
     )
