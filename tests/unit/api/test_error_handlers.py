@@ -165,9 +165,8 @@ def test_unauthorized_error_returns_detail_and_code() -> None:
     response = _http_error_response(401, detail)
 
     expected = (401, {"detail": detail, "code": "unauthorized"})
-    assert (response.status_code, response.json()) == expected, (
-        "the authentication failure has no machine-readable code"
-    )
+    actual = (response.status_code, response.json())
+    assert actual == expected, "the authentication failure has no machine-readable code"
 
 
 def test_unauthorized_error_keeps_its_challenge_header() -> None:
@@ -185,9 +184,8 @@ def test_unlisted_http_error_keeps_the_framework_response() -> None:
     response = _http_error_response(418, detail)
 
     expected = (418, {"detail": detail})
-    assert (response.status_code, response.json()) == expected, (
-        "an unlisted HTTP error changed its response"
-    )
+    actual = (response.status_code, response.json())
+    assert actual == expected, "an unlisted HTTP error changed its response"
 
 
 @pytest.mark.parametrize(
@@ -208,9 +206,8 @@ def test_validation_error_returns_detail_and_code(params: dict[str, str]) -> Non
     response = TestClient(app).get("/pages", params=params)
 
     expected = (422, {"detail": "Некорректный запрос", "code": "invalid_request"})
-    assert (response.status_code, response.json()) == expected, (
-        "the validation error has no machine-readable code"
-    )
+    actual = (response.status_code, response.json())
+    assert actual == expected, "the validation error has no machine-readable code"
 
 
 @pytest.fixture(name="unexpected_error_call")

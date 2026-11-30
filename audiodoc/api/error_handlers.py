@@ -44,7 +44,7 @@ async def handle_http_error(request: Request, error: Exception) -> Response:
     )
 
 
-async def handle_validation_error(
+def handle_validation_error(
     _request: Request,
     _error: Exception,
 ) -> JSONResponse:
