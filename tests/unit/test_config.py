@@ -521,7 +521,8 @@ def test_reset_settings_cache_reloads_the_environment(
 
     reset_settings_cache()
 
-    assert expected == get_settings().WHISPER_MODEL_SIZE, "the cache was not reset"
+    actual = get_settings().WHISPER_MODEL_SIZE
+    assert actual == expected, "the cache was not reset"
 
 
 def test_load_env_file_prefers_home_env_over_working_directory_env(
