@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser.add_argument("--force", action="store_true")
 
     pair_parser = commands.add_parser(
-        "pair", help="Print the bot configuration settings."
+        "pair", help="Print the settings a client needs to connect."
     )
     pair_parser.add_argument("--url")
 

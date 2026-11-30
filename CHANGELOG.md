@@ -27,6 +27,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#203](https://github.com/WhlteAdmln/audiodoc/issues/203) `audiodoc model download` downloads each model at a pinned revision, records it in the model directory, `audiodoc doctor` reports it, and faster-whisper 1.2 or newer is required.
 - [#197](https://github.com/WhlteAdmln/audiodoc/issues/197) The release workflow runs the full CI for the released commit before it builds the release assets.
 - [#202](https://github.com/WhlteAdmln/audiodoc/issues/202) The Docker base images are pinned by digest, so the same commit is always built on the same base.
+- [#255](https://github.com/WhlteAdmln/audiodoc/issues/255) `audiodoc pair` prints the base URL, the audio key and the document key as labeled values for any client, and only the newest key during a rotation.
 - [#199](https://github.com/WhlteAdmln/audiodoc/issues/199) Document extraction records whether the text limit or the page limit stopped it and logs that reason with the format.
 - [#243](https://github.com/WhlteAdmln/audiodoc/issues/243) The transcription endpoint, the transcription service and the temporary audio files use the settings passed to `create_app` instead of the process settings.
 - [#244](https://github.com/WhlteAdmln/audiodoc/issues/244) Repeated helpers have one implementation each, and the settings proxy, `WorkQueue.waiting` and other production code that only tests used are removed.

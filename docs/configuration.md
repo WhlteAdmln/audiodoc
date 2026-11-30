@@ -63,12 +63,12 @@ Run this command on the backend host after both backend keys have been set in it
 audiodoc pair
 ```
 
-It prints the bot-side `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY`, and `AUDIODOC_DOCUMENT_KEY` assignments. The default URL is derived from `AUDIODOC_HOST` and `AUDIODOC_PORT`; wildcard bind addresses are rendered as loopback in the printed URL. To override the URL (for example, with a VPN address or HTTPS hostname), use:
+It prints three labeled values, `Base URL`, `Audio key` and `Document key`, which you copy into the matching settings of your client. The default URL is derived from `AUDIODOC_HOST` and `AUDIODOC_PORT`; wildcard bind addresses are rendered as loopback in the printed URL. To override the URL (for example, with a VPN address or HTTPS hostname), use:
 
 ```bash
 audiodoc pair --url http://10.8.0.1:8000
 ```
 
-The command reads only `$AUDIODOC_HOME/.env`: it ignores the process environment, `--env-file` and `.env` in the current directory. For a source checkout with `.env` in the checkout, run `AUDIODOC_HOME="$PWD" audiodoc pair` from the checkout. During a key rotation it prints the comma-separated `OLD_KEY,NEW_KEY` value as one key; give the bot only the new key. The command requires both backend keys to be configured. Its output contains live credentials: treat it as a secret, transfer it to the bot host through a protected channel, and do not paste it into tickets, logs, or shared terminal recordings. The URL must be the base URL only, without `/transcribe` or `/process-document`.
+The command reads only `$AUDIODOC_HOME/.env`: it ignores the process environment, `--env-file` and `.env` in the current directory. For a source checkout with `.env` in the checkout, run `AUDIODOC_HOME="$PWD" audiodoc pair` from the checkout. During a key rotation it prints only the newest key of each list, the last one in `OLD_KEY,NEW_KEY`. The command requires both backend keys to be configured. Its output contains live credentials: treat it as a secret, transfer it to the bot host through a protected channel, and do not paste it into tickets, logs, or shared terminal recordings. The URL must be the base URL only, without `/transcribe` or `/process-document`.
 
 For bot-side timeout settings, network layouts, end-to-end verification, and key rotation, see [Connecting the Telegram bot](connecting-the-bot.md). For service startup, file permissions, and production hardening, see [Operations](operations.md).

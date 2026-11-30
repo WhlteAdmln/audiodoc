@@ -45,7 +45,7 @@ bot-obormot (машина A)
 audiodoc pair
 ```
 
-Команда выводит готовые настройки `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY` и `AUDIODOC_DOCUMENT_KEY` для `.env` бота. По умолчанию URL строится из `AUDIODOC_HOST` и `AUDIODOC_PORT`. Для адреса VPN или HTTPS-хоста укажите явный базовый URL:
+Команда выводит три подписанных значения: `Base URL`, `Audio key` и `Document key`. Скопируйте их в настройки бота `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY` и `AUDIODOC_DOCUMENT_KEY`. Во время ротации ключей команда выводит только самый новый ключ каждого списка. По умолчанию URL строится из `AUDIODOC_HOST` и `AUDIODOC_PORT`. Для адреса VPN или HTTPS-хоста укажите явный базовый URL:
 
 ```bash
 audiodoc pair --url http://10.8.0.1:8000

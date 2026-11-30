@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""The pair command: print the bot configuration settings."""
+"""The pair command: print the settings a client needs to connect."""
 
 import argparse
 import sys
 
 from dotenv import dotenv_values
 
-from audiodoc.env_readers import DEFAULT_HOST, get_home_dir
+from audiodoc.env_readers import DEFAULT_HOST, get_home_dir, split_keys
 from audiodoc.system_diagnostics import IPV6_HOST_MARKER, binds_all_interfaces
 
 
@@ -23,7 +23,7 @@ def handle_pair_command(
 
 
 def _build_pair_configuration(url: str | None) -> str:
-    """Build the exact shared settings required by bot-obormot."""
+    """Build the labeled connection values that any client can map to its settings."""
     env_path = get_home_dir() / ".env"
     if not env_path.is_file():
         message = (
@@ -32,9 +32,9 @@ def _build_pair_configuration(url: str | None) -> str:
         raise FileNotFoundError(message)
 
     values = dotenv_values(env_path)
-    audio_key = values.get("AUDIODOC_AUDIO_KEY")
-    document_key = values.get("AUDIODOC_DOCUMENT_KEY")
-    if not audio_key or not document_key:
+    audio_keys = split_keys(values.get("AUDIODOC_AUDIO_KEY") or "")
+    document_keys = split_keys(values.get("AUDIODOC_DOCUMENT_KEY") or "")
+    if not audio_keys or not document_keys:
         message = "Both API keys must be set in the audiodoc .env file."
         raise ValueError(message)
 
@@ -49,7 +49,7 @@ def _build_pair_configuration(url: str | None) -> str:
         base_url = f"http://{host}:{port}"
 
     return (
-        f"AUDIODOC_URL={base_url}\n"
-        f"AUDIODOC_AUDIO_KEY={audio_key}\n"
-        f"AUDIODOC_DOCUMENT_KEY={document_key}\n"
+        f"Base URL: {base_url}\n"
+        f"Audio key: {audio_keys[-1]}\n"
+        f"Document key: {document_keys[-1]}\n"
     )
