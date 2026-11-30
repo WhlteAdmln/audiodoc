@@ -6,6 +6,6 @@ ListenPort = 51820
 PrivateKey = <PRIVATE_KEY_OF_MACHINE_B>
 
 [Peer]
-# machine A (Telegram bot)
+# machine A (client)
 PublicKey = <PUBLIC_KEY_OF_MACHINE_A>
 AllowedIPs = 10.8.0.2/32
