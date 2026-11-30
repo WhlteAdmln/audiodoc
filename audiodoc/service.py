@@ -90,13 +90,13 @@ def _paths_under_protected_homes(paths: Sequence[Path]) -> tuple[Path, ...]:
     return tuple(outermost)
 
 
-def _home_protection(home: Path, runtime: PythonRuntime) -> tuple[str, ...]:
+def _home_protection(home: Path, runtime: PythonRuntime) -> list[str]:
     """Hide home directories but bind the ones the service needs, read-only."""
     needed = _paths_under_protected_homes((home, *runtime.prefixes))
     if not needed:
-        return ("ProtectHome=true",)
+        return ["ProtectHome=true"]
     binds = " ".join(_escape_bind_path(path) for path in needed)
-    return ("ProtectHome=tmpfs", f"BindReadOnlyPaths={binds}")
+    return ["ProtectHome=tmpfs", f"BindReadOnlyPaths={binds}"]
 
 
 def _validate_unit_arguments(
