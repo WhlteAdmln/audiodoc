@@ -50,3 +50,40 @@ def test_fb2_rejects_entity_declarations() -> None:
 
     expected_message = "XML содержит запрещённые конструкции"
     assert str(caught.value) == expected_message, "FB2 entities were not rejected"
+
+
+def test_fb2_extracts_text_from_nesting_deeper_than_the_recursion_limit() -> None:
+    depth = 5000
+    data = (
+        b"<FictionBook><body>"
+        + b"<section>" * depth
+        + "<p>Глава в глубине</p>".encode()
+        + b"</section>" * depth
+        + b"</body></FictionBook>"
+    )
+
+    text = extract_fb2(data)
+
+    expected_text = "Глава в глубине"
+    assert text == expected_text, "deeply nested FB2 text was not extracted"
+
+
+def test_fb2_keeps_loose_text_and_tails_in_document_order() -> None:
+    data = (
+        "<FictionBook><body><section>Вступление<p>Первый</p>хвост"
+        "<section><p>Второй</p></section>финал</section></body></FictionBook>"
+    ).encode()
+
+    text = extract_fb2(data)
+
+    expected_text = "Вступление\nПервый\nхвост\nВторой\nфинал"
+    assert text == expected_text, "FB2 loose text or tails were reordered"
+
+
+def test_fb2_skips_blocks_without_text() -> None:
+    data = "<FictionBook><body><p>   </p><p>Эпилог</p></body></FictionBook>".encode()
+
+    text = extract_fb2(data)
+
+    expected_text = "Эпилог"
+    assert text == expected_text, "an empty FB2 block added a line"

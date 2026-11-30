@@ -3,6 +3,7 @@
 
 import copy
 import io
+import lzma
 import stat
 import zipfile
 import zlib
@@ -18,6 +19,15 @@ from audiodoc.document_engine.limits import (
 
 NULL_CHARACTER = "\x00"
 PARENT_DIRECTORY_PART = ".."
+# Errors that reading a corrupt ZIP archive or member can raise.
+ZIP_READ_ERRORS = (
+    zipfile.BadZipFile,
+    EOFError,
+    OSError,
+    RuntimeError,
+    lzma.LZMAError,
+    zlib.error,
+)
 _NESTED_ARCHIVE_SIGNATURES = (
     b"PK\x03\x04",
     b"PK\x05\x06",
@@ -57,13 +67,7 @@ def validate_zip_archive(data: bytes) -> None:
     try:
         _validate_zip_bytes(data)
 
-    except (
-        zipfile.BadZipFile,
-        EOFError,
-        OSError,
-        RuntimeError,
-        zlib.error,
-    ) as error:
+    except ZIP_READ_ERRORS as error:
         raise _CorruptZipArchiveError from error
 
 

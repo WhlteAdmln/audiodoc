@@ -55,6 +55,7 @@ from tests.support.hostile_documents import (
 )
 from tests.support.pymupdf_documents import FakeDocument, HugePdfPage
 from tests.support.server import fixture_live_server
+from tests.support.zip_archives import relabeled_zip
 
 __all__ = ["fixture_live_server"]
 
@@ -924,3 +925,15 @@ def test_maps_deadline_expiration_to_safe_backend_error(
 
     expected_code = "processing_timeout"
     assert caught.value.code == expected_code, "an expired deadline was not mapped"
+
+
+def test_rejects_zip_with_corrupt_mimetype_member_as_unsupported() -> None:
+    data = relabeled_zip("mimetype", b"\xfd" * 23, zipfile.ZIP_DEFLATED)
+
+    with pytest.raises(DocumentRejectedError) as caught:
+        process_document_sync(data, "contract-2026.docx")
+
+    expected_code = "unsupported_format"
+    assert caught.value.code == expected_code, (
+        "a corrupt mimetype member did not end in a client error"
+    )

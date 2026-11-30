@@ -1,0 +1,3 @@
+# Copyright (c) 2026 Nikolai Zelensky
+
+def manifestlist(manifestxml: bytes) -> dict[str, dict[str, str]]: ...

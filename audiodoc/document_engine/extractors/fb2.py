@@ -24,20 +24,31 @@ class _MissingFb2BodyError(DocumentRejectedError):
 
 
 def _iter_text_blocks(element: ET.Element) -> Iterator[str]:
-    """Yield text in block-aware order without constructing a whole-book string."""
-    tag = element.tag.split("}")[-1]
-    if tag in BLOCK_TAGS:
-        text = "".join(element.itertext()).strip()
-        if text:
-            yield text
-        return
+    """Yield text in block-aware order without constructing a whole-book string.
 
-    if element.text and element.text.strip():
-        yield element.text.strip()
-    for child in element:
-        yield from _iter_text_blocks(child)
-        if child.tail and child.tail.strip():
-            yield child.tail.strip()
+    The walk keeps its own stack, so the nesting depth is not bound by the
+    Python recursion limit.
+    """
+    pending: list[ET.Element | str] = [element]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            yield item
+            continue
+
+        tag = item.tag.split("}")[-1]
+        if tag in BLOCK_TAGS:
+            text = "".join(item.itertext()).strip()
+            if text:
+                yield text
+            continue
+
+        if item.text and item.text.strip():
+            yield item.text.strip()
+        for child in reversed(item):
+            if child.tail and child.tail.strip():
+                pending.append(child.tail.strip())
+            pending.append(child)
 
 
 def extract_fb2(data: bytes, *, context: ExtractContext | None = None) -> str:
