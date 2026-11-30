@@ -2,6 +2,7 @@
 """Check Tesseract and the requested language data once per process."""
 
 import importlib
+import re
 import shlex
 import shutil
 import tempfile
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from PIL import Image
 
 from audiodoc.common.subprocess_runner import SubprocessTimeoutError, run_limited
+from audiodoc.document_engine.limits import SUBPROCESS_TIMEOUT
 from audiodoc.errors.documents import DependencyMissingError
 
 
@@ -20,15 +22,6 @@ class _Pytesseract(Protocol):
     """Describe the pytesseract API used by the OCR pipeline."""
 
     TesseractError: type[Exception]
-
-    def get_languages(self, config: str = "") -> list[str]:
-        """Return available OCR languages.
-
-        Args:
-            config: Additional Tesseract configuration.
-
-        """
-        ...
 
     def image_to_string(
         self,
@@ -63,11 +56,6 @@ def _get_tesseract_command() -> str:
 
 class _PytesseractProxy:
     """Provide lazy access to the pytesseract API."""
-
-    @staticmethod
-    def get_languages(config: str = "") -> list[str]:
-        """Return available OCR languages."""
-        return _get_pytesseract().get_languages(config=config)
 
     @staticmethod
     def image_to_string(
@@ -113,6 +101,33 @@ class _PytesseractProxy:
 
 pytesseract = _PytesseractProxy()
 
+LANGUAGE_PATTERN = re.compile(r"^[a-z_]+$")
+LANGUAGE_LIST_EXIT_CODES = frozenset({0, 1})
+
+
+def list_languages() -> list[str]:
+    """Return the installed OCR languages from a bounded ``tesseract --list-langs``.
+
+    The program runs through ``run_limited``, so it gets no API keys and has the
+    same time and output caps as recognition. Like ``pytesseract.get_languages``,
+    it reads stdout and stderr and accepts the exit codes 0 and 1.
+
+    Raises:
+        OSError: If the program cannot be started or exceeds its timeout.
+        TesseractError: If the program exits with another code.
+        UnicodeDecodeError: If the output is not valid UTF-8.
+
+    """
+    return_code, output, stderr = run_limited(
+        [_get_tesseract_command(), "--list-langs"],
+        timeout=SUBPROCESS_TIMEOUT,
+    )
+    if return_code not in LANGUAGE_LIST_EXIT_CODES:
+        message = stderr.decode("utf-8", errors="replace")
+        raise _get_pytesseract().TesseractError(return_code, message)
+    lines = (output + stderr).decode("utf-8").splitlines()
+    return [line.strip() for line in lines if LANGUAGE_PATTERN.match(line.strip())]
+
 
 DEFAULT_OCR_LANGUAGES = "rus+eng"
 
@@ -126,7 +141,7 @@ def _check_tesseract() -> None:
 def _check_languages(languages: str) -> None:
     """Raise a safe dependency error when requested language data is absent."""
     try:
-        available = set(pytesseract.get_languages(config=""))
+        available = set(list_languages())
     except Exception as error:
         raise DependencyMissingError from error
 

@@ -100,6 +100,23 @@ def test_retries_a_failed_check(tesseract: FakeTesseract) -> None:
     assert tesseract.language_queries == expected_queries, "a failure was cached"
 
 
+def test_keeps_the_api_keys_from_the_language_query(
+    tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    audio_key = "audio-key-7Qx2"
+    document_key = "document-key-p9Lm"
+    monkeypatch.setenv("AUDIODOC_AUDIO_KEY", audio_key)
+    monkeypatch.setenv("AUDIODOC_DOCUMENT_KEY", document_key)
+
+    ensure_ready("eng")
+
+    leaked = {"AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY"} & set(
+        tesseract.language_query_environment
+    )
+    expected_leaked: set[str] = set()
+    assert leaked == expected_leaked, "the API keys reached tesseract --list-langs"
+
+
 def test_passes_languages_and_config_as_separate_arguments(
     tesseract: FakeTesseract,
 ) -> None:

@@ -3,8 +3,7 @@
 """Tests for the readiness endpoint."""
 
 import sys
-from collections.abc import Callable
-from types import ModuleType
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -19,29 +18,16 @@ from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.transcription.model import ModelHolder
 from tests.support.api_app import app_with_router
 from tests.support.native_tools import FakeNativeToolsCheck
+from tests.support.tesseract import FakeTesseract
 from tests.support.whisper import failed_model_holder, no_native_tools
 
 
-class _FakeTesseractError(RuntimeError):
-    pass
-
-
-class _UnexpectedTesseractError(Exception):
-    pass
-
-
-def _install_fake_pytesseract(
-    monkeypatch: pytest.MonkeyPatch,
-    get_languages: Callable[..., list[str]],
-) -> None:
-    module = ModuleType("pytesseract")
-    module.__dict__.update(
-        {
-            "TesseractError": _FakeTesseractError,
-            "get_languages": get_languages,
-        }
-    )
-    monkeypatch.setitem(sys.modules, "pytesseract", module)
+@pytest.fixture(name="tesseract")
+def fixture_tesseract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeTesseract:
+    """Put a fake Tesseract alone on PATH."""
+    fake = FakeTesseract(tmp_path)
+    monkeypatch.setenv("PATH", str(fake.bin_dir))
+    return fake
 
 
 def _set_native_tool_lookup(
@@ -56,32 +42,40 @@ def _set_native_tool_lookup(
     )
 
 
-@pytest.mark.parametrize("error_type", [OSError, _FakeTesseractError])
-def test_check_native_tools_handles_tesseract_language_errors(
-    monkeypatch: pytest.MonkeyPatch,
-    error_type: type[Exception],
+def test_check_native_tools_handles_a_failing_language_list(
+    tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail_get_languages(**_kwargs: object) -> list[str]:
-        raise error_type()
-
-    _install_fake_pytesseract(monkeypatch, fail_get_languages)
+    tesseract.configure(languages_exit_code=3)
     _set_native_tool_lookup(monkeypatch)
 
     status = diagnostics_module.check_native_tools()
 
     expected = ("/usr/bin/tesseract", (), True)
     assert (status.tesseract, status.languages, status.djvulibre) == expected, (
-        "a Tesseract language error must leave the tools and no languages"
+        "a failing language list must leave the tools and no languages"
+    )
+
+
+def test_check_native_tools_handles_a_tesseract_that_cannot_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empty_bin = tmp_path / "no-programs"
+    empty_bin.mkdir()
+    monkeypatch.setenv("PATH", str(empty_bin))
+    _set_native_tool_lookup(monkeypatch)
+
+    status = diagnostics_module.check_native_tools()
+
+    expected = ("/usr/bin/tesseract", (), True)
+    assert (status.tesseract, status.languages, status.djvulibre) == expected, (
+        "a Tesseract that cannot start must leave the tools and no languages"
     )
 
 
 def test_check_native_tools_reports_available_tools(
-    monkeypatch: pytest.MonkeyPatch,
+    tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _install_fake_pytesseract(
-        monkeypatch,
-        lambda **_kwargs: ["rus", "eng", "eng"],
-    )
+    tesseract.configure(languages=["rus", "eng", "eng"])
     _set_native_tool_lookup(monkeypatch)
 
     status = diagnostics_module.check_native_tools()
@@ -115,19 +109,16 @@ def test_check_native_tools_handles_missing_pytesseract(
     )
 
 
-def test_check_native_tools_propagates_unexpected_tesseract_errors(
-    monkeypatch: pytest.MonkeyPatch,
+def test_check_native_tools_propagates_a_language_list_that_is_not_utf8(
+    tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail_get_languages(**_kwargs: object) -> list[str]:
-        raise _UnexpectedTesseractError
-
-    _install_fake_pytesseract(monkeypatch, fail_get_languages)
+    tesseract.print_language_listing(b"spa\n\xfe\xffita\n")
     _set_native_tool_lookup(monkeypatch)
 
-    with pytest.raises(_UnexpectedTesseractError) as caught:
+    with pytest.raises(UnicodeDecodeError) as caught:
         diagnostics_module.check_native_tools()
 
-    assert caught.type is _UnexpectedTesseractError, "the error was wrapped"
+    assert caught.type is UnicodeDecodeError, "the decoding error was wrapped"
 
 
 def test_check_native_tools_reports_missing_tesseract(
@@ -144,12 +135,12 @@ def test_check_native_tools_reports_missing_tesseract(
     )
 
 
+@pytest.mark.usefixtures("tesseract")
 @pytest.mark.parametrize("missing_tool", ["djvutxt", "djvused", "ddjvu"])
 def test_check_native_tools_reports_each_missing_djvu_tool(
     monkeypatch: pytest.MonkeyPatch,
     missing_tool: str,
 ) -> None:
-    _install_fake_pytesseract(monkeypatch, lambda **_kwargs: ["eng", "rus"])
     _set_native_tool_lookup(monkeypatch, missing=missing_tool)
 
     status = diagnostics_module.check_native_tools()

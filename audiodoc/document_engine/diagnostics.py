@@ -6,7 +6,10 @@ import shutil
 from dataclasses import dataclass
 
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools, find_djvu_tools
-from audiodoc.document_engine.ocr.tesseract import _get_pytesseract
+from audiodoc.document_engine.ocr.tesseract import (
+    _get_pytesseract,
+    list_languages,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +46,7 @@ def check_native_tools() -> NativeToolsStatus:
             logger.warning("Unable to query Tesseract language data")
         else:
             try:
-                languages = tuple(sorted(set(pytesseract.get_languages(config=""))))
+                languages = tuple(sorted(set(list_languages())))
             except (OSError, pytesseract.TesseractError):
                 logger.warning("Unable to query Tesseract language data")
 

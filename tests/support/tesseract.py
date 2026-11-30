@@ -4,10 +4,11 @@
 import json
 import sys
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 _SCRIPT = """#!{python}
 import json
+import os
 import shutil
 import sys
 import time
@@ -19,7 +20,11 @@ args = sys.argv[1:]
 if args[:1] == ["--list-langs"]:
     with (state / "queries.log").open("a", encoding="utf-8") as log:
         log.write("query\\n")
+    (state / "environment.json").write_text(json.dumps(sorted(os.environ)))
     languages = config["languages"]
+    if config["language_listing"] is not None:
+        sys.stdout.buffer.write(bytes.fromhex(config["language_listing"]))
+        sys.exit(config["languages_exit_code"])
     sys.stdout.write(f"List of available languages ({{len(languages)}}):\\n")
     sys.stdout.write("".join(f"{{language}}\\n" for language in languages))
     sys.exit(config["languages_exit_code"])
@@ -48,7 +53,8 @@ class PytesseractModule(Protocol):
 class FakeTesseract:
     """Install a ``tesseract`` script in ``<root>/bin`` and keep its state beside it.
 
-    The script lists the configured languages for ``--list-langs``. For a
+    The script lists the configured languages for ``--list-langs``, or prints
+    ``language_listing`` as it is, and records the names of its environment. For a
     recognition call it copies the input image, records the arguments, waits
     ``delay`` seconds, writes ``stderr`` and prints the next of ``pages``
     (the last one repeats) before it exits with ``exit_code``.
@@ -66,6 +72,7 @@ class FakeTesseract:
         self._config: dict[str, object] = {
             "languages": ["eng", "rus"],
             "languages_exit_code": 0,
+            "language_listing": None,
             "pages": [b"recognized".hex()],
             "delay": 0.0,
             "stderr": "",
@@ -97,6 +104,11 @@ class FakeTesseract:
         )
         self._write_config()
 
+    def print_language_listing(self, listing: bytes) -> None:
+        """Make ``--list-langs`` print ``listing`` as it is instead of the languages."""
+        self._config["language_listing"] = listing.hex()
+        self._write_config()
+
     @property
     def recognitions(self) -> list[list[str]]:
         """Return the arguments of every recognition call, oldest first."""
@@ -113,6 +125,14 @@ class FakeTesseract:
         if not log.exists():
             return 0
         return len(log.read_text(encoding="utf-8").splitlines())
+
+    @property
+    def language_query_environment(self) -> list[str]:
+        """Return the environment variable names of the last language query."""
+        environment = self._state / "environment.json"
+        if not environment.exists():
+            return []
+        return cast("list[str]", json.loads(environment.read_text(encoding="utf-8")))
 
     def received_image(self, index: int) -> Path:
         """Return the copy of the image that a recognition call received."""
