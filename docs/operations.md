@@ -25,7 +25,7 @@ The service account can read code, the virtual environment, model files, and `.e
 
 ### systemd service
 
-The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is only a pointer to this command, not a unit. The unit starts audiodoc with the Python interpreter that ran `service install` (`python -m audiodoc run`), so it works for a release virtual environment, pipx, or a wheel install alike; run `service install` again after moving the installation. The hardened system unit sets `ProtectHome=true`; when `AUDIODOC_HOME` or the Python installation lies under `/home`, `/root`, or `/run/user`, it uses `ProtectHome=tmpfs` instead and binds only those paths read-only. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`. The system unit sets `HF_HOME` to its own cache directory, `/var/cache/audiodoc/huggingface` (`CacheDirectory=audiodoc`); a `HF_HOME` in `.env` overrides it. The system unit allows network access only to the private subnet and loopback, so it cannot download the model: provision the model before the first start as described in [Whisper model and offline startup](#3-whisper-model-and-offline-startup). `service install --force` saves the replaced unit as `audiodoc.service.bak` and overwrites an older backup.
+The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is only a pointer to this command, not a unit. The unit starts audiodoc with the Python interpreter that ran `service install` (`python -m audiodoc run`), so it works for a release virtual environment, pipx, or a wheel install alike; run `service install` again after moving the installation. Without `--system`, `service install` renders a per-user unit (`--user`, the default) and writes it to `~/.config/systemd/user/audiodoc.service`; `--system` writes the hardened unit to `/etc/systemd/system/`. Neither mode enables or starts the service. An existing unit is not overwritten without `--force`. The hardened system unit sets `ProtectHome=true`; when `AUDIODOC_HOME` or the Python installation lies under `/home`, `/root`, or `/run/user`, it uses `ProtectHome=tmpfs` instead and binds only those paths read-only. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`. The system unit sets `HF_HOME` to its own cache directory, `/var/cache/audiodoc/huggingface` (`CacheDirectory=audiodoc`); a `HF_HOME` in `.env` overrides it. The system unit allows network access only to the private subnet and loopback, so it cannot download the model: provision the model before the first start as described in [Whisper model and offline startup](#3-whisper-model-and-offline-startup). `service install --force` saves the replaced unit as `audiodoc.service.bak` and overwrites an older backup.
 
 Preview and install the hardened unit:
 
@@ -129,10 +129,10 @@ docker compose logs -f audiodoc
 
 `pair` prints the bot settings with the keys from `/data/.env`; pass `--url` with the address the bot uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve the bot over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
 
-For NVIDIA GPUs, add `compose.cuda.yaml`, which uses the `cuda` image and sets `WHISPER_DEVICE=cuda` and `WHISPER_COMPUTE_TYPE=float16`; the host needs the NVIDIA Container Toolkit:
+For NVIDIA GPUs, add `compose.cuda.yaml`, which builds the image locally on the NVIDIA CUDA runtime base (no `cuda` image is published; `AUDIODOC_CUDA_IMAGE` sets the local tag) and sets `WHISPER_DEVICE=cuda` and `WHISPER_COMPUTE_TYPE=float16`; the host needs the NVIDIA Container Toolkit:
 
 ```bash
-docker compose -f compose.yaml -f compose.cuda.yaml up -d
+docker compose -f compose.yaml -f compose.cuda.yaml up -d --build
 ```
 
 ## 1. Operating-system dependencies
