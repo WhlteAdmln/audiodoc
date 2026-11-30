@@ -161,6 +161,33 @@ def create_epub() -> bytes:
     return buffer.getvalue()
 
 
+def create_epub_with_navigation(
+    file_name: str, heading: str, chapter_text: str
+) -> bytes:
+    """Create an EPUB whose navigation document has a heading outside its nav."""
+    epub = import_module("ebooklib.epub")
+    book = epub.EpubBook()
+    book.set_identifier("navigation-document")
+    book.set_title("Navigation test")
+    book.set_language("en")
+
+    navigation = epub.EpubHtml(title="Contents", file_name=file_name, lang="en")
+    navigation.content = (
+        f"<h1>{heading}</h1>"
+        '<nav epub:type="toc"><ol><li><a href="part1.xhtml">Part 1</a></li></ol></nav>'
+    )
+    navigation.properties = ["nav"]
+    chapter = epub.EpubHtml(title="Part 1", file_name="part1.xhtml", lang="en")
+    chapter.content = f"<p>{chapter_text}</p>"
+    book.add_item(navigation)
+    book.add_item(chapter)
+    book.spine = [navigation, chapter]
+
+    buffer = BytesIO()
+    epub.write_epub(buffer, book)
+    return buffer.getvalue()
+
+
 def create_fb2() -> bytes:
     """Create a small FictionBook 2 document."""
     return (

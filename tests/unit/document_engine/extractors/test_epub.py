@@ -9,7 +9,7 @@ from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.epub import extract_epub
-from tests.support.builders import create_epub
+from tests.support.builders import create_epub, create_epub_with_navigation
 from tests.support.hostile_documents import with_external_entity
 
 
@@ -18,6 +18,17 @@ def test_epub_extracts_chapter_content_and_skips_navigation(fragment: str) -> No
     text = extract_epub(create_epub())
 
     assert fragment in text, "the chapter content is missing"
+
+
+def test_epub_skips_a_navigation_document_named_without_nav() -> None:
+    chapter_text = "The tide turned at dawn near Kirkwall."
+    data = create_epub_with_navigation(
+        "contents.xhtml", "List of chapters", chapter_text
+    )
+
+    text = extract_epub(data)
+
+    assert text == chapter_text, "the navigation document added text"
 
 
 def test_epub_cuts_chapter_text_at_the_budget() -> None:
