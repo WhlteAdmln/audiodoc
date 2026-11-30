@@ -162,12 +162,35 @@ def test_render_service_unit_escapes_spaces_quotes_and_specifiers() -> None:
     prefixes = ("WorkingDirectory=", "EnvironmentFile=", 'Environment="', "ExecStart=")
     lines = [line for line in unit.splitlines() if line.startswith(prefixes)]
     expected = [
-        "WorkingDirectory=/srv/my\\x20app/100%%\\x22x",
-        "EnvironmentFile=/srv/my\\x20app/100%%\\x22x/.env",
+        'WorkingDirectory=/srv/my app/100%%"x',
+        'EnvironmentFile=/srv/my app/100%%"x/.env',
         'Environment="AUDIODOC_HOME=/srv/my app/100%%\\"x"',
         'ExecStart="/srv/my app/100%%\\"x/.venv/bin/python" -m audiodoc run',
     ]
     assert lines == expected, "a hostile home must not break the unit syntax"
+
+
+def test_system_unit_escapes_a_writable_path_with_spaces() -> None:
+    home = Path("/srv/speech desk/50%\\\"q'n")
+    runtime = PythonRuntime(Path("/usr/bin/python3"), (Path("/usr"),))
+
+    unit = render_service_unit(home, mode="system", runtime=runtime)
+
+    lines = [line for line in unit.splitlines() if line.startswith("ReadWritePaths=")]
+    expected = ["ReadWritePaths=/srv/speech\\ desk/50%%\\\\\\\"q\\'n/tmp"]
+    assert lines == expected, "systemd must read the writable path to the home"
+
+
+@pytest.mark.parametrize("home", ["/srv/trailing blank ", "/opt/audio\\"])
+def test_render_service_unit_rejects_a_home_systemd_cannot_read_verbatim(
+    home: str,
+) -> None:
+    runtime = PythonRuntime(Path("/usr/bin/python3"), (Path("/usr"),))
+
+    with pytest.raises(ValueError, match="whitespace or a backslash") as caught:
+        render_service_unit(Path(home), mode="user", runtime=runtime)
+
+    assert caught.type is ValueError, "the unit must not lose the end of the home"
 
 
 @pytest.mark.parametrize(
