@@ -44,7 +44,7 @@ async def _send_body_too_large_response(
 ) -> None:
     """Send the standard response for an oversized request body."""
     response = JSONResponse(
-        {"detail": "Request body too large"},
+        {"detail": "Request body too large", "code": "payload_too_large"},
         status_code=413,
     )
     await response(scope, receive, send)

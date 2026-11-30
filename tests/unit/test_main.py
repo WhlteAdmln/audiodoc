@@ -598,7 +598,10 @@ async def test_rejects_chunked_live_body_over_limit(
         ) as response,
     ):
         actual = (response.status, await response.json())
-    expected = (413, {"detail": "Request body too large"})
+    expected = (
+        413,
+        {"detail": "Request body too large", "code": "payload_too_large"},
+    )
     assert actual == expected, "an oversized chunked body must be rejected"
 
 

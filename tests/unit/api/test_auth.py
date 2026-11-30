@@ -264,6 +264,24 @@ def test_route_rejects_a_key_of_another_api(
     assert response.status_code == expected_status, "a foreign key was accepted"
 
 
+@pytest.mark.parametrize(
+    ("path", "files"),
+    [("/transcribe", VOICE), ("/process-document", NOTE)],
+    ids=["audio", "document"],
+)
+def test_route_reports_rejected_key_with_code(
+    client: TestClient,
+    path: str,
+    files: dict[str, tuple[str, bytes, str]],
+) -> None:
+    response = client.post(
+        path, files=files, headers={"Authorization": "Bearer stale-7Hq"}
+    )
+
+    expected_body = {"detail": "Unauthorized", "code": "unauthorized"}
+    assert response.json() == expected_body, "the rejection gave no error code"
+
+
 def test_document_route_accepts_its_own_key(client: TestClient) -> None:
     response = client.post(
         "/process-document",

@@ -115,6 +115,17 @@ def test_processes_upload_with_hostile_filename(
     assert response.json().get("text") == expected_text, "a hostile name broke it"
 
 
+def test_reports_invalid_character_budget_with_code(client: TestClient) -> None:
+    response = client.post(
+        "/process-document",
+        files={"file": ("budget.txt", b"Q4 figures", "text/plain")},
+        data={"max_characters": "0"},
+    )
+
+    expected_body = {"detail": "Некорректный запрос", "code": "invalid_request"}
+    assert response.json() == expected_body, "the bad budget gave no error code"
+
+
 def test_rejects_request_without_file(client: TestClient) -> None:
     response = client.post("/process-document", data={"max_characters": "5"})
 

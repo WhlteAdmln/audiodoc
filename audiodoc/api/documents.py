@@ -74,10 +74,27 @@ async def _process_upload(
                 "(document_rejected, unsupported_format)."
             ),
         },
+        401: {
+            "model": ErrorResponse,
+            "description": "Missing or invalid document key (unauthorized).",
+            "headers": {
+                "WWW-Authenticate": {
+                    "description": "Bearer authentication challenge.",
+                    "schema": {"type": "string"},
+                }
+            },
+        },
         413: {
             "model": ErrorResponse,
             "description": (
                 "The document payload exceeds the processing limit (payload_too_large)."
+            ),
+        },
+        422: {
+            "model": ErrorResponse,
+            "description": (
+                "The multipart form is missing a field or has an invalid value "
+                "(invalid_request)."
             ),
         },
         500: {

@@ -5,11 +5,17 @@ import logging
 from typing import cast
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException
 
 from audiodoc.errors.base import AppError
+from audiodoc.errors.messages import ERROR_MESSAGES
 
 logger = logging.getLogger(__name__)
+
+_HTTP_ERROR_CODES: dict[int, str] = {401: "unauthorized"}
 
 
 async def handle_backend_error(
@@ -22,6 +28,30 @@ async def handle_backend_error(
         {"detail": app_error.public_message, "code": app_error.code},
         status_code=app_error.status_code,
         headers=app_error.headers,
+    )
+
+
+async def handle_http_error(request: Request, error: Exception) -> Response:
+    """Add a machine-readable code to HTTP errors that the contract publishes."""
+    http_error = cast("HTTPException", error)
+    code = _HTTP_ERROR_CODES.get(http_error.status_code)
+    if code is None:
+        return await http_exception_handler(request, http_error)
+    return JSONResponse(
+        {"detail": http_error.detail, "code": code},
+        status_code=http_error.status_code,
+        headers=http_error.headers,
+    )
+
+
+def handle_validation_error(
+    _request: Request,
+    _error: Exception,
+) -> JSONResponse:
+    """Return a generic request validation error with its machine-readable code."""
+    return JSONResponse(
+        {"detail": ERROR_MESSAGES["invalid_request"], "code": "invalid_request"},
+        status_code=422,
     )
 
 
@@ -41,6 +71,8 @@ async def handle_unexpected_error(
 
 
 def register_error_handlers(app: FastAPI) -> None:
-    """Register handlers for typed errors and unexpected exceptions."""
+    """Register handlers for typed, HTTP, validation, and unexpected errors."""
     app.add_exception_handler(AppError, handle_backend_error)
+    app.add_exception_handler(HTTPException, handle_http_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(Exception, handle_unexpected_error)

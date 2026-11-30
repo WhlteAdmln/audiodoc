@@ -18,6 +18,7 @@ ERROR_MESSAGES: dict[str, str] = {
         "Аудио слишком длинное. Максимальная длительность: " + "{limit} \u0441."
     ),
     "invalid_text_limit": "Некорректный лимит длины текста",
+    "invalid_request": "Некорректный запрос",
     "empty_document": "Документ пуст",
     "empty_image": "Изображение пустое",
     "image_recognition_failed": "\u041d\u0435 удалось распознать страницу изображения",
