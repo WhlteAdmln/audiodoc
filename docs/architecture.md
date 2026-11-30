@@ -9,7 +9,7 @@ Document flow:
 1. `RequestIdMiddleware` validates or generates `X-Request-ID` and makes it available through a `contextvars.ContextVar`.
 2. `BodySizeLimitMiddleware` limits the whole request body before multipart parsing.
 3. `api/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
-4. `api/documents.py` reserves a bounded queue slot before copying the upload and reads the `file` field with the file-size limit.
+4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `api/documents.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
 5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
 6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
 7. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
@@ -17,7 +17,7 @@ Document flow:
 Audio flow:
 
 1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read; `api/transcribe.py` checks the model state.
-2. A bounded transcription queue reserves capacity before the upload is copied to a private temporary file.
+2. FastAPI reads the multipart body the same way; inside a slot of the bounded transcription queue, `api/transcribe.py` copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
 3. `transcription/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
 

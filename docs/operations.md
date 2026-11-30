@@ -4,7 +4,7 @@ This document describes a conservative, single-service deployment. Adapt paths, 
 
 ## Production deployment
 
-This section is the canonical production-deployment guide. The files under `deploy/` are templates, not drop-in configurations. The examples assume machine A (the bot) uses WireGuard address `10.8.0.2` and machine B (audiodoc and the LLM) uses `10.8.0.1`; backend TCP `8000`, LLM TCP `8080`, and WireGuard UDP `51820` are examples only. Replace every address, path, username, resource limit, certificate path, and allowed SSH source address before use. No real secret is included in the templates.
+This section is the canonical production-deployment guide. The files under `deploy/` are templates, not drop-in configurations, except `deploy/audiodoc.service.example`, which only points to `audiodoc service install`. The examples assume machine A (the bot) uses WireGuard address `10.8.0.2` and machine B (audiodoc and the LLM) uses `10.8.0.1`; backend TCP `8000`, LLM TCP `8080`, and WireGuard UDP `51820` are examples only. Replace every address, path, username, resource limit, certificate path, and allowed SSH source address before use. No real secret is included in the templates.
 
 ### Dedicated service account and filesystem
 
@@ -25,7 +25,7 @@ The service account can read code, the virtual environment, model files, and `.e
 
 ### systemd service
 
-The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is a template. The unit starts audiodoc with the Python interpreter that ran `service install` (`python -m audiodoc run`), so it works for a release virtual environment, pipx, or a wheel install alike; run `service install` again after moving the installation. The hardened system unit sets `ProtectHome=true`; when `AUDIODOC_HOME` or the Python installation lies under `/home`, `/root`, or `/run/user`, it uses `ProtectHome=tmpfs` instead and binds only those paths read-only. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`. Without `WHISPER_MODEL_PATH`, the system unit downloads the model into its own cache directory, `/var/cache/audiodoc/huggingface` (`CacheDirectory=audiodoc`, `HF_HOME`); a `HF_HOME` in `.env` overrides it. `service install --force` saves the replaced unit as `audiodoc.service.bak` and overwrites an older backup.
+The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is only a pointer to this command, not a unit. The unit starts audiodoc with the Python interpreter that ran `service install` (`python -m audiodoc run`), so it works for a release virtual environment, pipx, or a wheel install alike; run `service install` again after moving the installation. The hardened system unit sets `ProtectHome=true`; when `AUDIODOC_HOME` or the Python installation lies under `/home`, `/root`, or `/run/user`, it uses `ProtectHome=tmpfs` instead and binds only those paths read-only. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`. The system unit sets `HF_HOME` to its own cache directory, `/var/cache/audiodoc/huggingface` (`CacheDirectory=audiodoc`); a `HF_HOME` in `.env` overrides it. The system unit allows network access only to the private subnet and loopback, so it cannot download the model: provision the model before the first start as described in [Whisper model and offline startup](#3-whisper-model-and-offline-startup). `service install --force` saves the replaced unit as `audiodoc.service.bak` and overwrites an older backup.
 
 Preview and install the hardened unit:
 
@@ -44,7 +44,7 @@ sudo systemctl status audiodoc.service
 sudo journalctl -u audiodoc.service -n 100 --no-pager
 ```
 
-The hardened unit denies network access except the configured private subnet and loopback. Defaults include `IPAddressAllow=10.8.0.0/24 127.0.0.1`, `MemoryHigh=10G`, and `MemoryMax=12G`; the unit renderer accepts these as parameters. `IPAddressDeny` and `IPAddressAllow` require a compatible Linux/systemd/cgroup environment. For NVIDIA GPU inference, review whether a narrow `DeviceAllow=` and `PrivateDevices=false` are required.
+The hardened unit denies network access except the configured private subnet and loopback. The unit sets `IPAddressAllow=10.8.0.0/24 127.0.0.1`, `MemoryHigh=10G`, and `MemoryMax=12G`; `service install` has no option to change them. To use other values, add a drop-in with `sudo systemctl edit audiodoc.service`, which `service install --force` does not overwrite; an empty `IPAddressAllow=` line in the drop-in resets the list before the new entries. `IPAddressDeny` and `IPAddressAllow` require a compatible Linux/systemd/cgroup environment. For NVIDIA GPU inference, review whether a narrow `DeviceAllow=` and `PrivateDevices=false` are required.
 
 ### UFW firewall
 
@@ -107,6 +107,34 @@ Recreate the baseline only after a reviewed deployment or update. Do not overwri
 
 Use different, randomly generated keys for Whisper and documents. Never put private keys or application keys into example files, archives, command-line options, or logs. For the backend `.env`, use mode `640` with ownership `root:audiodoc` in this service template; use `600` when only the owning service/admin account needs access. Keep the bot and backend values synchronized and use the rotation procedure in the [bot connection guide](connecting-the-bot.md). Review the [security checklist](security-checklist.md) before production activation.
 
+## Docker and Compose
+
+`compose.yaml` runs the image `ghcr.io/whlteadmln/audiodoc:latest`, which CI publishes from `main` (set `AUDIODOC_IMAGE` to use another image), or builds it from `Dockerfile` with `--build`. The container runs as a non-root user with a read-only root filesystem, no capabilities, and a 256 MiB in-memory `/tmp`. Its state lives in the `audiodoc_data` volume mounted at `/data`: the key file `/data/.env`, the model cache `/data/models`, and the temporary directory `/data/tmp`.
+
+The container reads its settings from two files:
+
+- `./.env` next to `compose.yaml` is required by Compose, which passes its values into the container environment. Copy `.env.example` to `.env` and set the non-secret settings there. The entrypoint removes `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` from the environment, so keys in `./.env` are ignored. The same file sets the Compose variables `AUDIODOC_PUBLISH_ADDRESS` (default `127.0.0.1`), `AUDIODOC_PUBLISH_PORT` (default `8000`), `AUDIODOC_CPU_LIMIT` (default `2.0`), and `AUDIODOC_MEMORY_LIMIT` (default `8G`).
+- `/data/.env` in the volume holds the API keys and is created by `audiodoc init`. `audiodoc run` loads it without overriding a variable that is already set, so the settings from `./.env` take precedence over the other values in it.
+
+First start:
+
+```bash
+cp .env.example .env
+docker compose run --rm audiodoc init
+docker compose run --rm audiodoc pair --url http://10.8.0.1:8000
+docker compose up -d
+docker compose ps
+docker compose logs -f audiodoc
+```
+
+`pair` prints the bot settings with the keys from `/data/.env`; pass `--url` with the address the bot uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve the bot over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
+
+For NVIDIA GPUs, add `compose.cuda.yaml`, which uses the `cuda` image and sets `WHISPER_DEVICE=cuda` and `WHISPER_COMPUTE_TYPE=float16`; the host needs the NVIDIA Container Toolkit:
+
+```bash
+docker compose -f compose.yaml -f compose.cuda.yaml up -d
+```
+
 ## 1. Operating-system dependencies
 
 Install the system packages required by the document extraction engines. On Debian/Ubuntu:
@@ -132,7 +160,7 @@ Keep `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` different, long, and rando
 
 ## 3. Whisper model and offline startup
 
-The first startup may download the selected Whisper model. On a host without unrestricted internet access, download or copy the model during a controlled preparation step, set `WHISPER_MODEL_PATH` to the local model directory, and set `WHISPER_OFFLINE=true` after confirming the files are present.
+Without `WHISPER_MODEL_PATH`, a manual start, the user-level unit, and the Docker container download the selected Whisper model on the first start. The hardened system unit cannot reach the internet, so it needs a model provisioned in advance. On such a host, or any host without unrestricted internet access, download or copy the model during a controlled preparation step, set `WHISPER_MODEL_PATH` to the local model directory, and set `WHISPER_OFFLINE=true` after confirming the files are present.
 
 For example, the relevant `.env` settings may look like:
 
@@ -208,7 +236,7 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 | Symptom | Checks |
 | --- | --- |
 | Service does not start | Check `.env` syntax and permissions, the selected Python environment, `journalctl`, and whether the port is already occupied. |
-| `/health` reports the model is not loaded | Check model download/provisioning, `WHISPER_MODEL_PATH`, disk space, and whether offline mode was enabled too early. |
+| Startup fails while loading the model | The model loads before the service accepts requests, so the service exits instead of serving without it. Check `journalctl`, model provisioning, `WHISPER_MODEL_PATH`, disk space, network access for the first download, and whether offline mode was enabled before the model was present. |
 | `/ready` reports a missing OCR language | Install the matching Tesseract language package and verify `tesseract --list-langs`. |
 | DJVU extraction fails | Install DjVuLibre and verify `ddjvu`/`djvutxt` are available on `PATH`. |
 | Requests return `401` | Check that the endpoint uses the correct key: audio key for `/transcribe`, document key for `/process-document`. `/health` and `/ready` require no key. |
@@ -223,7 +251,34 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 - Run `pip-audit -r requirements-lock.txt` periodically on a machine with package-index access. Review the findings; do not blindly upgrade parser libraries directly on production.
 - After changing the deployed code, regenerate the integrity baseline described in [Production deployment](#production-deployment) and verify it periodically.
 
-## 9. Safe rollback
+## 9. Upgrade
+
+Read the changelog of the new release first. After any upgrade, check `/health`, `/ready`, and `audiodoc doctor`, then one representative audio and document request from the bot host.
+
+### Installer installation
+
+`install.sh --upgrade` refuses to run while the user or system `audiodoc.service` is active, so stop the service first:
+
+```bash
+systemctl --user stop audiodoc.service
+sh install.sh --upgrade
+systemctl --user start audiodoc.service
+```
+
+The installer builds the new virtual environment next to the old one, checks it with `audiodoc doctor --offline`, and only then replaces `.venv`; when a step fails, the old environment stays in place. It keeps `.env`, `models/`, `tmp/`, and the systemd unit, and does not start the service. It deletes the previous environment after a successful switch, so copy `.venv` first (for example `cp -a .venv .venv.backup`) to keep it for a [rollback](#10-safe-rollback). Set `AUDIODOC_HOME` for an installation outside `~/audiodoc`.
+
+The unit keeps pointing at `.venv`, so it needs no change to start the new release. A new release can render a different unit: compare `audiodoc service install --system --print` with the installed unit, replace it with `audiodoc service install --system --force` when it differs, and run `systemctl daemon-reload`. For the [production layout](#production-deployment), check ownership and modes again and regenerate the integrity baseline.
+
+### Docker and Compose
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+For a locally built image, run `docker compose up -d --build` instead. The `audiodoc_data` volume keeps `/data/.env` and the model.
+
+## 10. Safe rollback
 
 Keep the previous release, virtual environment, and service definition available until the upgraded service is verified. To roll back, stop the service, restore the prior application files and unit definition from the backup, verify `.env` ownership and permissions, reload systemd, and restart the prior unit. Do not restore a stale `.env` over a newer one without checking key rotations and configuration changes.
 

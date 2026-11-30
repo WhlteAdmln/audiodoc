@@ -20,6 +20,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) `WHISPER_LANGUAGE=auto` lets Whisper detect the language of each recording.
 - [#245](https://github.com/WhlteAdmln/audiodoc/issues/245) Tests cover vertically merged DOCX cells, text budget cuts in DOCX tables, PPTX slide labels, EPUB, ODT, RTF, HTML and plain text, ODF pictures, invalid and encrypted PDF pages and external XML entities in DOCX, XLSX, PPTX, ODF and EPUB.
 - [#272](https://github.com/WhlteAdmln/audiodoc/issues/272) The development principles require every HTTP error response to carry `detail` and `code`, and a new error code to be added to `ErrorCode`, the OpenAPI contract and the API reference.
+- [#251](https://github.com/WhlteAdmln/audiodoc/issues/251) The operations guide describes running audiodoc with Docker and Compose and upgrading an installation.
 
 ### Changed
 
@@ -37,6 +38,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#251](https://github.com/WhlteAdmln/audiodoc/issues/251) The operations guide no longer claims that the system unit downloads the model or takes memory and network limits from `service install`, and the docs say where temporary files go, when the work slot is taken and when a `413` comes early.
 - [#239](https://github.com/WhlteAdmln/audiodoc/issues/239) Cut sheets and long DJVU text layers are marked truncated, blank PDF pages skip OCR, DJVU text layers obey the page limit and PPTX group shapes are read.
 - [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) An unsupported `WHISPER_LANGUAGE` fails the settings check at startup instead of every transcription, and the value is trimmed and lowercased.
 - [#235](https://github.com/WhlteAdmln/audiodoc/issues/235) The ZIP guard checks the size and compression of every member that carries data, whatever its name, and a DOCX table row wider than 256 cells is rejected.
