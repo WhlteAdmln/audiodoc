@@ -88,6 +88,13 @@ def _without_internal_subset(content: bytes) -> bytes:
     return content[:start] + rest
 
 
+def _chapter_markup(item: epub.EpubItem) -> str | bytes:
+    """Return the chapter markup as ebooklib renders it, without an internal subset."""
+    if isinstance(item.content, bytes):
+        item.set_content(_without_internal_subset(item.content))
+    return item.get_content()
+
+
 def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
     """Extract EPUB content incrementally, skipping navigation and service items."""
     ctx = make_context(context)
@@ -100,9 +107,7 @@ def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
         if isinstance(item, epub.EpubNav) or NAV_ITEM_NAME in Path(name).stem.lower():
             continue
 
-        if isinstance(item.content, bytes):
-            item.set_content(_without_internal_subset(item.content))
-        soup = BeautifulSoup(item.get_content(), "html.parser")
+        soup = BeautifulSoup(_chapter_markup(item), "html.parser")
         for element in soup(["script", "style", "nav"]):
             element.decompose()
         text = soup.get_text(separator="\n", strip=True)
