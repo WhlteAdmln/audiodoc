@@ -220,9 +220,12 @@ case "$HOME_DIR" in
 esac
 
 refuse_active_service() {
-	if command -v systemctl >/dev/null 2>&1 &&
-		systemctl --user is-active --quiet audiodoc.service; then
+	command -v systemctl >/dev/null 2>&1 || return 0
+	if systemctl --user is-active --quiet audiodoc.service; then
 		die "The audiodoc user service is active. Stop it manually before upgrading."
+	fi
+	if systemctl is-active --quiet audiodoc.service; then
+		die "The audiodoc system service is active. Stop it manually before upgrading."
 	fi
 }
 

@@ -374,20 +374,30 @@ def test_upgrade_refuses_an_unsafe_existing_installation(
     assert _rejection(result, message) == expected, result.stderr
 
 
-def test_upgrade_refuses_an_active_user_service(
-    tmp_path: Path, user_home: Path
+@pytest.mark.parametrize(
+    ("systemctl_body", "message"),
+    [
+        ("exit 0\n", "user service is active"),
+        (
+            'case " $* " in *" --user "*) exit 3 ;; esac\nexit 0\n',
+            "system service is active",
+        ),
+    ],
+)
+def test_upgrade_refuses_an_active_service(
+    tmp_path: Path, user_home: Path, systemctl_body: str, message: str
 ) -> None:
     app_home = user_home / "audiodoc"
     _fake_installation(app_home)
     bin_dir = tmp_path / "bin"
-    install_command(bin_dir, "systemctl", "exit 0\n")
+    install_command(bin_dir, "systemctl", systemctl_body)
 
     result = _run_installer(
         UPGRADE_FLAG, home=user_home, extra_env={"PATH": path_with(bin_dir)}
     )
 
     observed = (
-        *_rejection(result, "user service is active"),
+        *_rejection(result, message),
         sorted(path.name for path in app_home.iterdir()),
     )
     expected = (1, True, [".env", ".venv"])
@@ -670,7 +680,9 @@ def test_upgrade_replaces_the_environment_and_preserves_application_data(
         "service installs": 1,
         "systemctl": [
             "--user is-active --quiet audiodoc.service",
+            "is-active --quiet audiodoc.service",
             "--user is-active --quiet audiodoc.service",
+            "is-active --quiet audiodoc.service",
         ],
     }
     assert observed == expected, result.stdout + result.stderr

@@ -5,10 +5,11 @@ import ipaddress
 import os
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 ServiceMode = Literal["user", "system"]
 USER_MODE: ServiceMode = "user"
@@ -16,6 +17,9 @@ SYSTEM_MODE: ServiceMode = "system"
 UNIT_NAME = "audiodoc.service"
 SYSTEM_UNIT_DIRECTORY = Path("/etc/systemd/system")
 DEFAULT_IP_ADDRESS_ALLOW = ("10.8.0.0/24", "127.0.0.1")
+PROTECTED_HOME_ROOTS = (Path("/home"), Path("/root"), Path("/run/user"))
+SYSTEM_CACHE_DIRECTORY_NAME = "audiodoc"
+SYSTEM_MODEL_CACHE = Path("/var/cache") / SYSTEM_CACHE_DIRECTORY_NAME / "huggingface"
 
 _UNIT_TEMPLATE = """[Unit]
 Description={description}
@@ -28,6 +32,23 @@ Wants=network-online.target
 [Install]
 WantedBy={wanted_by}
 """
+
+
+class PythonRuntime(NamedTuple):
+    """The interpreter that runs audiodoc and the trees it loads code from."""
+
+    executable: Path
+    prefixes: tuple[Path, ...]
+
+
+def current_runtime() -> PythonRuntime:
+    """Return the interpreter and installation prefixes of this process."""
+    if not sys.executable:
+        message = "Cannot find the Python interpreter that runs audiodoc."
+        raise ValueError(message)
+    return PythonRuntime(
+        Path(sys.executable), (Path(sys.prefix), Path(sys.base_prefix))
+    )
 
 
 def _escape_systemd_path(value: str) -> str:
@@ -48,16 +69,53 @@ def _quote_systemd_value(value: str) -> str:
     return f'"{escaped}"'
 
 
+def _escape_bind_path(path: Path) -> str:
+    """Escape a path for BindReadOnlyPaths, where a colon separates fields."""
+    return _escape_systemd_path(str(path)).replace(":", r"\:")
+
+
+def _paths_under_protected_homes(paths: Sequence[Path]) -> tuple[Path, ...]:
+    """Return the outermost paths that ProtectHome would hide from the unit."""
+    hidden = sorted(
+        {
+            path
+            for path in paths
+            if any(path.is_relative_to(root) for root in PROTECTED_HOME_ROOTS)
+        }
+    )
+    outermost: list[Path] = []
+    for path in hidden:
+        if not any(path.is_relative_to(parent) for parent in outermost):
+            outermost.append(path)
+    return tuple(outermost)
+
+
+def _home_protection(home: Path, runtime: PythonRuntime) -> tuple[str, ...]:
+    """Hide home directories but bind the ones the service needs, read-only."""
+    needed = _paths_under_protected_homes((home, *runtime.prefixes))
+    if not needed:
+        return ("ProtectHome=true",)
+    binds = " ".join(_escape_bind_path(path) for path in needed)
+    return ("ProtectHome=tmpfs", f"BindReadOnlyPaths={binds}")
+
+
 def _validate_unit_arguments(
-    home: Path, mode: ServiceMode, memory_high: str, memory_max: str
+    home: Path,
+    runtime: PythonRuntime,
+    mode: ServiceMode,
+    memory_limits: tuple[str, str],
 ) -> None:
-    """Reject a relative home, an unknown mode, or a malformed memory limit."""
+    """Reject relative paths, an unknown mode, or a malformed memory limit."""
     if not home.is_absolute():
         message = "The audiodoc home directory must be an absolute path."
+        raise ValueError(message)
+    if not runtime.executable.is_absolute():
+        message = "The Python interpreter must be an absolute path."
         raise ValueError(message)
     if mode not in {USER_MODE, SYSTEM_MODE}:
         message = f"Unsupported systemd service mode: {mode}"
         raise ValueError(message)
+    memory_high, memory_max = memory_limits
     for name, value in (("MemoryHigh", memory_high), ("MemoryMax", memory_max)):
         if not re.fullmatch(r"[1-9][0-9]*[KMGTP]?", value):
             message = f"{name} must be a positive integer with an optional unit."
@@ -86,9 +144,16 @@ def render_service_unit(
     memory_high: str = "10G",
     memory_max: str = "12G",
     ip_address_allow: Sequence[str] = DEFAULT_IP_ADDRESS_ALLOW,
+    runtime: PythonRuntime | None = None,
 ) -> str:
-    """Render a systemd unit without filesystem or system side effects."""
-    _validate_unit_arguments(home, mode, memory_high, memory_max)
+    """Render a systemd unit without filesystem or system side effects.
+
+    The unit starts audiodoc with the interpreter in ``runtime``, which defaults
+    to the interpreter of this process, so it works for any installation layout.
+    """
+    if runtime is None:
+        runtime = current_runtime()
+    _validate_unit_arguments(home, runtime, mode, (memory_high, memory_max))
 
     addresses: tuple[str, ...] = ()
     directives = ["Type=simple"]
@@ -96,14 +161,14 @@ def render_service_unit(
         addresses = _validated_ip_addresses(ip_address_allow)
         directives.extend(("User=audiodoc", "Group=audiodoc"))
 
-    executable = _quote_systemd_value(str(home / ".venv" / "bin" / "audiodoc"))
+    executable = _quote_systemd_value(str(runtime.executable))
     directives.extend(
         (
             f"WorkingDirectory={_escape_systemd_path(str(home))}",
             f"EnvironmentFile={_escape_systemd_path(str(home / '.env'))}",
             f"Environment={_quote_systemd_value(f'AUDIODOC_HOME={home}')}",
             "Environment=PYTHONUNBUFFERED=1",
-            f"ExecStart={executable} run",
+            f"ExecStart={executable} -m audiodoc run",
             "Restart=on-failure",
             "RestartSec=5",
             "UMask=0077",
@@ -127,8 +192,10 @@ def render_service_unit(
                 "NoNewPrivileges=true",
                 "PrivateTmp=true",
                 "ProtectSystem=strict",
-                "ProtectHome=true",
+                *_home_protection(home, runtime),
                 f"ReadWritePaths={_escape_systemd_path(str(home / 'tmp'))}",
+                f"CacheDirectory={SYSTEM_CACHE_DIRECTORY_NAME}",
+                f"Environment={_quote_systemd_value(f'HF_HOME={SYSTEM_MODEL_CACHE}')}",
                 "ProtectKernelTunables=true",
                 "ProtectKernelModules=true",
                 "ProtectControlGroups=true",
@@ -164,6 +231,25 @@ def render_service_unit(
     )
 
 
+def _copy_through(source: Path, temporary_path: Path, destination: Path) -> None:
+    """Copy a file to a temporary path, then move it over the destination."""
+    shutil.copy2(source, temporary_path)
+    temporary_path.replace(destination)
+
+
+def _replace_backup(unit_path: Path, backup_path: Path) -> None:
+    """Copy the unit to its backup, replacing an old backup, never its target."""
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{backup_path.name}.", dir=backup_path.parent
+    )
+    os.close(descriptor)
+    temporary_path = Path(temporary_name)
+    try:
+        _copy_through(unit_path, temporary_path, backup_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def _publish_unit_file(
     descriptor: int,
     content: str,
@@ -180,7 +266,7 @@ def _publish_unit_file(
         os.fsync(stream.fileno())
     temporary_path.chmod(0o644)
     if exists:
-        shutil.copy2(unit_path, backup_path)
+        _replace_backup(unit_path, backup_path)
         temporary_path.replace(unit_path)
     else:
         os.link(temporary_path, unit_path)
@@ -206,10 +292,6 @@ def install_service_unit(
     if exists and not force:
         message = f"Systemd unit exists: {unit_path}; pass --force to replace it."
         raise FileExistsError(message)
-    if exists and (backup_path.exists() or backup_path.is_symlink()):
-        message = f"Backup already exists: {backup_path}."
-        raise FileExistsError(message)
-
     content = render_service_unit(home, mode=mode)
     unit_directory.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
