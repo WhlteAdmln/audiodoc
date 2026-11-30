@@ -25,8 +25,7 @@ def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
     for item in book.get_items_of_type(ITEM_DOCUMENT):
         ctx.check()
         name = item.get_name().lower()
-        properties = getattr(item, "properties", [])
-        if NAV_ITEM_NAME in properties or NAV_ITEM_NAME in Path(name).stem.lower():
+        if isinstance(item, epub.EpubNav) or NAV_ITEM_NAME in Path(name).stem.lower():
             continue
 
         soup = BeautifulSoup(item.get_content(), "html.parser")
