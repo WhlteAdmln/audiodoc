@@ -162,15 +162,20 @@ def test_maps_a_page_timeout_to_a_recognition_error(
 
 
 def test_removes_the_image_directory_after_a_timeout(
-    tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+    tesseract: FakeTesseract, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    temporary_root = tmp_path / "temporary-root"
+    temporary_root.mkdir()
+    monkeypatch.setenv("TMPDIR", str(temporary_root))
+    monkeypatch.setattr("tempfile.tempdir", None)
     monkeypatch.setattr(recognize_module, "OCR_PAGE_TIMEOUT", 0.3)
     tesseract.configure(delay=10)
     with Image.new("RGB", (8, 8)) as image, pytest.raises(DocumentRejectedError):
         recognize_pages(image, "eng")
 
-    image_directory = Path(tesseract.recognitions[0][0]).parent
-    assert image_directory.exists() is False, "the OCR image outlived a timeout"
+    leftovers = list(temporary_root.iterdir())
+    expected_leftovers: list[Path] = []
+    assert leftovers == expected_leftovers, "the OCR image outlived a timeout"
 
 
 def test_reports_the_shared_deadline_when_it_runs_out(
