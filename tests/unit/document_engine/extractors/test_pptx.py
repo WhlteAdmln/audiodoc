@@ -3,6 +3,7 @@
 """Tests for extractors pptx."""
 
 from io import BytesIO
+from pathlib import Path
 
 from pptx import Presentation
 from pptx.util import Emu
@@ -15,6 +16,7 @@ from audiodoc.document_engine.extractors.pptx import extract_pptx
 from tests.support.builders import (
     create_pptx,
 )
+from tests.support.hostile_documents import with_external_entity
 
 
 def _build_table_pptx() -> bytes:
@@ -71,3 +73,33 @@ def test_pptx_extracts_slide_heading_and_text() -> None:
 
     expected_text = "--- Слайд 1 ---\nPPTX test\nDocument engine works!"
     assert text == expected_text, "the slide heading or text was not extracted"
+
+
+def test_pptx_cuts_the_slide_label_at_the_budget() -> None:
+    presentation = Presentation()
+    presentation.slides.add_slide(presentation.slide_layouts[6])
+    presentation.slides.add_slide(presentation.slide_layouts[6])
+    output = BytesIO()
+    presentation.save(output)
+    budget = TextBudget(5)
+    context = ExtractContext(budget=budget, deadline=Deadline(10))
+
+    text = extract_pptx(output.getvalue(), context=context)
+
+    expected = ("--- С", True)
+    assert (text, budget.truncated) == expected, (
+        "the slide label was not cut at the budget"
+    )
+
+
+def test_pptx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> None:
+    secret = tmp_path / "token.txt"
+    secret.write_text("ghp_Zq81 токен", encoding="utf-8")
+    data = with_external_entity(
+        create_pptx(), "ppt/slides/slide1.xml", "Document engine works!", secret
+    )
+
+    text = extract_pptx(data)
+
+    expected = "--- Слайд 1 ---\nPPTX test"
+    assert text == expected, "an external entity was resolved into the slide text"

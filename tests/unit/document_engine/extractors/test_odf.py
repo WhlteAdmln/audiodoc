@@ -2,11 +2,18 @@
 
 """Tests for extractors odf."""
 
+from io import BytesIO
+from pathlib import Path
+
 import pytest
+from defusedxml.common import EntitiesForbidden
+from odf.opendocument import OpenDocumentText
+from odf.text import P
 
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.errors.documents import DocumentRejectedError
-from tests.support.builders import create_odt
+from tests.support.builders import create_ocr_image, create_odt
+from tests.support.hostile_documents import with_external_entity
 from tests.support.odf_documents import replace_member
 
 
@@ -83,3 +90,37 @@ def test_extracts_nothing_from_part_without_namespace_declarations() -> None:
     assert extract_odf(data, "odt") == expected_empty, (
         "a part without ODF namespaces produced text"
     )
+
+
+@pytest.mark.parametrize(
+    ("member", "target"),
+    [
+        ("content.xml", "Document engine works!"),
+        ("styles.xml", "<office:styles"),
+    ],
+)
+def test_refuses_part_with_an_external_entity(
+    tmp_path: Path, member: str, target: str
+) -> None:
+    entity_name = "leak"
+    secret = tmp_path / "hosts"
+    secret.write_text("10.0.7.3 vault", encoding="utf-8")
+    data = with_external_entity(create_odt(), member, target, secret)
+
+    with pytest.raises(EntitiesForbidden) as caught:
+        extract_odf(data, "odt")
+
+    assert caught.value.name == entity_name, "the external entity was not refused"
+
+
+def test_extracts_text_of_a_package_with_a_picture() -> None:
+    document = OpenDocumentText()
+    document.text.addElement(P(text="Фото отчёта №5"))
+    document.addPicture("Pictures/photo.png", "image/png", create_ocr_image())
+    output = BytesIO()
+    document.save(output)
+
+    text = extract_odf(output.getvalue(), "odt")
+
+    expected = "Фото отчёта №5"
+    assert text == expected, "a package with a picture lost its text"

@@ -2,6 +2,9 @@
 
 """Tests for extractors plain."""
 
+from audiodoc.common.deadline import Deadline
+from audiodoc.common.text_budget import TextBudget
+from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.plain import extract_plain
 
 
@@ -17,3 +20,13 @@ def test_plain_replaces_invalid_utf8_bytes() -> None:
     assert extract_plain(b"hello\xffworld") == expected_extract_plain, (
         "invalid UTF-8 bytes must become replacement characters"
     )
+
+
+def test_plain_cuts_text_at_the_budget() -> None:
+    budget = TextBudget(4)
+    context = ExtractContext(budget=budget, deadline=Deadline(10))
+
+    text = extract_plain("Утро, 6:40".encode(), context=context)
+
+    expected = ("Утро", True)
+    assert (text, budget.truncated) == expected, "the plain text was not cut"

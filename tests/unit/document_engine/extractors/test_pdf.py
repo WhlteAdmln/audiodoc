@@ -1,8 +1,10 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Isolated tests for the PDF extractor (A4 stage)."""
 
+import math
 from types import SimpleNamespace
 
+import pymupdf
 import pytest
 
 import audiodoc.document_engine.extractors.pdf as pdf_module
@@ -180,3 +182,62 @@ def test_pdf_records_page_limit_when_pages_remain_after_exact_fit(
     extract_pdf(b"fake-pdf", context=context)
 
     assert budget.stop_reason is StopReason.PAGE_LIMIT, "the page limit was missed"
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [(0.0, 841.89), (595.276, -12.5), (math.nan, 400.0), (300.0, math.inf)],
+    ids=["zero-width", "negative-height", "nan-width", "infinite-height"],
+)
+def test_pdf_rejects_a_page_with_an_invalid_size(
+    monkeypatch: pytest.MonkeyPatch, width: float, height: float
+) -> None:
+    page = FakePage()
+    page.rect = SimpleNamespace(width=width, height=height)
+    document = FakeDocument([page])
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+
+    with pytest.raises(DocumentRejectedError) as error:
+        extract_pdf(b"%PDF-bent")
+
+    expected_message = "Размер страницы PDF некорректен"
+    assert str(error.value) == expected_message, "an invalid page size was accepted"
+
+
+def test_pdf_refuses_an_encrypted_document_without_its_password() -> None:
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), "Vertraulich 31")
+    data = document.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="Eigner-5", user_pw="Leser-9"
+    )
+    document.close()
+
+    with pytest.raises(ValueError, match="encrypted") as error:
+        extract_pdf(data)
+
+    expected_message = "document closed or encrypted"
+    assert str(error.value) == expected_message, "an encrypted PDF was read"
+
+
+def test_pdf_reads_an_encrypted_document_with_an_empty_user_password() -> None:
+    document = pymupdf.open()
+    document.new_page().insert_text((72, 72), "Geheim 77")
+    data = document.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="Besitzer-3", user_pw=""
+    )
+    document.close()
+
+    text = extract_pdf(data)
+
+    expected_text = "--- Страница 1 ---\nGeheim 77"
+    assert text == expected_text, "a PDF that opens without a password lost text"
+
+
+def test_pdf_raises_a_file_data_error_for_damaged_bytes() -> None:
+    data = b"%PDF-1.7\n%\xe2\xe3 broken trailer 0 obj"
+
+    with pytest.raises(pymupdf.FileDataError) as error:
+        extract_pdf(data)
+
+    expected_message = "Failed to open stream"
+    assert str(error.value) == expected_message, "damaged PDF bytes were opened"

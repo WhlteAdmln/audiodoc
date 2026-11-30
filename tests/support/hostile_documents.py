@@ -2,10 +2,16 @@
 """Hostile document payloads for the Document Engine pipeline tests."""
 
 import io
+import re
 import stat
 import zipfile
+from pathlib import Path
+
+from tests.support.odf_documents import replace_member
 
 ZipEntry = tuple[str | zipfile.ZipInfo, bytes]
+_ROOT_ELEMENT = re.compile(r"<([A-Za-z][\w:.-]*)")
+_DOCTYPE = re.compile(r"<!DOCTYPE[^>]*>")
 
 
 def make_nested_archive() -> bytes:
@@ -60,3 +66,24 @@ def billion_laughs_payload() -> bytes:
         + "]><lolz>&lol9;</lolz>"
     )
     return document.encode()
+
+
+def with_external_entity(data: bytes, member: str, target: str, source: Path) -> bytes:
+    """Return a package whose member reads ``source`` through an external entity.
+
+    The member gets a DOCTYPE that declares the entity ``leak``, and its first
+    occurrence of ``target`` becomes a reference to that entity.
+    """
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        xml_part = archive.read(member).decode("utf-8")
+    prolog_end = xml_part.index("?>") + 2 if xml_part.startswith("<?xml") else 0
+    body = _DOCTYPE.sub("", xml_part[prolog_end:], count=1)
+    root = _ROOT_ELEMENT.search(body)
+    if root is None or target not in body:
+        message = f"{member} has no root element or no {target!r}"
+        raise AssertionError(message)
+    declaration = (
+        f'<!DOCTYPE {root.group(1)} [<!ENTITY leak SYSTEM "{source.as_uri()}">]>'
+    )
+    rewritten = xml_part[:prolog_end] + declaration + body.replace(target, "&leak;", 1)
+    return replace_member(data, member, rewritten.encode("utf-8"))
