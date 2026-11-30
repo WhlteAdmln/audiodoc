@@ -25,7 +25,7 @@ The service account can read code, the virtual environment, model files, and `.e
 
 ### systemd service
 
-The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is a template. For system mode, keep `AUDIODOC_HOME` outside `/home` (for example, `/opt/audiodoc`) because the hardened unit uses `ProtectHome=true`. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`.
+The canonical unit is rendered by `audiodoc service install`; `deploy/audiodoc.service.example` is a template. The unit starts audiodoc with the Python interpreter that ran `service install` (`python -m audiodoc run`), so it works for a release virtual environment, pipx, or a wheel install alike; run `service install` again after moving the installation. The hardened system unit sets `ProtectHome=true`; when `AUDIODOC_HOME` or the Python installation lies under `/home`, `/root`, or `/run/user`, it uses `ProtectHome=tmpfs` instead and binds only those paths read-only. The `audiodoc` service account must be able to read the release and `.env`, and write to `tmp/`. Without `WHISPER_MODEL_PATH`, the system unit downloads the model into its own cache directory, `/var/cache/audiodoc/huggingface` (`CacheDirectory=audiodoc`, `HF_HOME`); a `HF_HOME` in `.env` overrides it. `service install --force` saves the replaced unit as `audiodoc.service.bak` and overwrites an older backup.
 
 Preview and install the hardened unit:
 

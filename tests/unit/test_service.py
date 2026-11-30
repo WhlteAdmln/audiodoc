@@ -1,13 +1,14 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Systemd service unit and CLI tests."""
 
+import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from audiodoc import service
-from audiodoc.service import install_service_unit, render_service_unit
+from audiodoc.service import PythonRuntime, install_service_unit, render_service_unit
 
 USER_GOLDEN = """[Unit]
 Description=audiodoc API service
@@ -20,7 +21,7 @@ WorkingDirectory=/srv/audiodoc
 EnvironmentFile=/srv/audiodoc/.env
 Environment="AUDIODOC_HOME=/srv/audiodoc"
 Environment=PYTHONUNBUFFERED=1
-ExecStart="/srv/audiodoc/.venv/bin/audiodoc" run
+ExecStart="/srv/audiodoc/.venv/bin/python" -m audiodoc run
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -42,7 +43,7 @@ WorkingDirectory=/opt/audiodoc
 EnvironmentFile=/opt/audiodoc/.env
 Environment="AUDIODOC_HOME=/opt/audiodoc"
 Environment=PYTHONUNBUFFERED=1
-ExecStart="/opt/audiodoc/.venv/bin/audiodoc" run
+ExecStart="/opt/audiodoc/.venv/bin/python3.12" -m audiodoc run
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -60,6 +61,8 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/opt/audiodoc/tmp
+CacheDirectory=audiodoc
+Environment="HF_HOME=/var/cache/audiodoc/huggingface"
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
@@ -108,16 +111,25 @@ def _install_error(home: Path, directory: Path, *, force: bool) -> str:
 
 
 @pytest.mark.parametrize(
-    ("home", "mode", "golden"),
+    ("home", "interpreter", "mode", "golden"),
     [
-        ("/srv/audiodoc", "user", USER_GOLDEN),
-        ("/opt/audiodoc", "system", SYSTEM_GOLDEN),
+        ("/srv/audiodoc", "/srv/audiodoc/.venv/bin/python", "user", USER_GOLDEN),
+        (
+            "/opt/audiodoc",
+            "/opt/audiodoc/.venv/bin/python3.12",
+            "system",
+            SYSTEM_GOLDEN,
+        ),
     ],
 )
 def test_render_service_unit_matches_the_golden_unit(
-    home: str, mode: str, golden: str
+    home: str, interpreter: str, mode: str, golden: str
 ) -> None:
-    unit = render_service_unit(Path(home), mode=cast("service.ServiceMode", mode))
+    runtime = PythonRuntime(Path(interpreter), (Path(interpreter).parents[1],))
+
+    unit = render_service_unit(
+        Path(home), mode=cast("service.ServiceMode", mode), runtime=runtime
+    )
 
     assert unit == golden, f"the {mode} unit changed"
 
@@ -142,7 +154,10 @@ def test_system_unit_limits_and_network_allowlist_are_parameters() -> None:
 
 
 def test_render_service_unit_escapes_spaces_quotes_and_specifiers() -> None:
-    unit = render_service_unit(Path('/srv/my app/100%"x'), mode="user")
+    home = Path('/srv/my app/100%"x')
+    runtime = PythonRuntime(home / ".venv/bin/python", (home / ".venv",))
+
+    unit = render_service_unit(home, mode="user", runtime=runtime)
 
     prefixes = ("WorkingDirectory=", "EnvironmentFile=", 'Environment="', "ExecStart=")
     lines = [line for line in unit.splitlines() if line.startswith(prefixes)]
@@ -150,9 +165,82 @@ def test_render_service_unit_escapes_spaces_quotes_and_specifiers() -> None:
         "WorkingDirectory=/srv/my\\x20app/100%%\\x22x",
         "EnvironmentFile=/srv/my\\x20app/100%%\\x22x/.env",
         'Environment="AUDIODOC_HOME=/srv/my app/100%%\\"x"',
-        'ExecStart="/srv/my app/100%%\\"x/.venv/bin/audiodoc" run',
+        'ExecStart="/srv/my app/100%%\\"x/.venv/bin/python" -m audiodoc run',
     ]
     assert lines == expected, "a hostile home must not break the unit syntax"
+
+
+@pytest.mark.parametrize(
+    ("home", "prefixes", "expected"),
+    [
+        (
+            "/home/ольга/audiodoc",
+            ("/home/ольга/.local/pipx/venvs/audiodoc", "/usr"),
+            [
+                "ProtectHome=tmpfs",
+                (
+                    "BindReadOnlyPaths=/home/ольга/.local/pipx/venvs/audiodoc"
+                    " /home/ольга/audiodoc"
+                ),
+            ],
+        ),
+        (
+            "/root/svc",
+            ("/root/svc/.venv", "/run/user/1000/python"),
+            ["ProtectHome=tmpfs", "BindReadOnlyPaths=/root/svc /run/user/1000/python"],
+        ),
+        (
+            "/home/a b:c",
+            ("/opt/python",),
+            ["ProtectHome=tmpfs", "BindReadOnlyPaths=/home/a\\x20b\\:c"],
+        ),
+        ("/srv/speech", ("/srv/speech/.venv", "/usr/local"), ["ProtectHome=true"]),
+    ],
+)
+def test_system_unit_binds_only_the_needed_home_paths_read_only(
+    home: str, prefixes: tuple[str, ...], expected: list[str]
+) -> None:
+    runtime = PythonRuntime(
+        Path(prefixes[0]) / "bin/python", tuple(Path(path) for path in prefixes)
+    )
+
+    unit = render_service_unit(Path(home), mode="system", runtime=runtime)
+
+    prefixes_of_interest = ("ProtectHome=", "BindReadOnlyPaths=")
+    lines = [
+        line for line in unit.splitlines() if line.startswith(prefixes_of_interest)
+    ]
+    assert lines == expected, "the unit must see its home and interpreter only"
+
+
+def test_render_service_unit_starts_the_interpreter_of_this_process() -> None:
+    unit = render_service_unit(Path("/srv/transcriber"), mode="user")
+
+    lines = [line for line in unit.splitlines() if line.startswith("ExecStart=")]
+    expected = [f'ExecStart="{sys.executable}" -m audiodoc run']
+    assert lines == expected, "the unit must start the running interpreter"
+
+
+def test_render_service_unit_rejects_an_unknown_interpreter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "executable", "")
+
+    with pytest.raises(ValueError, match="Python interpreter") as caught:
+        render_service_unit(Path("/srv/whisper-box"), mode="user")
+
+    expected_message = "Cannot find the Python interpreter that runs audiodoc."
+    assert str(caught.value) == expected_message, "unexpected error message"
+
+
+def test_render_service_unit_rejects_a_relative_interpreter() -> None:
+    runtime = PythonRuntime(Path("venv/bin/python"), ())
+
+    with pytest.raises(ValueError, match="absolute") as caught:
+        render_service_unit(Path("/srv/notes"), mode="user", runtime=runtime)
+
+    expected_message = "The Python interpreter must be an absolute path."
+    assert str(caught.value) == expected_message, "unexpected error message"
 
 
 @pytest.mark.parametrize(
@@ -212,15 +300,35 @@ def test_install_with_force_writes_the_rendered_unit(
     assert unit_path.read_text(encoding="utf-8") == expected, "wrong unit content"
 
 
-def test_install_with_force_refuses_to_overwrite_an_existing_backup(
+def test_install_with_force_replaces_an_existing_backup(
     tmp_path: Path, unit_directory: Path
 ) -> None:
     (unit_directory / "audiodoc.service.bak").write_text("first\n", encoding="utf-8")
 
-    error = _install_error(tmp_path / "app", unit_directory, force=True)
+    install_service_unit(
+        tmp_path / "app", mode="system", force=True, unit_directory=unit_directory
+    )
 
-    expected_message = "Backup already exists"
-    assert expected_message in error, f"unexpected error {error!r}"
+    backup = (unit_directory / "audiodoc.service.bak").read_text(encoding="utf-8")
+    expected = "old unit\n"
+    assert backup == expected, "a repeated --force must replace the old backup"
+
+
+def test_install_with_force_replaces_a_symlinked_backup_instead_of_its_target(
+    tmp_path: Path, unit_directory: Path
+) -> None:
+    target = tmp_path / "fremde.service"
+    target.write_text("[Service]\nUser=nobody\n", encoding="utf-8")
+    (unit_directory / "audiodoc.service.bak").symlink_to(target)
+
+    install_service_unit(
+        tmp_path / "app", mode="system", force=True, unit_directory=unit_directory
+    )
+
+    backup = unit_directory / "audiodoc.service.bak"
+    observed = (backup.is_symlink(), target.read_text(encoding="utf-8"))
+    expected = (False, "[Service]\nUser=nobody\n")
+    assert observed == expected, "--force must not write through a backup symlink"
 
 
 def test_install_refuses_a_symlinked_unit_without_force(
