@@ -78,6 +78,8 @@ def process_document_sync(
     Raises:
         UnsupportedFormatError: If the document format is not recognized.
         ProcessingTimeoutError: If the shared deadline expires.
+        PayloadTooLargeError: If the document is too large or parsing it runs out
+            of memory.
         BackendError: For other invalid or oversized documents.
 
     """
@@ -94,6 +96,8 @@ def process_document_sync(
 
     except DeadlineExceededError as error:
         raise ProcessingTimeoutError from error
+    except MemoryError as error:
+        raise PayloadTooLargeError from error
 
 
 def _run_extraction(
@@ -160,7 +164,7 @@ def _extract_document_text(
 
     try:
         return extractor(data, context=context)
-    except BackendError:
+    except (BackendError, MemoryError):
         raise
     except Exception as error:
         logger.exception("Document extractor failed: format=%s", filetype)

@@ -10,7 +10,7 @@ Document flow:
 2. `BodySizeLimitMiddleware` limits the whole request body before multipart parsing.
 3. `api/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
 4. `api/documents.py` reserves a bounded queue slot before copying the upload and reads the `file` field with the file-size limit.
-5. `document_engine/runner.py` sends synchronous extraction to a worker thread and keeps the slot until the worker has actually finished.
+5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
 6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
 7. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
 
@@ -74,7 +74,7 @@ The two POST routes accept `multipart/form-data` with a required `file` field. `
 
 `/health` is a liveness endpoint and intentionally does not verify optional native parsers. Use the unauthenticated `/ready` to inspect Tesseract, installed language data, all three DJVU tools, and `model_loaded`. The endpoint reports diagnostics; it does not automatically install or repair missing packages. Because it reveals the installed OCR languages and native tools, keep it on the private network like the rest of the API.
 
-`RequestIdMiddleware` accepts only request IDs matching `[A-Za-z0-9._-]{8,64}`. Invalid or absent values are replaced with a UUID. The identifier is echoed in the `X-Request-ID` response header and added to log records. The context variable is inherited by `asyncio.to_thread` workers.
+`RequestIdMiddleware` accepts only request IDs matching `[A-Za-z0-9._-]{8,64}`. Invalid or absent values are replaced with a UUID. The identifier is echoed in the `X-Request-ID` response header and added to log records. The context variable is inherited by `asyncio.to_thread` workers; the log records of a document child process are sent back and handled in such a worker, so they carry the request ID too.
 
 Typed `BackendError` exceptions are mapped to safe public messages and status codes. Unexpected exceptions are logged server-side once, with the request ID and through the same redaction, and return a generic 500 response. `SecretsFilter` redacts configured API keys, Telegram-like token strings, and logged Bearer values from messages and tracebacks.
 
@@ -101,6 +101,7 @@ Extractors receive an `ExtractContext` with a shared character budget, monotonic
 - Audio and document routes use distinct Bearer keys. Startup fails closed unless both are configured or `ALLOW_UNAUTHENTICATED=true` is deliberately enabled for local development.
 - Audio uploads default to 25 MiB and 600 seconds. Document uploads default to 50 MiB and 500 pages.
 - Document extraction defaults to a 180-second deadline, two concurrent documents, a finite waiting queue, and a 2,000,000-character server budget. A client may further reduce the text budget through `max_characters`.
+- Each document is extracted in a child process forked from a multiprocessing fork server. On Linux its data memory is capped at 2 GiB (`MAX_DOCUMENT_MEMORY`); other platforms do not enforce the cap. The child is killed when the deadline expires, which returns `processing_timeout`; a parser that runs out of memory or a child that dies without a result returns `payload_too_large`. External programs started by a killed child (Tesseract, DjVuLibre) end at their own timeout.
 - ZIP member count, decompressed size, individual member size, and compression ratio are capped. XLSX/ODS ranges, PDF/DJVU rendering, OCR images, and external program output are also limited.
 - The code does not configure a public network bind. Bind Uvicorn to a private/VPN address or loopback behind a TLS proxy; apply the `deploy/` examples only after adapting them to the actual network and host.
 - The systemd example runs the process as an unprivileged account, makes application files read-only, grants write access only to the temp directory, sets resource quotas, and blocks service egress except explicit private addresses.
@@ -113,7 +114,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 - `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
-- `common/`: deadlines, queues, limited uploads/subprocesses, safe logging and request IDs.
+- `common/`: deadlines, queues, limited uploads/subprocesses, isolated child-process calls, safe logging and request IDs.
 - `config/`: environment-backed settings and project paths.
 - `document_engine/`: limits, detection, guards, OCR, extractors and pipeline.
 - `errors/`: typed errors with safe public messages.
@@ -170,6 +171,7 @@ Each rule below must hold for every request; the test file named after it checks
 - Table extraction never adds more rows than its cap: `tests/unit/document_engine/extractors/test_base.py`.
 - XLSX extraction reads at most one row and one column past the fixed caps: `tests/unit/document_engine/extractors/test_xlsx.py`.
 - An expired deadline raises `ProcessingTimeoutError` with the code `processing_timeout`, never a partial result: `tests/unit/document_engine/test_pipeline.py`.
+- A child process that outlives its deadline is killed, and one that runs out of memory is reported as such: `tests/unit/common/test_isolated_call.py`.
 - Every typed error returns its status, its public message and its code: `tests/unit/api/test_error_handlers.py`.
 - An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.
 - `/ready` needs no API key: `tests/unit/api/test_ready.py`.

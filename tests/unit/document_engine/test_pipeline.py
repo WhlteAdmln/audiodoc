@@ -439,17 +439,16 @@ STRICT_ROWS = tuple(row for row in FORMAT_ROWS if row.id not in TOLERANT_FORMATS
 
 ZIP_ATTACKS = (
     "zip_bomb",
-    "too_many_entries",
     "nested_archive",
     "nested_archive_extension",
     "path_traversal",
     "absolute_path",
     "windows_absolute_path",
     "symlink",
-    "file_size_limit",
-    "unpacked_size_limit",
     "declared_size_lie",
 )
+
+LIMITED_ZIP_ATTACKS = ("too_many_entries", "file_size_limit", "unpacked_size_limit")
 
 
 XML_ATTACKS = (
@@ -519,11 +518,23 @@ async def test_rejects_xml_entity_attacks_cleanly_and_removes_upload(
     assert outcome == expected, "an XML entity attack was not rejected cleanly"
 
 
-@pytest.mark.asyncio
-async def test_rejects_huge_pdf_page_cleanly_and_removes_upload(
-    live_server: LiveServer,
+@pytest.mark.parametrize("attack", LIMITED_ZIP_ATTACKS)
+def test_rejects_archive_over_a_limit(
+    attack: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    data = _make_zip(attack, monkeypatch)
+
+    with pytest.raises(DocumentRejectedError) as caught:
+        process_document_sync(data, "smeta-2026.docx")
+
+    expected_message = "Документ содержит повреждённый или недопустимый архив"
+    assert caught.value.public_message == expected_message, (
+        f"the {attack} archive was not rejected"
+    )
+
+
+def test_rejects_huge_pdf_page(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         pipeline_module,
         "detect_format",
@@ -534,12 +545,14 @@ async def test_rejects_huge_pdf_page_cleanly_and_removes_upload(
         "open",
         lambda **_kwargs: FakeDocument([HugePdfPage()]),
     )
-    opened = _track_upload_files(monkeypatch, live_server.temp_dir)
-    status, result = await _post_document(live_server, b"%PDF-huge-page", "huge.pdf")
 
-    outcome = (status, result, _upload_state(opened, live_server.temp_dir))
-    expected = _clean_rejection("Страница PDF слишком велика для безопасного OCR")
-    assert outcome == expected, "a huge PDF page was not rejected cleanly"
+    with pytest.raises(DocumentRejectedError) as caught:
+        process_document_sync(b"%PDF-1.7 huge-page", "plan-etazha.pdf")
+
+    expected_message = "Страница PDF слишком велика для безопасного OCR"
+    assert caught.value.public_message == expected_message, (
+        "a huge PDF page was not rejected"
+    )
 
 
 @pytest.mark.parametrize(
@@ -929,6 +942,23 @@ def test_maps_deadline_expiration_to_safe_backend_error(
 
     expected_code = "processing_timeout"
     assert caught.value.code == expected_code, "an expired deadline was not mapped"
+
+
+def test_reports_a_parser_out_of_memory_as_a_payload_too_large(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pipeline_module, "detect_format", lambda *_args: "txt")
+
+    def exhaust_memory(_data: object, **_kwargs: object) -> Never:
+        raise MemoryError
+
+    monkeypatch.setitem(pipeline_module.REGISTRY, "txt", exhaust_memory)
+
+    with pytest.raises(PayloadTooLargeError) as caught:
+        process_document_sync(b"Vedomost 2026-Q4\n", "vedomost.txt")
+
+    expected_code = "payload_too_large"
+    assert caught.value.code == expected_code, "a parser out of memory was not mapped"
 
 
 def test_rejects_zip_with_corrupt_mimetype_member_as_unsupported() -> None:
