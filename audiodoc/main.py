@@ -100,12 +100,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         0,
         error_factory=ServerBusyError,
     )
-    register_error_handlers(app)
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_body_size=max(MAX_DOCUMENT_SIZE, configured_settings.MAX_AUDIO_SIZE)
         + 1024 * 1024,
     )
+    # Inside the request ID middleware, so an unexpected error is logged with it.
+    register_error_handlers(app)
     # Keep request ID outermost so even early body-size rejections carry it.
     app.add_middleware(RequestIdMiddleware)
     register_routes(app)

@@ -3,16 +3,18 @@
 """Tests for api error handlers."""
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from importlib import import_module
 from types import SimpleNamespace
 from typing import Never
 
 import pytest
 from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from audiodoc.api.error_handlers import register_error_handlers
+from audiodoc.common.request_id import RequestIdFilter, RequestIdMiddleware
 from audiodoc.common.work_queue import WorkQueue
 from audiodoc.errors.base import AppError, ServerBusyError
 from audiodoc.errors.documents import (
@@ -298,6 +300,66 @@ def test_unexpected_exception_logs_private_error_detail(
     assert private_error_detail in unexpected_error_call.log, (
         "the error detail was not logged"
     )
+
+
+def _exploding_app() -> FastAPI:
+    app = FastAPI()
+    register_error_handlers(app)
+    app.add_middleware(RequestIdMiddleware)
+    router = APIRouter()
+
+    @router.get("/explode")
+    async def explode() -> None:
+        raise _UnexpectedServerError
+
+    app.include_router(router)
+    return app
+
+
+def test_unexpected_exception_does_not_reach_the_server() -> None:
+    response = TestClient(_exploding_app()).get("/explode")
+
+    expected_status_code = 500
+    assert response.status_code == expected_status_code, (
+        "the unexpected error did not end with a 500 response"
+    )
+
+
+def test_unexpected_exception_is_logged_once_with_its_request_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    request_id = "crash-4711-ab"
+    caplog.set_level(logging.ERROR)
+    caplog.handler.addFilter(RequestIdFilter())
+
+    TestClient(_exploding_app()).get("/explode", headers={"X-Request-ID": request_id})
+
+    logged_request_ids = [record.request_id for record in caplog.records]
+    expected = [request_id]
+    assert logged_request_ids == expected, (
+        "the unexpected error was not logged exactly once with its request ID"
+    )
+
+
+def test_unexpected_exception_after_response_start_keeps_the_response() -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+    router = APIRouter()
+
+    async def chunks_then_failure() -> AsyncIterator[bytes]:
+        yield b"first chunk of 93 bytes"
+        raise _UnexpectedServerError
+
+    @router.get("/stream")
+    async def stream() -> StreamingResponse:
+        return StreamingResponse(chunks_then_failure())
+
+    app.include_router(router)
+    response = TestClient(app).get("/stream")
+
+    expected = (200, b"first chunk of 93 bytes")
+    actual = (response.status_code, response.content)
+    assert actual == expected, "the started response was replaced"
 
 
 def _upload_document(
