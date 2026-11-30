@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Small aiohttp client matching the Telegram bot upload contract."""
+"""Small aiohttp client that uploads files as ``contract/openapi.json`` describes."""
 
 from pathlib import Path
 from typing import cast
