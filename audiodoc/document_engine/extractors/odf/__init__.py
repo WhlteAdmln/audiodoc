@@ -25,7 +25,7 @@ _ODFPY_IMPLIED_PREFIXES = (
     "dc",
     "style",
     "svg",
-    "fo",  # codespell:ignore fo
+    "fo",
     "draw",
     "table",
     "form",

@@ -34,21 +34,22 @@ def _iter_text_blocks(element: ET.Element) -> Iterator[str]:
         item = pending.pop()
         if isinstance(item, str):
             yield item
-            continue
-
-        tag = item.tag.split("}")[-1]
-        if tag in BLOCK_TAGS:
+        elif item.tag.split("}")[-1] in BLOCK_TAGS:
             text = "".join(item.itertext()).strip()
             if text:
                 yield text
-            continue
+        else:
+            _push_contents(pending, item)
 
-        if item.text and item.text.strip():
-            yield item.text.strip()
-        for child in reversed(item):
-            if child.tail and child.tail.strip():
-                pending.append(child.tail.strip())
-            pending.append(child)
+
+def _push_contents(pending: list[ET.Element | str], element: ET.Element) -> None:
+    """Push the text, children and tails of an element so they pop in order."""
+    for child in reversed(element):
+        if child.tail and child.tail.strip():
+            pending.append(child.tail.strip())
+        pending.append(child)
+    if element.text and element.text.strip():
+        pending.append(element.text.strip())
 
 
 def extract_fb2(data: bytes, *, context: ExtractContext | None = None) -> str:
