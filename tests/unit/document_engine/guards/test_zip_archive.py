@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 
 from audiodoc.document_engine.guards import zip_archive as zip_guard
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
+from audiodoc.document_engine.limits import MAX_ARCHIVE_FILES
 from tests.support.zip_archives import ZipMember, lying_zip, relabeled_zip
 
 
@@ -120,17 +121,57 @@ def test_rejects_member_whose_content_is_a_nested_archive(signature: bytes) -> N
     assert message == expected, "nested archive content was accepted"
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "word/embeddings/Microsoft_Excel_Worksheet.xlsx",
+        "ppt/embeddings/Microsoft_Word_Document1.DOCX",
+        "xl/embeddings/Prezentatsiya.pptm",
+    ],
+)
+def test_accepts_office_package_in_an_embeddings_folder(name: str) -> None:
+    data = _archive({name: b"PK\x03\x04\x14\x00chart"})
+
+    outcome = _outcome(data, {})
+
+    expected = "accepted"
+    assert outcome == expected, "an embedded Office package was rejected"
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("word/embeddings/oleObject1.bin", b"PK\x03\x04\x14\x00ole"),
+        ("word/media/chart.xlsx", b"PK\x03\x04\x14\x00media"),
+        ("embeddings.xlsx", b"PK\x03\x04\x14\x00root"),
+        ("ppt/embeddings/sheet.xlsx", b"PK\x05\x06\x00\x00end"),
+    ],
+)
+def test_rejects_nested_archive_that_is_no_embedded_office_package(
+    name: str,
+    content: bytes,
+) -> None:
+    data = _archive({name: content})
+
+    message = _rejection(data)
+
+    expected = f"Nested ZIP archive detected: {name}"
+    assert message == expected, "a nested archive outside embeddings was accepted"
+
+
 def test_rejects_archive_with_one_file_over_the_count_limit() -> None:
-    members = {f"part{index:03}.xml": b"<p/>" for index in range(101)}
+    count = MAX_ARCHIVE_FILES + 1
+    members = {f"part{index:05}.xml": b"<p/>" for index in range(count)}
 
     message = _rejection(_archive(members))
 
-    expected = "Too many files in archive: 101"
+    expected = f"Too many files in archive: {count}"
     assert message == expected, "the file count limit was not applied"
 
 
 def test_checks_members_of_an_archive_at_the_count_limit() -> None:
-    members = {f"part{index:03}.xml": b"<p/>" for index in range(99)}
+    count = MAX_ARCHIVE_FILES - 1
+    members = {f"part{index:05}.xml": b"<p/>" for index in range(count)}
     members["../last.xml"] = b"<p/>"
 
     message = _rejection(_archive(members))
