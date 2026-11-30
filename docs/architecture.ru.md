@@ -155,8 +155,11 @@ audiodoc/
 ├── .env.example
 ├── pyproject.toml
 ├── requirements.txt
+├── requirements-build.in
+├── requirements-build.txt
 ├── requirements-dev.txt
-└── requirements-lock.txt
+├── requirements-lock.txt
+└── requirements-release.txt
 ```
 
 ## 9. Инварианты

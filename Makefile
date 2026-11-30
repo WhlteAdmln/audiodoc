@@ -89,13 +89,21 @@ integration: test-integration
 e2e: test-e2e
 
 lock:
+	set -e; \
 	cutoff=""; \
 	if [ "$(LOCK_MIN_RELEASE_AGE_DAYS)" -gt 0 ]; then \
 		cutoff="$$($(PYTHON) -c "from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) - timedelta(days=$(LOCK_MIN_RELEASE_AGE_DAYS))).strftime('%Y-%m-%dT%H:%M:%SZ'))")"; \
 	fi; \
 	env $${cutoff:+UV_EXCLUDE_NEWER=$$cutoff} \
 		$(PYTHON_SCRIPTS_DIR)/uv pip compile pyproject.toml --python-version=$(LOCK_PYTHON_VERSION) \
-		--output-file=requirements-lock.txt
+		--output-file=requirements-lock.txt; \
+	env $${cutoff:+UV_EXCLUDE_NEWER=$$cutoff} \
+		$(PYTHON_SCRIPTS_DIR)/uv pip compile pyproject.toml --python-version=$(LOCK_PYTHON_VERSION) \
+		--constraint=requirements-lock.txt --generate-hashes \
+		--output-file=requirements-release.txt; \
+	env $${cutoff:+UV_EXCLUDE_NEWER=$$cutoff} \
+		$(PYTHON_SCRIPTS_DIR)/uv pip compile requirements-build.in --python-version=$(LOCK_PYTHON_VERSION) \
+		--generate-hashes --output-file=requirements-build.txt
 
 audit:
 	$(PYTHON_SCRIPTS_DIR)/pip-audit -r requirements-lock.txt

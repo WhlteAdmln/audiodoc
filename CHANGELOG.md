@@ -33,6 +33,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#247](https://github.com/WhlteAdmln/audiodoc/issues/247) Tesseract and DjVuLibre run without the API keys in their environment and with a bounded stderr, and audio is decoded only from local files in common audio and video containers.
 - [#248](https://github.com/WhlteAdmln/audiodoc/issues/248) `/ready` runs the native tool check at most once at a time in its own thread, reuses its result for 30 seconds and answers `503` (`diagnostics_timeout`) when the check takes longer than 10 seconds.
 - [#249](https://github.com/WhlteAdmln/audiodoc/issues/249) The ZIP guard accepts up to 10,000 members and Office packages in an `embeddings/` folder, so long presentations and Office files with native charts are no longer rejected.
+- [#250](https://github.com/WhlteAdmln/audiodoc/issues/250) The installer, the Docker image and CI install the release dependencies and `build` from hashed locks with `--require-hashes`, and only the publishing job may write packages.
 
 ### Fixed
 

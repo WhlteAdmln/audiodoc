@@ -177,6 +177,40 @@ def test_lock_command_names_the_output_file_with_an_equal_sign() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "option",
+    [
+        (
+            "--constraint=requirements-lock.txt --generate-hashes \\\n"
+            "\t\t--output-file=requirements-release.txt"
+        ),
+        (
+            "requirements-build.in --python-version=$(LOCK_PYTHON_VERSION) \\\n"
+            "\t\t--generate-hashes --output-file=requirements-build.txt"
+        ),
+    ],
+)
+def test_lock_command_writes_the_hashed_locks(option: str) -> None:
+    makefile = (ROOT_DIR / "Makefile").read_text("utf-8")
+
+    assert option in makefile, f"the lock command misses {option!r}"
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "/^requirements-lock\\.txt$/",
+        "/^requirements-release\\.txt$/",
+        "/^requirements-build\\.txt$/",
+    ],
+)
+def test_renovate_regenerates_every_lock(
+    renovate_config: dict[str, Any], pattern: str
+) -> None:
+    patterns = renovate_config["pip-compile"]["managerFilePatterns"]
+    assert pattern in patterns, f"Renovate does not regenerate {pattern}"
+
+
 def test_renovate_updates_pydantic_and_its_core_together(
     renovate_config: dict[str, Any],
 ) -> None:

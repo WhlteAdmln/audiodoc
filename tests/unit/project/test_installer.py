@@ -456,6 +456,13 @@ def _empty_manifest(_directory: Path) -> list[str]:
     return []
 
 
+def _unhashed_constraints(directory: Path) -> list[str]:
+    constraints = directory / "constraints.txt"
+    constraints.write_text("tqdm==4.70.1\n", encoding="utf-8")
+    wheel = next(directory.glob("audiodoc-*.whl"))
+    return [checksum_line(wheel), checksum_line(constraints)]
+
+
 @pytest.mark.parametrize(
     ("manifest", "message"),
     [
@@ -467,6 +474,7 @@ def _empty_manifest(_directory: Path) -> list[str]:
         (_traverse_wheel_path, "has no wheel asset"),
         (_empty_manifest, "has no wheel asset"),
         (_list_missing_wheel, "Could not download release asset"),
+        (_unhashed_constraints, "Could not install the release dependencies."),
     ],
 )
 def test_installer_rejects_an_untrusted_release_and_leaves_no_home(

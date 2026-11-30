@@ -51,7 +51,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install build frontend
-        run: python -m pip install --disable-pip-version-check "build>=1.2,<2.0"
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements-build.txt
 
       - name: Validate release request
         env:

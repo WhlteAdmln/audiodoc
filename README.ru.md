@@ -39,12 +39,12 @@ sh install.sh --no-model --systemd
 
 ### 2. Установка wheel релиза
 
-Скачайте wheel и `constraints.txt` из одного GitHub Release. Установите пакет через pipx или pip:
+Скачайте wheel и `constraints.txt` из одного GitHub Release. `constraints.txt` фиксирует каждую зависимость вместе с её хешами SHA-256, поэтому в виртуальном окружении сначала установите зависимости с проверкой хешей, а затем wheel без зависимостей:
 
 ```bash
-pipx install --pip-args="--constraint constraints.txt" ./audiodoc-*.whl
-# или
-python -m pip install --constraint constraints.txt ./audiodoc-*.whl
+python -m pip install --require-hashes -r constraints.txt
+python -m pip install --no-deps ./audiodoc-*.whl
+python -m pip check
 audiodoc init
 audiodoc doctor
 ```

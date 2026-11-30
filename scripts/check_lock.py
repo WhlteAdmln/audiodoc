@@ -1,11 +1,12 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Check that every direct runtime requirement is pinned compatibly in the lock."""
+"""Check that the locks pin every direct runtime requirement and carry hashes."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -14,6 +15,14 @@ from packaging.version import InvalidVersion, Version
 
 _EXACT_OPERATOR = "=="
 _WILDCARD = "*"
+_OPTION_SEPARATOR = " --"
+_HASH_OPTION = "--hash="
+
+
+@dataclass(frozen=True)
+class _LockEntry:
+    version: Version
+    hashed: bool
 
 
 def _load_dependency_entries(path: Path) -> tuple[list[object], str | None]:
@@ -82,12 +91,36 @@ def _read_project_dependencies(path: Path) -> tuple[list[Requirement], list[str]
     return requirements, errors
 
 
+def _logical_lines(text: str) -> list[tuple[int, str]]:
+    """Join backslash continuations; return each line with its first line number."""
+    joined: list[tuple[int, str]] = []
+    parts: list[str] = []
+    first_number = 1
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        if not parts:
+            first_number = line_number
+        line = raw_line.split("#", maxsplit=1)[0].rstrip()
+        if line.endswith("\\"):
+            parts.append(line[:-1])
+            continue
+        parts.append(line)
+        joined.append((first_number, " ".join(parts).strip()))
+        parts = []
+    if parts:
+        joined.append((first_number, " ".join(parts).strip()))
+    return joined
+
+
 def _parse_lock_entry(
     path: Path, line_number: int, line: str
-) -> tuple[tuple[str, Version] | None, str | None]:
-    """Parse one lock line into a canonical name and an exact version."""
+) -> tuple[tuple[str, _LockEntry] | None, str | None]:
+    """Parse one lock line into a canonical name, an exact version and hash flag."""
+    requirement_text, separator, options = line.partition(_OPTION_SEPARATOR)
+    hashed = any(
+        option.startswith(_HASH_OPTION) for option in f"{separator}{options}".split()
+    )
     try:
-        requirement = Requirement(line)
+        requirement = Requirement(requirement_text)
     except InvalidRequirement as exc:
         return None, f"{path}:{line_number}: invalid lock entry {line!r}: {exc}"
 
@@ -98,7 +131,8 @@ def _parse_lock_entry(
         or _WILDCARD in specifiers[0].version
     ):
         return None, (
-            f"{path}:{line_number}: lock entry must use one exact == version: {line}"
+            f"{path}:{line_number}: lock entry must use one exact == version: "
+            f"{requirement_text}"
         )
 
     try:
@@ -106,19 +140,18 @@ def _parse_lock_entry(
     except InvalidVersion as exc:
         return None, f"{path}:{line_number}: invalid locked version: {exc}"
 
-    return (canonicalize_name(requirement.name), version), None
+    return (canonicalize_name(requirement.name), _LockEntry(version, hashed)), None
 
 
-def _read_lock(path: Path) -> tuple[dict[str, Version], list[str]]:
+def _read_lock(path: Path) -> tuple[dict[str, _LockEntry], list[str]]:
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        text = path.read_text(encoding="utf-8")
     except OSError as exc:
         return {}, [f"Cannot read {path}: {exc}"]
 
-    locked: dict[str, Version] = {}
+    locked: dict[str, _LockEntry] = {}
     errors: list[str] = []
-    for line_number, raw_line in enumerate(lines, start=1):
-        line = raw_line.split("#", maxsplit=1)[0].strip()
+    for line_number, line in _logical_lines(text):
         if not line or line.startswith("-"):
             continue
 
@@ -126,13 +159,21 @@ def _read_lock(path: Path) -> tuple[dict[str, Version], list[str]]:
         if error is not None:
             errors.append(error)
         elif entry is not None:
-            name, version = entry
+            name, lock_entry = entry
             if name in locked:
                 errors.append(f"{path}:{line_number}: duplicate lock entry for {name}")
             else:
-                locked[name] = version
+                locked[name] = lock_entry
 
     return locked, errors
+
+
+def _unhashed_entries(path: Path, locked: dict[str, _LockEntry]) -> list[str]:
+    return [
+        f"{path}: {name} has no --hash"
+        for name, entry in locked.items()
+        if not entry.hashed
+    ]
 
 
 def check_lock(project_path: Path, lock_path: Path) -> list[str]:
@@ -143,14 +184,45 @@ def check_lock(project_path: Path, lock_path: Path) -> list[str]:
 
     for requirement in requirements:
         name = canonicalize_name(requirement.name)
-        locked_version = locked.get(name)
-        if locked_version is None:
+        locked_entry = locked.get(name)
+        if locked_entry is None:
             errors.append(f"Missing from lock file: {requirement.name}")
             continue
+        locked_version = locked_entry.version
         if requirement.specifier and locked_version not in requirement.specifier:
             errors.append(
                 f"Locked {requirement.name}=={locked_version} does not satisfy "
                 f"{requirement.specifier}"
+            )
+
+    return errors
+
+
+def check_hashes(lock_path: Path) -> list[str]:
+    """Return errors for a lock entry without a hash; empty means fully hashed."""
+    locked, errors = _read_lock(lock_path)
+    errors.extend(_unhashed_entries(lock_path, locked))
+    return errors
+
+
+def check_hashed_lock(lock_path: Path, hashed_lock_path: Path) -> list[str]:
+    """Return errors unless the hashed lock pins the lock's versions with hashes."""
+    locked, errors = _read_lock(lock_path)
+    hashed, hashed_errors = _read_lock(hashed_lock_path)
+    errors.extend(hashed_errors)
+    errors.extend(_unhashed_entries(hashed_lock_path, hashed))
+
+    for name in sorted(locked.keys() | hashed.keys()):
+        lock_entry = locked.get(name)
+        hashed_entry = hashed.get(name)
+        if lock_entry is None:
+            errors.append(f"{hashed_lock_path}: {name} is not in {lock_path}")
+        elif hashed_entry is None:
+            errors.append(f"{hashed_lock_path}: {name} is missing")
+        elif lock_entry.version != hashed_entry.version:
+            errors.append(
+                f"{hashed_lock_path}: {name}=={hashed_entry.version} differs from "
+                f"{lock_path}: {name}=={lock_entry.version}"
             )
 
     return errors
@@ -162,15 +234,28 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=root / "pyproject.toml")
     parser.add_argument("--lock", type=Path, default=root / "requirements-lock.txt")
+    parser.add_argument(
+        "--release-lock", type=Path, default=root / "requirements-release.txt"
+    )
+    parser.add_argument(
+        "--build-lock", type=Path, default=root / "requirements-build.txt"
+    )
     args = parser.parse_args()
 
-    errors = check_lock(args.project, args.lock)
+    errors = [
+        *check_lock(args.project, args.lock),
+        *check_hashed_lock(args.lock, args.release_lock),
+        *check_hashes(args.build_lock),
+    ]
     if errors:
         for error in errors:
             sys.stderr.write(f"ERROR: {error}\n")
         return 1
 
-    sys.stdout.write(f"Lock is consistent: {args.project} -> {args.lock}\n")
+    sys.stdout.write(
+        f"Locks are consistent: {args.project} -> {args.lock}, "
+        f"{args.release_lock}, {args.build_lock}\n"
+    )
     return 0
 
 
