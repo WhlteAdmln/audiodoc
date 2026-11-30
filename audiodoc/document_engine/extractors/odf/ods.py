@@ -6,11 +6,13 @@ from collections.abc import Iterator
 from odf import teletype
 from odf.table import Table
 
+from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     add_rows,
     finish_extraction,
+    is_budget_spent,
     make_context,
     odf_attribute,
     odf_elements,
@@ -38,14 +40,20 @@ def _iter_descendants(element: object, qname: tuple[str, str]) -> Iterator[objec
             stack.append(iter(children))
 
 
-def _row_text(row: object) -> str:
-    """Join the text of at most the configured number of cells in a row."""
+def _row_text(row: object, ctx: ExtractContext) -> str:
+    """Join the text of at most the configured number of cells in a row.
+
+    A non-empty cell past the cap marks the result truncated by the column limit.
+    """
     cells = _iter_descendants(row, _TABLE_CELL_QNAME)
     cell_text = []
     for index, cell in enumerate(cells):
-        if index >= MAX_SHEET_COLUMNS:
+        text = teletype.extractText(cell).strip()
+        if index < MAX_SHEET_COLUMNS:
+            cell_text.append(text)
+        elif text:
+            ctx.budget.mark_truncated(StopReason.COLUMN_LIMIT)
             break
-        cell_text.append(teletype.extractText(cell).strip())
     return " | ".join(cell_text)
 
 
@@ -63,17 +71,17 @@ def extract_ods(document: object, *, context: ExtractContext | None = None) -> s
                 name=odf_attribute(table, "name")
             ),
         )
-        if ctx.budget.is_truncated():
+        if is_budget_spent(ctx):
             break
 
         add_rows(
             result,
             ctx,
             _iter_descendants(table, _TABLE_ROW_QNAME),
-            _row_text,
+            lambda row: _row_text(row, ctx),
             max_rows=MAX_SHEET_ROWS,
         )
-        if ctx.budget.is_truncated():
+        if is_budget_spent(ctx):
             break
 
     return finish_extraction(result, ctx)

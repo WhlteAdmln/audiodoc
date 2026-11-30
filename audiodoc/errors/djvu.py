@@ -53,12 +53,6 @@ class DjvuPageTooLargeError(DocumentRejectedError):
     public_message = ERROR_MESSAGES["djvu_page_too_large"]
 
 
-class DjvuTextTooLargeError(DocumentRejectedError):
-    """Raised when the embedded DjVu text layer exceeds its size limit."""
-
-    public_message = ERROR_MESSAGES["djvu_text_too_large"]
-
-
 class DjvuTextLayerTimeoutError(ProcessingTimeoutError):
     """Raised when extracting the DjVu text layer exceeds its deadline."""
 

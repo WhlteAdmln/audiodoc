@@ -79,7 +79,7 @@ def test_runs_no_ocr_tool_when_a_text_layer_exists(djvulibre: FakeDjvuLibre) -> 
     extract_djvu(_DJVU)
 
     tools = [call["tool"] for call in djvulibre.calls]
-    expected_tools = ["djvutxt"]
+    expected_tools = ["djvused", "djvutxt"]
     assert tools == expected_tools, "OCR tools ran despite a text layer"
 
 
@@ -117,10 +117,21 @@ def test_requires_djvutxt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert message == expected, "a missing djvutxt was not reported"
 
 
-def test_requires_ocr_tools_only_for_an_empty_text_layer(
+def test_requires_djvused_for_the_page_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake = _with_tools(tmp_path, monkeypatch, "djvutxt")
+    _with_tools(tmp_path, monkeypatch, "djvutxt", "ddjvu")
+
+    message = _rejection()
+
+    expected = "На сервере не установлена нужная программа"
+    assert message == expected, "a missing djvused was not reported"
+
+
+def test_requires_ddjvu_only_for_an_empty_text_layer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = _with_tools(tmp_path, monkeypatch, "djvutxt", "djvused")
     fake.configure("djvutxt", ToolBehavior(stdout=b"\n"))
 
     message = _rejection()
@@ -151,16 +162,39 @@ def test_replaces_invalid_utf8_in_the_text_layer(djvulibre: FakeDjvuLibre) -> No
     assert text == expected_text, "invalid bytes were not replaced"
 
 
-def test_rejects_an_oversized_text_layer(
+def test_cuts_an_oversized_text_layer_at_the_byte_cap(
     djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 2)
-    djvulibre.configure("djvutxt", ToolBehavior(stdout=b"123456789"))
+    djvulibre.configure("djvutxt", ToolBehavior(stdout="ab\nвгд".encode()))
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = "ab\nвг"
+    assert text == expected_text, "the text layer was not cut at a whole character"
+
+
+def test_marks_an_oversized_text_layer_truncated(
+    djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 3)
+    djvulibre.configure("djvutxt", ToolBehavior(stdout=b"Seite 1 bis 40"))
+    context = ExtractContext(TextBudget(9_001), Deadline(30))
+
+    extract_djvu(_DJVU, context=context)
+
+    assert context.budget.stop_reason is StopReason.TEXT_LIMIT, "the cut was missed"
+
+
+def test_rejects_a_text_layer_with_too_many_pages(djvulibre: FakeDjvuLibre) -> None:
+    djvulibre.configure(
+        "djvused", ToolBehavior(stdout=str(MAX_DOCUMENT_PAGES + 7).encode())
+    )
 
     message = _rejection()
 
-    expected = "Текстовый слой DJVU слишком большой"
-    assert message == expected, "an oversized text layer was read"
+    expected = "В DJVU слишком много страниц"
+    assert message == expected, "the page limit skipped the text layer"
 
 
 def test_stops_a_hung_djvutxt(
@@ -335,12 +369,7 @@ def test_stops_a_hung_render(
 def _ocr_into(pages: Path, scanned: FakeDjvuLibre) -> str:
     document = pages.parent / "scan.djvu"
     document.write_bytes(_DJVU)
-    return extract_ocr_pages(
-        document,
-        pages,
-        str(scanned.bin_dir / "djvused"),
-        str(scanned.bin_dir / "ddjvu"),
-    )
+    return extract_ocr_pages(document, pages, str(scanned.bin_dir / "ddjvu"), 2)
 
 
 def test_removes_rendered_pages_after_recognition(

@@ -41,7 +41,6 @@ ERROR_MESSAGES: dict[str, str] = {
     "djvu_too_many_pages": "\u0412 DJVU слишком много страниц",
     "djvu_page_render_failed": "\u041d\u0435 удалось отобразить страницу DJVU",
     "djvu_page_too_large": "Страница DJVU слишком велика для OCR",
-    "djvu_text_too_large": "Текстовый слой DJVU слишком большой",
     "djvu_text_layer_timeout": "Превышено время извлечения текста DJVU",
     "djvu_text_layer_read_failed": "\u041d\u0435 удалось прочитать DJVU",
     "model_not_ready": "Модель Whisper ещё не загружена",

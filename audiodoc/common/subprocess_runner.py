@@ -50,9 +50,15 @@ class SubprocessTimeoutError(TimeoutError):
 class SubprocessOutputLimitError(ValueError):
     """A child process produced more stdout than the accepted byte limit."""
 
-    def __init__(self, message: str = "subprocess stdout exceeded its limit") -> None:
-        """Initialize the subprocess output limit error."""
+    def __init__(
+        self,
+        message: str = "subprocess stdout exceeded its limit",
+        *,
+        output: bytes = b"",
+    ) -> None:
+        """Initialize the error with the stdout read up to the limit."""
         super().__init__(message)
+        self.output = output
 
 
 def _kill_process_group(process: subprocess.Popen[bytes]) -> None:
@@ -158,7 +164,7 @@ def run_limited(
         if timed_out:
             raise SubprocessTimeoutError
         if len(output) > max_output:
-            raise SubprocessOutputLimitError
+            raise SubprocessOutputLimitError(output=output[:max_output])
 
         stderr_file.seek(0)
         stderr_preview = stderr_file.read(MAX_STDERR_PREVIEW)

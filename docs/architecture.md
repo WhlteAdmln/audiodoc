@@ -92,9 +92,9 @@ For an offline deployment, pre-download the model to a local directory and set `
 
 `audiodoc/document_engine/` is independent of the HTTP layer, transcription, and configuration packages.
 
-Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages without a text layer and scanned DJVU use Tesseract OCR. Standalone images and legacy binary Office formats are unsupported.
+Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages that draw content but have no text layer and scanned DJVU use Tesseract OCR; a blank PDF page is skipped. Standalone images and legacy binary Office formats are unsupported.
 
-Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. Table iterators have independent row/column caps. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
+Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. Table iterators have independent row/column caps, and content past a cap marks the result truncated. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
 
 ## 6. Limits and security boundaries
 
@@ -168,7 +168,7 @@ Each rule below must hold for every request; the test file named after it checks
 - Extracted text never exceeds the character budget, and a cut text is marked as truncated: `tests/unit/common/test_text_budget.py`.
 - A client `max_characters` can only lower the server budget; an invalid value is rejected: `tests/unit/document_engine/test_pipeline.py`.
 - Table extraction never adds more rows than its cap: `tests/unit/document_engine/extractors/test_base.py`.
-- XLSX extraction reads only rows and columns within the fixed caps: `tests/unit/document_engine/extractors/test_xlsx.py`.
+- XLSX extraction reads at most one row and one column past the fixed caps: `tests/unit/document_engine/extractors/test_xlsx.py`.
 - An expired deadline raises `ProcessingTimeoutError` with the code `processing_timeout`, never a partial result: `tests/unit/document_engine/test_pipeline.py`.
 - Every typed error returns its status, its public message and its code: `tests/unit/api/test_error_handlers.py`.
 - An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.

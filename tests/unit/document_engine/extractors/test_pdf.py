@@ -59,6 +59,35 @@ def test_pdf_renders_page_without_text_layer_at_default_dpi(
     )
 
 
+def test_pdf_skips_ocr_for_a_blank_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    document = FakeDocument([FakePage("Глава 3"), FakePage(drawn=False)])
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+    monkeypatch.setattr(
+        pdf_module,
+        "extract_image_text",
+        lambda _image_data, **_kwargs: "распознано",
+    )
+
+    text = extract_pdf(b"%PDF-separator")
+
+    expected_text = "--- Страница 1 ---\nГлава 3"
+    assert text == expected_text, "a blank page was sent to OCR"
+
+
+def test_pdf_reads_a_blank_page_too_large_for_ocr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    blank = FakePage(drawn=False)
+    blank.rect = SimpleNamespace(width=1000 * 72, height=1000 * 72)
+    document = FakeDocument([blank, FakePage("Anhang B")])
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+
+    text = extract_pdf(b"%PDF-giant-blank")
+
+    expected_text = "--- Страница 2 ---\nAnhang B"
+    assert text == expected_text, "a blank oversized page rejected the document"
+
+
 def test_pdf_rejects_too_many_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     document = FakeDocument([], page_count=MAX_DOCUMENT_PAGES + 1)
     monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)

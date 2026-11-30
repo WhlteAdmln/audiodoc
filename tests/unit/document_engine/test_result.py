@@ -73,6 +73,8 @@ def test_document_text_normalization_is_idempotent(
         (StopReason.NONE, False),
         (StopReason.TEXT_LIMIT, True),
         (StopReason.PAGE_LIMIT, True),
+        (StopReason.ROW_LIMIT, True),
+        (StopReason.COLUMN_LIMIT, True),
     ],
 )
 def test_build_result_reports_truncation_for_a_stop_reason(

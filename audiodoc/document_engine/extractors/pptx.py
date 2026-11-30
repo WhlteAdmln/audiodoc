@@ -1,11 +1,13 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Extract slide and table text from PowerPoint within the shared text budget."""
 
+from collections.abc import Iterable, Iterator
 from io import BytesIO
 from typing import TYPE_CHECKING, cast
 
 from pptx import Presentation
 from pptx.shapes.base import BaseShape
+from pptx.shapes.group import GroupShape
 from pptx.slide import Slide
 
 if TYPE_CHECKING:
@@ -49,13 +51,26 @@ def _extract_slide_text(
     if ctx.budget.is_truncated():
         return True
 
-    for shape in slide.shapes:
+    for shape in _iter_shapes(slide.shapes):
         ctx.check()
         _extract_shape_text(shape, ctx, result)
         if ctx.budget.is_truncated():
             return True
 
     return False
+
+
+def _iter_shapes(shapes: Iterable[BaseShape]) -> Iterator[BaseShape]:
+    """Yield the shapes in document order, descending into group shapes."""
+    stack = [iter(shapes)]
+    while stack:
+        shape = next(stack[-1], None)
+        if shape is None:
+            stack.pop()
+        elif isinstance(shape, GroupShape):
+            stack.append(iter(shape.shapes))
+        else:
+            yield shape
 
 
 def _extract_shape_text(
