@@ -178,6 +178,14 @@ def test_ogg_opus_builder_creates_decodable_audio() -> None:
     assert frames, "the Opus stream decodes to no frames"
 
 
+def test_silent_video_builder_creates_only_a_video_stream() -> None:
+    with av.open(BytesIO(builders.create_silent_video()), mode="r") as container:
+        stream_types = [stream.type for stream in container.streams]
+
+    expected_types = ["video"]
+    assert stream_types == expected_types, "the video file has other streams"
+
+
 def test_ocr_image_builder_creates_png_data() -> None:
     png_signature = b"\x89PNG\r\n\x1a\n"
     assert builders.create_ocr_image().startswith(png_signature), "not a PNG image"

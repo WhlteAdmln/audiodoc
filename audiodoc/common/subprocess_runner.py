@@ -5,7 +5,6 @@ import math
 import os
 import signal
 import subprocess
-import tempfile
 import threading
 from contextlib import suppress
 from typing import IO, cast
@@ -14,7 +13,12 @@ from audiodoc.common.validation import is_integer
 
 MAX_SUBPROCESS_OUTPUT = 20 * 1024 * 1024
 MAX_STDERR_PREVIEW = 4096
+STDERR_CHUNK_SIZE = 64 * 1024
 POSIX_OS_NAME = "posix"
+CHILD_ENVIRONMENT_NAMES = frozenset(
+    {"LANG", "LANGUAGE", "OMP_THREAD_LIMIT", "PATH", "TESSDATA_PREFIX", "TMPDIR"}
+)
+CHILD_LOCALE_PREFIX = "LC_"
 
 
 class _InvalidSubprocessArgumentsError(ValueError):
@@ -71,6 +75,24 @@ def _kill_process_group(process: subprocess.Popen[bytes]) -> None:
     else:
         with suppress(OSError):
             process.kill()
+
+
+def _child_environment() -> dict[str, str]:
+    """Return the variables a helper program needs, without API keys or secrets."""
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name in CHILD_ENVIRONMENT_NAMES or name.startswith(CHILD_LOCALE_PREFIX)
+    }
+
+
+def _read_stderr_preview(stream: IO[bytes], preview: bytearray) -> None:
+    """Keep the first bytes of stderr and discard the rest until the pipe closes."""
+    with stream:
+        while chunk := stream.read(STDERR_CHUNK_SIZE):
+            missing = MAX_STDERR_PREVIEW - len(preview)
+            if missing > 0:
+                preview.extend(chunk[:missing])
 
 
 def _validate_run_limited_args(
@@ -130,6 +152,11 @@ def run_limited(
 ) -> tuple[int, bytes, bytes]:
     """Run an executable with a time cap and a strict stdout byte limit.
 
+    The program gets only the variables it needs (``PATH``, locale, ``TMPDIR`` and
+    the Tesseract variables), so API keys and other secrets stay in this process.
+    Its stderr is read through a pipe: the first 4096 bytes are kept and the rest
+    is discarded, so nothing is written to disk.
+
     Args:
         args: Argument vector. It is passed directly to ``Popen``; no shell is used.
         timeout: Positive wall-clock timeout in seconds.
@@ -147,27 +174,35 @@ def run_limited(
     """
     timeout_value = _validate_run_limited_args(args, timeout, max_output)
 
-    with tempfile.TemporaryFile(mode="w+b") as stderr_file:
-        # pylint: disable-next=consider-using-with  # _collect_process_output reaps it
-        process = subprocess.Popen(  # noqa: S603  # argv validated, shell=False
-            args,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=stderr_file,
-            shell=False,
-            start_new_session=os.name == POSIX_OS_NAME,
-        )
+    # pylint: disable-next=consider-using-with  # _collect_process_output reaps it
+    process = subprocess.Popen(  # noqa: S603  # argv validated, shell=False
+        args,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=_child_environment(),
+        shell=False,
+        start_new_session=os.name == POSIX_OS_NAME,
+    )
+    stderr_preview = bytearray()
+    stderr_reader = threading.Thread(
+        target=_read_stderr_preview,
+        args=(cast("IO[bytes]", process.stderr), stderr_preview),
+        daemon=True,
+    )
+    stderr_reader.start()
+    try:
         output, timed_out = _collect_process_output(
             process,
             timeout_value,
             max_output,
         )
+    finally:
+        stderr_reader.join()
 
-        if timed_out:
-            raise SubprocessTimeoutError
-        if len(output) > max_output:
-            raise SubprocessOutputLimitError(output=output[:max_output])
+    if timed_out:
+        raise SubprocessTimeoutError
+    if len(output) > max_output:
+        raise SubprocessOutputLimitError(output=output[:max_output])
 
-        stderr_file.seek(0)
-        stderr_preview = stderr_file.read(MAX_STDERR_PREVIEW)
-        return int(process.returncode or 0), output, stderr_preview
+    return int(process.returncode or 0), output, bytes(stderr_preview)

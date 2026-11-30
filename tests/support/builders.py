@@ -364,6 +364,25 @@ def create_ogg_opus() -> bytes:
     return output.getvalue()
 
 
+def create_silent_video() -> bytes:
+    """Create a short Matroska file with one video stream and no audio stream."""
+    av = import_module("av")
+    numpy = import_module("numpy")
+    output = BytesIO()
+    with av.open(output, mode="w", format="matroska") as container:
+        stream = container.add_stream("ffv1", rate=5)
+        stream.width = 16
+        stream.height = 16
+        stream.pix_fmt = "yuv420p"
+        pixels = numpy.full((16, 16, 3), 90, dtype=numpy.uint8)
+        frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
+        for packet in stream.encode(frame):
+            container.mux(packet)
+        for packet in stream.encode(None):
+            container.mux(packet)
+    return output.getvalue()
+
+
 def create_djvu() -> bytes:
     """Create a minimal DJVU signature payload for mocked DjVuLibre tests."""
     return b"AT&TFORM\x00\x00\x00\x04DJVU"

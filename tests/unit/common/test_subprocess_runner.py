@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pytest
 
-from audiodoc.common import subprocess_runner
 from audiodoc.common.subprocess_runner import (
     MAX_STDERR_PREVIEW,
     SubprocessOutputLimitError,
@@ -18,33 +17,21 @@ from audiodoc.common.subprocess_runner import (
     run_limited,
 )
 from tests.support.processes import wait_until_gone
-from tests.support.temporary_files import TrackingTempfile
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
-@pytest.fixture(name="tracked_tempfile")
-def fixture_tracked_tempfile(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> TrackingTempfile:
-    """Make the runner open its stderr file through a tracking fake."""
-    tracker = TrackingTempfile(tmp_path)
-    monkeypatch.setattr(subprocess_runner, "tempfile", tracker.module)
-    return tracker
-
-
 class TimedOutRun(NamedTuple):
-    """The processes and the stderr file of one run that hit its timeout."""
+    """The processes of one run that hit its timeout."""
 
     parent_pid: int
     child_pid: int
-    tempfile: TrackingTempfile
 
 
 @pytest.fixture(name="timed_out_run")
 def fixture_timed_out_run(
-    tmp_path: Path, tracked_tempfile: TrackingTempfile
+    tmp_path: Path,
 ) -> TimedOutRun:
     """Run a process that starts a child and hangs until the runner kills it."""
     pid_file = tmp_path / "pids файл.txt"
@@ -60,7 +47,7 @@ def fixture_timed_out_run(
         run_limited([sys.executable, "-c", script], timeout=1, max_output=100)
     parent_pid, child_pid = (int(pid) for pid in pid_file.read_text().split())
     pid_file.unlink()
-    return TimedOutRun(parent_pid, child_pid, tracked_tempfile)
+    return TimedOutRun(parent_pid, child_pid)
 
 
 @pytest.mark.parametrize("which", ["parent_pid", "child_pid"])
@@ -70,20 +57,6 @@ def test_timeout_kills_and_reaps_the_whole_process_group(
     gone = wait_until_gone(getattr(timed_out_run, which))
 
     assert gone is True, "a process of the timed-out group is still alive"
-
-
-def test_timeout_closes_the_stderr_file(timed_out_run: TimedOutRun) -> None:
-    closed = timed_out_run.tempfile.all_closed
-
-    assert closed is True, "the stderr file leaked after a timeout"
-
-
-@pytest.mark.usefixtures("timed_out_run")
-def test_timeout_leaves_no_files_behind(tmp_path: Path) -> None:
-    leftovers = [path.name for path in tmp_path.iterdir()]
-
-    expected_empty: list[str] = []
-    assert leftovers == expected_empty, "the runner left files on disk"
 
 
 def test_returns_exit_code_of_failing_program() -> None:
@@ -121,6 +94,57 @@ def test_cuts_stderr_preview_to_its_limit() -> None:
     _, _, stderr = run_limited([sys.executable, "-c", script], timeout=5)
 
     assert len(stderr) == MAX_STDERR_PREVIEW, "stderr preview is not bounded"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("AUDIODOC_AUDIO_KEY", "aK3-voice_9q"),
+        ("AUDIODOC_DOCUMENT_KEY", "dZ7.docs-Lw2"),
+        ("HF_TOKEN", "hf_Pq81xVb"),
+    ],
+)
+def test_hides_secret_variables_from_the_program(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    script = f"import os, sys; sys.stdout.write(os.environ.get({name!r}, '<absent>'))"
+
+    _, stdout, _ = run_limited([sys.executable, "-c", script], timeout=5)
+
+    expected_stdout = b"<absent>"
+    assert stdout == expected_stdout, "the program inherited a secret variable"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("LANG", "C.UTF-8"),
+        ("LC_ALL", "ru_RU.UTF-8"),
+        ("TESSDATA_PREFIX", "/opt/tess data/5"),
+        ("OMP_THREAD_LIMIT", "3"),
+    ],
+)
+def test_passes_locale_and_tesseract_variables_to_the_program(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    script = f"import os, sys; sys.stdout.write(os.environ.get({name!r}, '<absent>'))"
+
+    _, stdout, _ = run_limited([sys.executable, "-c", script], timeout=5)
+
+    assert stdout == value.encode(), "the program lost a variable it needs"
+
+
+def test_keeps_stdout_while_discarding_long_stderr() -> None:
+    script = (
+        "import sys; sys.stderr.write('W' * 3_000_007); sys.stderr.flush(); "
+        "sys.stdout.write('ocr-текст')"
+    )
+
+    _, stdout, _ = run_limited([sys.executable, "-c", script], timeout=10)
+
+    assert stdout == "ocr-текст".encode(), "long stderr blocked the program"
 
 
 def test_passes_shell_syntax_as_literal_argument(tmp_path: Path) -> None:

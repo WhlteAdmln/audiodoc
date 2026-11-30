@@ -24,6 +24,12 @@ from audiodoc.transcription.model import ModelHolder
 
 SAMPLE_RATE = 16_000
 AUDIO_STREAM_TYPE = "audio"
+AUDIO_CONTAINER_OPTIONS = {
+    "format_whitelist": (
+        "aac,aiff,amr,asf,avi,flac,matroska,mov,mp3,mpeg,mpegts,ogg,w64,wav,wv"
+    ),
+    "protocol_whitelist": "file",
+}
 
 
 class TranscriptionResult(TypedDict):
@@ -68,7 +74,9 @@ def _decode_stream(
     """Decode the first audio stream into chunks; return whether one exists."""
     sample_count = 0
 
-    with av.open(str(path), mode="r") as container:
+    with av.open(
+        str(path), mode="r", container_options=AUDIO_CONTAINER_OPTIONS
+    ) as container:
         audio_stream = next(
             (
                 stream

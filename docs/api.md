@@ -63,6 +63,8 @@ An absent tool or language is reported as a diagnostic value; the endpoint does 
 
 Recognizes an audio file. Authentication key: `AUDIODOC_AUDIO_KEY`.
 
+Accepted containers: AAC, AIFF, AMR, ASF, AVI, FLAC, Matroska/WebM, MP4/MOV (including M4A), MP3, MPEG, MPEG-TS, Ogg (including Opus), WAV, W64 and WavPack. Other inputs, including playlists and concat lists, are rejected as `invalid_audio`.
+
 Request:
 
 ```bash
