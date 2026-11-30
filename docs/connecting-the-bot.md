@@ -45,7 +45,7 @@ On the backend host, after setting both backend keys in its `.env`, run:
 audiodoc pair
 ```
 
-The command prints the bot-side `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY`, and `AUDIODOC_DOCUMENT_KEY` assignments. By default, the URL is derived from `AUDIODOC_HOST` and `AUDIODOC_PORT`. To use a VPN address or HTTPS hostname, override the base URL:
+The command prints three labeled values: `Base URL`, `Audio key` and `Document key`. Copy them into the bot's `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY`. During a key rotation it prints only the newest key of each list. By default, the URL is derived from `AUDIODOC_HOST` and `AUDIODOC_PORT`. To use a VPN address or HTTPS hostname, override the base URL:
 
 ```bash
 audiodoc pair --url http://10.8.0.1:8000

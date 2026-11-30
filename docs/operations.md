@@ -127,7 +127,7 @@ docker compose ps
 docker compose logs -f audiodoc
 ```
 
-`pair` prints the bot settings with the keys from `/data/.env`; pass `--url` with the address the bot uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve the bot over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
+`pair` prints the base URL and the keys from `/data/.env` as labeled values; pass `--url` with the address the bot uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve the bot over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
 
 For NVIDIA GPUs, add `compose.cuda.yaml`, which builds the image locally on the NVIDIA CUDA runtime base (no `cuda` image is published; `AUDIODOC_CUDA_IMAGE` sets the local tag) and sets `WHISPER_DEVICE=cuda` and `WHISPER_COMPUTE_TYPE=float16`; the host needs the NVIDIA Container Toolkit:
 

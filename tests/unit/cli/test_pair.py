@@ -9,7 +9,7 @@ from dotenv import dotenv_values
 from audiodoc import cli
 
 
-def test_pair_prints_exact_shared_settings_from_env_file(
+def test_pair_prints_labeled_connection_values_from_env_file(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -29,12 +29,12 @@ def test_pair_prints_exact_shared_settings_from_env_file(
         0,
         0,
         [
-            "AUDIODOC_URL=http://10.8.0.1:8000",
-            f"AUDIODOC_AUDIO_KEY={values['AUDIODOC_AUDIO_KEY']}",
-            f"AUDIODOC_DOCUMENT_KEY={values['AUDIODOC_DOCUMENT_KEY']}",
+            "Base URL: http://10.8.0.1:8000",
+            f"Audio key: {values['AUDIODOC_AUDIO_KEY']}",
+            f"Document key: {values['AUDIODOC_DOCUMENT_KEY']}",
         ],
     )
-    assert actual == expected, "pair must print the settings of the env file"
+    assert actual == expected, "pair must print the labeled values of the env file"
 
 
 def test_pair_uses_host_and_port_from_env_when_url_is_omitted(
@@ -50,7 +50,7 @@ def test_pair_uses_host_and_port_from_env_when_url_is_omitted(
     lines = capsys.readouterr().out.splitlines()
 
     actual = (init_code, pair_code, lines[0], len(lines))
-    expected = (0, 0, "AUDIODOC_URL=http://10.8.0.1:8123", 3)
+    expected = (0, 0, "Base URL: http://10.8.0.1:8123", 3)
     assert actual == expected, "pair must build the URL from the env host and port"
 
 
@@ -71,5 +71,46 @@ def test_pair_renders_every_all_interfaces_spelling_as_loopback(
 
     cli.main(["pair"])
 
-    expected_url = f"AUDIODOC_URL=http://127.0.0.1:{port}"
+    expected_url = f"Base URL: http://127.0.0.1:{port}"
     assert capsys.readouterr().out.splitlines()[0] == expected_url, "wrong pair URL"
+
+
+def test_pair_prints_only_the_newest_key_during_a_rotation(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "rotating-home"
+    home.mkdir()
+    env_text = (
+        "AUDIODOC_AUDIO_KEY=old-audio-k3y, new-audio-k7y\n"
+        "AUDIODOC_DOCUMENT_KEY=retired-doc-x1,older-doc-x2,fresh-doc-x9\n"
+    )
+    (home / ".env").write_text(env_text, encoding="utf-8")
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+
+    cli.main(["pair", "--url", "https://audio.internal.example:9443"])
+
+    expected = [
+        "Base URL: https://audio.internal.example:9443",
+        "Audio key: new-audio-k7y",
+        "Document key: fresh-doc-x9",
+    ]
+    assert capsys.readouterr().out.splitlines() == expected, "pair must print new keys"
+
+
+def test_pair_rejects_a_key_list_without_keys(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "blank-key-home"
+    home.mkdir()
+    env_text = "AUDIODOC_AUDIO_KEY= , ,\nAUDIODOC_DOCUMENT_KEY=doc-only-q4\n"
+    (home / ".env").write_text(env_text, encoding="utf-8")
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["pair"])
+
+    expected_code = 2
+    assert exit_info.value.code == expected_code, "pair must reject an empty key list"
