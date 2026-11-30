@@ -89,6 +89,7 @@ class UnexpectedErrorMiddleware:
         response_started = False
 
         async def tracked_send(message: Message) -> None:
+            """Remember that the response has started, then forward the message."""
             nonlocal response_started
             if message["type"] == HTTP_RESPONSE_START:
                 response_started = True
