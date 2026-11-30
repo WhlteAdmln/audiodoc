@@ -31,7 +31,7 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 | `AUDIODOC_AUDIO_KEY` | empty | Bearer key for `POST /transcribe`; required unless the local authentication bypass is enabled | `AUDIODOC_AUDIO_KEY=<random-audio-key>` |
 | `AUDIODOC_DOCUMENT_KEY` | empty | Separate Bearer key for `POST /process-document` | `AUDIODOC_DOCUMENT_KEY=<random-document-key>` |
 | `ALLOW_UNAUTHENTICATED` | `false` | Local-development authentication bypass; never enable on a production server | `ALLOW_UNAUTHENTICATED=false` |
-| `BACKEND_TEMP_DIR` | `$AUDIODOC_HOME/tmp` | Private directory for temporary uploads and intermediate files; relative paths resolve under `AUDIODOC_HOME` | `BACKEND_TEMP_DIR=/var/tmp/audiodoc` |
+| `BACKEND_TEMP_DIR` | `$AUDIODOC_HOME/tmp` | Private directory for the copy of each audio upload during transcription; relative paths resolve under `AUDIODOC_HOME`. Multipart uploads larger than 1 MiB and the working files of OCR and DjVu extraction go to the system temporary directory (`TMPDIR`) instead | `BACKEND_TEMP_DIR=/var/tmp/audiodoc` |
 | `MAX_AUDIO_SIZE` | `26214400` | Maximum audio upload size in bytes (25 MiB) | `MAX_AUDIO_SIZE=20971520` |
 | `MAX_AUDIO_DURATION` | `600` | Maximum audio duration in seconds | `MAX_AUDIO_DURATION=300` |
 | `MAX_CONCURRENT_TRANSCRIPTIONS` | `1` | Number of active transcription jobs | `MAX_CONCURRENT_TRANSCRIPTIONS=1` |

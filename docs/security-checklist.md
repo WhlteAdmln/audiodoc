@@ -21,7 +21,7 @@ Complete this checklist on the actual machines A (bot) and B (audiodoc/LLM). The
 | 15 | systemd sandbox reviewed | `systemd-analyze security audiodoc.service` | Findings reviewed and accepted |
 | 16 | API docs are disabled | `curl -i http://10.8.0.1:8000/docs` with `ENABLE_DOCS=false` | `404` |
 | 17 | Logs contain no secrets or user content | Inspect `journalctl -u audiodoc`; search for `Bearer`, tokens, and a test phrase | No secret or uploaded content |
-| 18 | Oversized upload is rejected | Upload a file exceeding the configured limit | Fast `413` |
+| 18 | Oversized upload is rejected | Upload a file over the endpoint limit, then send a request body over the combined limit (the larger of 50 MiB and `MAX_AUDIO_SIZE`, plus 1 MiB) | `413` for both; only the body over the combined limit is cut off early (at once when `Content-Length` declares it), the other is rejected after the whole body is received |
 | 19 | Queue overload returns 503 | Send 10 document requests concurrently | Excess work is rejected with `503`, service stays responsive |
 | 20 | Code integrity baseline matches | `sha256sum -c --quiet /root/audiodoc.baseline.sha256` | No output / exit code 0 |
 | 21 | Data and backups are encrypted | Review LUKS and backup encryption configuration | Encryption enabled |
