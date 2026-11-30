@@ -21,6 +21,8 @@ _HASH_OPTION = "--hash="
 
 @dataclass(frozen=True)
 class _LockEntry:
+    """The exact version of one lock entry and whether it carries a hash."""
+
     version: Version
     hashed: bool
 
@@ -144,6 +146,7 @@ def _parse_lock_entry(
 
 
 def _read_lock(path: Path) -> tuple[dict[str, _LockEntry], list[str]]:
+    """Return the entries of a lock by canonical name and the problems found."""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -169,6 +172,7 @@ def _read_lock(path: Path) -> tuple[dict[str, _LockEntry], list[str]]:
 
 
 def _unhashed_entries(path: Path, locked: dict[str, _LockEntry]) -> list[str]:
+    """Return one error for each lock entry without a hash."""
     return [
         f"{path}: {name} has no --hash"
         for name, entry in locked.items()
@@ -228,17 +232,30 @@ def check_hashed_lock(lock_path: Path, hashed_lock_path: Path) -> list[str]:
     return errors
 
 
+def _repository_file(root: Path, value: str) -> Path:
+    """Resolve a path argument and reject one outside the repository."""
+    path = (root / value).resolve()
+    if not path.is_relative_to(root):
+        message = f"{value} is outside {root}"
+        raise argparse.ArgumentTypeError(message)
+    return path
+
+
 def main() -> int:
     """Run the lock consistency check."""
     root = Path(__file__).resolve().parents[1]
+
+    def repository_file(value: str) -> Path:
+        return _repository_file(root, value)
+
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path, default=root / "pyproject.toml")
-    parser.add_argument("--lock", type=Path, default=root / "requirements-lock.txt")
+    parser.add_argument("--project", type=repository_file, default="pyproject.toml")
+    parser.add_argument("--lock", type=repository_file, default="requirements-lock.txt")
     parser.add_argument(
-        "--release-lock", type=Path, default=root / "requirements-release.txt"
+        "--release-lock", type=repository_file, default="requirements-release.txt"
     )
     parser.add_argument(
-        "--build-lock", type=Path, default=root / "requirements-build.txt"
+        "--build-lock", type=repository_file, default="requirements-build.txt"
     )
     args = parser.parse_args()
 

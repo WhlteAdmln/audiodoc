@@ -9,7 +9,7 @@ from zipfile import ZipFile
 import pytest
 from setuptools.build_meta import build_wheel
 
-from scripts.check_lock import check_hashed_lock, check_hashes, check_lock
+from scripts.check_lock import check_hashed_lock, check_hashes, check_lock, main
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -158,6 +158,21 @@ def test_check_hashed_lock_reports_an_unhashed_entry(tmp_path: Path) -> None:
     expected_problems = [f"{hashed_lock}: ember has no --hash"]
     assert check_hashed_lock(lock, hashed_lock) == expected_problems, (
         "an unhashed release entry was not reported"
+    )
+
+
+def test_main_rejects_a_lock_outside_the_repository(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    outside_lock = "../../srv/pinned-elsewhere.txt"
+    monkeypatch.setattr("sys.argv", ["check_lock.py", "--lock", outside_lock])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    expected_usage_error = 2
+    assert exit_info.value.code == expected_usage_error, (
+        "a lock outside the repository was accepted"
     )
 
 
