@@ -12,7 +12,6 @@ from audiodoc.errors.djvu import (
     DjvuProcessingTimeoutError,
     DjvuTextLayerReadError,
     DjvuTextLayerTimeoutError,
-    DjvuTextTooLargeError,
     DjvuTooManyPagesError,
     InvalidDjvuPageCountError,
 )
@@ -32,7 +31,6 @@ from audiodoc.errors.djvu import (
         (DjvuTooManyPagesError, "В DJVU слишком много страниц"),
         (DjvuPageRenderError, "Не удалось отобразить страницу DJVU"),
         (DjvuPageTooLargeError, "Страница DJVU слишком велика для OCR"),
-        (DjvuTextTooLargeError, "Текстовый слой DJVU слишком большой"),
         (DjvuTextLayerTimeoutError, "Превышено время извлечения текста DJVU"),
         (DjvuTextLayerReadError, "Не удалось прочитать DJVU"),
     ],

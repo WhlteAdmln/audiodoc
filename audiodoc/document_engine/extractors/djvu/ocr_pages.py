@@ -62,7 +62,7 @@ def _run_djvu_command(
         raise DjvuProcessingTimeoutError from error
 
 
-def _get_page_count(
+def get_page_count(
     file_path: Path,
     djvused: str,
     *,
@@ -160,15 +160,14 @@ def _ocr_page(
 def extract_ocr_pages(
     file_path: Path,
     temp_path: Path,
-    djvused: str,
     ddjvu: str,
+    page_count: int,
     *,
     context: ExtractContext | None = None,
     deadline: Deadline | None = None,
 ) -> str:
     """Render DJVU pages within the budget and mark unprocessed pages as omitted."""
     ctx = make_context(context, deadline=deadline)
-    page_count = _get_page_count(file_path, djvused, context=ctx)
     result: list[str] = []
 
     for page_number in range(1, page_count + 1):

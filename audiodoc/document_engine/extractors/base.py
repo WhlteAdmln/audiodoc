@@ -7,7 +7,7 @@ from operator import attrgetter
 from typing import TypeVar, cast
 
 from audiodoc.common.deadline import Deadline
-from audiodoc.common.text_budget import TextBudget
+from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
     MAX_EXTRACTED_TEXT_LENGTH,
@@ -73,6 +73,15 @@ def add_chunk(
         chunks.append(piece)
 
 
+def is_budget_spent(context: ExtractContext) -> bool:
+    """Return whether the text budget is full and text has already been cut.
+
+    A row or column cap marks the result truncated without stopping extraction;
+    only a full budget stops it.
+    """
+    return context.budget.exhausted and context.budget.truncated
+
+
 def add_rows(
     chunks: list[str],
     context: ExtractContext,
@@ -81,13 +90,19 @@ def add_rows(
     *,
     max_rows: int,
 ) -> None:
-    """Add each non-empty row until ``max_rows`` or the shared budget ends."""
+    """Add each non-empty row until ``max_rows`` or the shared budget ends.
+
+    A row after ``max_rows`` marks the result truncated by the row limit.
+    """
     for row_number, row in enumerate(rows, start=1):
+        if row_number > max_rows:
+            context.budget.mark_truncated(StopReason.ROW_LIMIT)
+            break
         context.check()
         line = render(row)
         if line.strip():
             add_chunk(chunks, context, line)
-        if row_number >= max_rows or context.budget.is_truncated():
+        if is_budget_spent(context):
             break
 
 

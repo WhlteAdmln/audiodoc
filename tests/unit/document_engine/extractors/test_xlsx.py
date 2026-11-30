@@ -6,7 +6,7 @@ import pytest
 
 import audiodoc.document_engine.extractors.xlsx as xlsx_module
 from audiodoc.common.deadline import Deadline
-from audiodoc.common.text_budget import TextBudget
+from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xlsx import extract_xlsx
 from tests.support.builders import create_xlsx
@@ -28,21 +28,21 @@ def fixture_capped_workbook(monkeypatch: pytest.MonkeyPatch) -> FakeWorkbook:
     return workbook
 
 
-def test_xlsx_passes_fixed_row_and_column_caps_to_openpyxl(
+def test_xlsx_reads_one_row_and_column_past_the_caps(
     capped_workbook: FakeWorkbook,
 ) -> None:
     extract_xlsx(b"workbook", context=ExtractContext(TextBudget(100), Deadline(10)))
 
     sheet = capped_workbook.worksheets[0]
     expected_arguments = {
-        "max_row": 2,
-        "max_col": 2,
+        "max_row": 3,
+        "max_col": 3,
         "values_only": True,
         "closed": True,
     }
     actual_arguments = {**sheet.read_arguments, "closed": capped_workbook.closed}
     assert actual_arguments == expected_arguments, (
-        "the caps must reach openpyxl and the workbook close"
+        "one row and column past the caps must be read and the workbook closed"
     )
 
 
@@ -59,6 +59,57 @@ def test_xlsx_extracts_only_rows_within_caps(row: str, expected_count: int) -> N
     assert text.count(row) == expected_count, (
         "only rows within the caps must be extracted"
     )
+
+
+@pytest.mark.usefixtures("capped_workbook")
+def test_xlsx_records_the_row_limit_for_a_row_past_the_cap() -> None:
+    context = ExtractContext(TextBudget(100), Deadline(10))
+
+    extract_xlsx(b"workbook", context=context)
+
+    assert context.budget.stop_reason is StopReason.ROW_LIMIT, "row cut not recorded"
+
+
+@pytest.fixture(name="wide_workbook")
+def fixture_wide_workbook(monkeypatch: pytest.MonkeyPatch) -> FakeWorkbook:
+    """Serve a sheet with a cell past a two-column cap and a second sheet."""
+    wide = FakeSheet("Wide", [("Kd", 41, "past the cap")])
+    second = FakeSheet("Zweites", [("Ω-3",)])
+    workbook = FakeWorkbook([wide, second])
+    monkeypatch.setattr(xlsx_module, "MAX_SHEET_COLUMNS", 2)
+    monkeypatch.setattr(
+        xlsx_module, "load_workbook", lambda *_args, **_kwargs: workbook
+    )
+    return workbook
+
+
+@pytest.mark.usefixtures("wide_workbook")
+def test_xlsx_records_the_column_limit_for_a_cell_past_the_cap() -> None:
+    context = ExtractContext(TextBudget(100), Deadline(10))
+
+    extract_xlsx(b"workbook", context=context)
+
+    assert context.budget.stop_reason is StopReason.COLUMN_LIMIT, "column cut missed"
+
+
+@pytest.mark.usefixtures("wide_workbook")
+def test_xlsx_reads_the_next_sheet_after_a_cut_sheet() -> None:
+    text = extract_xlsx(
+        b"workbook", context=ExtractContext(TextBudget(100), Deadline(10))
+    )
+
+    expected_text = "--- Лист: Wide ---\nKd | 41\n--- Лист: Zweites ---\nΩ-3"
+    assert text == expected_text, "a cut sheet stopped the extraction"
+
+
+@pytest.mark.usefixtures("wide_workbook")
+def test_xlsx_stops_before_the_next_sheet_when_the_budget_is_spent() -> None:
+    text = extract_xlsx(
+        b"workbook", context=ExtractContext(TextBudget(22), Deadline(10))
+    )
+
+    expected_text = "--- Лист: Wide ---\nKd "
+    assert text == expected_text, "text past the budget was extracted"
 
 
 @pytest.fixture(name="gapped_workbook")

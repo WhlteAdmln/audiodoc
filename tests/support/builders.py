@@ -186,15 +186,18 @@ def create_odt() -> bytes:
     return output.getvalue()
 
 
-def create_ods() -> bytes:
-    """Create a small ODS spreadsheet."""
+_ODS_ROWS = (("Name", "Value"), ("Document engine", "Works!"))
+
+
+def create_ods(rows: tuple[tuple[str, ...], ...] = _ODS_ROWS) -> bytes:
+    """Create a small ODS spreadsheet with one sheet of the given rows."""
     odf_opendocument = import_module("odf.opendocument")
     odf_table = import_module("odf.table")
     odf_text = import_module("odf.text")
 
     document = odf_opendocument.OpenDocumentSpreadsheet()
     table = odf_table.Table(name="Test sheet")
-    for values in (("Name", "Value"), ("Document engine", "Works!")):
+    for values in rows:
         row = odf_table.TableRow()
         for value in values:
             cell = odf_table.TableCell()

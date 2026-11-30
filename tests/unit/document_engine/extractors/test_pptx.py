@@ -5,6 +5,7 @@
 from io import BytesIO
 
 from pptx import Presentation
+from pptx.util import Emu
 
 from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
@@ -25,6 +26,25 @@ def _build_table_pptx() -> bytes:
     output = BytesIO()
     presentation.save(output)
     return output.getvalue()
+
+
+def _build_grouped_pptx() -> bytes:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    outer = slide.shapes.add_group_shape()
+    inner = outer.shapes.add_group_shape()
+    box = inner.shapes.add_textbox(Emu(0), Emu(0), Emu(900_000), Emu(300_000))
+    box.text_frame.text = "Вложенная подпись 4b"
+    output = BytesIO()
+    presentation.save(output)
+    return output.getvalue()
+
+
+def test_pptx_extracts_text_inside_nested_group_shapes() -> None:
+    text = extract_pptx(_build_grouped_pptx())
+
+    expected_text = "--- Слайд 1 ---\nВложенная подпись 4b"
+    assert text == expected_text, "the text of a grouped shape was lost"
 
 
 def test_pptx_extracts_table_rows() -> None:

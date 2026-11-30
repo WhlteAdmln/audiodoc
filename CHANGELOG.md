@@ -28,6 +28,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#239](https://github.com/WhlteAdmln/audiodoc/issues/239) Cut sheets and long DJVU text layers are marked truncated, blank PDF pages skip OCR, DJVU text layers obey the page limit and PPTX group shapes are read.
 - [#236](https://github.com/WhlteAdmln/audiodoc/issues/236) An unsupported `WHISPER_LANGUAGE` fails the settings check at startup instead of every transcription, and the value is trimmed and lowercased.
 - [#235](https://github.com/WhlteAdmln/audiodoc/issues/235) The ZIP guard checks the size and compression of every member that carries data, whatever its name, and a DOCX table row wider than 256 cells is rejected.
 - [#234](https://github.com/WhlteAdmln/audiodoc/issues/234) A request to `/transcribe` or `/process-document` without a valid key is rejected before its body is read, and the requests in flight are bounded by the size of each work queue.

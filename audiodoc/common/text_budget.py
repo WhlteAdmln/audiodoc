@@ -15,6 +15,8 @@ class StopReason(StrEnum):
     NONE = "none"
     TEXT_LIMIT = "text_limit"
     PAGE_LIMIT = "page_limit"
+    ROW_LIMIT = "row_limit"
+    COLUMN_LIMIT = "column_limit"
 
 
 class _InvalidTextBudgetLimitError(ValueError):

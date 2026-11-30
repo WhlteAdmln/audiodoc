@@ -74,6 +74,11 @@ def _render_page_png(page: pymupdf.Page) -> bytes:
     return pixmap.tobytes("png")
 
 
+def _has_drawn_content(page: pymupdf.Page) -> bool:
+    """Return whether the page draws anything that OCR could read."""
+    return bool(page.get_bboxlog())
+
+
 def extract_pdf(
     data: bytes,
     *,
@@ -92,7 +97,7 @@ def extract_pdf(
             ctx.check()
             text = page.get_text("text").strip()
             ctx.check()
-            if not text:
+            if not text and _has_drawn_content(page):
                 logger.info("PDF page %s has no text layer; starting OCR", index + 1)
                 ctx.check()
                 image_data = _render_page_png(page)

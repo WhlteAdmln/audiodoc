@@ -155,6 +155,16 @@ def test_rejects_stdout_over_limit(size: int, limit: int) -> None:
     assert str(caught.value) == expected_message, "oversized stdout was accepted"
 
 
+def test_keeps_stdout_up_to_the_limit_in_the_error() -> None:
+    script = "import sys; sys.stdout.buffer.write(b'Qz7-' * 9)"
+
+    with pytest.raises(SubprocessOutputLimitError) as caught:
+        run_limited([sys.executable, "-c", script], timeout=5, max_output=10)
+
+    expected_output = b"Qz7-Qz7-Qz"
+    assert caught.value.output == expected_output, "the stdout before the cap was lost"
+
+
 def test_kills_a_program_that_outlives_its_timeout() -> None:
     with pytest.raises(SubprocessTimeoutError) as caught:
         run_limited(

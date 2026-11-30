@@ -20,9 +20,10 @@ class FakePixmap:
 class FakePage:
     """Return a text layer and remember the arguments used to render the page."""
 
-    def __init__(self, text: str = "") -> None:
-        """Store the text layer of an A4 page."""
+    def __init__(self, text: str = "", *, drawn: bool = True) -> None:
+        """Store the text layer of an A4 page and whether the page draws anything."""
         self.text = text
+        self.drawn = drawn
         self.render_arguments: dict[str, object] | None = None
         self.rect = SimpleNamespace(width=595.276, height=841.89)
 
@@ -31,6 +32,12 @@ class FakePage:
         expected_kind = "text"
         assert kind == expected_kind
         return self.text
+
+    def get_bboxlog(self) -> list[tuple[str, tuple[float, ...]]]:
+        """Return one drawn image for a drawn page and nothing for a blank page."""
+        if self.drawn:
+            return [("fill-image", (0.0, 0.0, 595.276, 841.89))]
+        return []
 
     def get_pixmap(self, **kwargs: object) -> FakePixmap:
         """Record the render arguments and return a fake pixmap."""
@@ -42,6 +49,11 @@ class HugePdfPage:
     """Describe a page too large to render, with an empty text layer."""
 
     rect = SimpleNamespace(width=72_000.0, height=72_000.0)
+
+    @staticmethod
+    def get_bboxlog() -> list[tuple[str, tuple[float, ...]]]:
+        """Return one image that covers the whole page."""
+        return [("fill-image", (0.0, 0.0, 72_000.0, 72_000.0))]
 
     @staticmethod
     def get_pixmap(**_kwargs: object) -> None:

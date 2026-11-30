@@ -5,20 +5,32 @@ from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
 
+from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     add_rows,
     finish_extraction,
+    is_budget_spent,
     make_context,
 )
 from audiodoc.document_engine.limits import MAX_SHEET_COLUMNS, MAX_SHEET_ROWS
 from audiodoc.errors.messages import EXTRACTION_MESSAGES
 
 
-def _row_text(row: tuple[object, ...]) -> str:
-    """Join the cell values of a row up to its last non-empty cell."""
-    cells = ["" if value is None else str(value) for value in row]
+def _cell_text(value: object) -> str:
+    """Return the text of a cell value, empty for a missing value."""
+    return "" if value is None else str(value)
+
+
+def _row_text(row: tuple[object, ...], ctx: ExtractContext) -> str:
+    """Join the cells within the column cap up to the last non-empty cell.
+
+    The row holds one cell past the cap; a value there marks the result truncated.
+    """
+    if any(_cell_text(value) for value in row[MAX_SHEET_COLUMNS:]):
+        ctx.budget.mark_truncated(StopReason.COLUMN_LIMIT)
+    cells = [_cell_text(value) for value in row[:MAX_SHEET_COLUMNS]]
     while cells and not cells[-1]:
         cells.pop()
     return " | ".join(cells).strip()
@@ -33,16 +45,23 @@ def _extract_sheets(workbook: Workbook, ctx: ExtractContext, result: list[str]) 
             ctx,
             EXTRACTION_MESSAGES["xlsx_sheet_label"].format(name=sheet.title),
         )
-        if ctx.budget.is_truncated():
+        if is_budget_spent(ctx):
             break
 
+        # One row and one column past the caps show whether the sheet was cut.
         rows = sheet.iter_rows(
-            max_row=MAX_SHEET_ROWS,
-            max_col=MAX_SHEET_COLUMNS,
+            max_row=MAX_SHEET_ROWS + 1,
+            max_col=MAX_SHEET_COLUMNS + 1,
             values_only=True,
         )
-        add_rows(result, ctx, rows, _row_text, max_rows=MAX_SHEET_ROWS)
-        if ctx.budget.is_truncated():
+        add_rows(
+            result,
+            ctx,
+            rows,
+            lambda row: _row_text(row, ctx),
+            max_rows=MAX_SHEET_ROWS,
+        )
+        if is_budget_spent(ctx):
             break
 
 
