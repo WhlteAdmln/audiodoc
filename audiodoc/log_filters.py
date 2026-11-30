@@ -4,13 +4,14 @@
 import logging
 import re
 
+# Telegram-like bot tokens stay redacted as defense in depth.
 _TOKEN_PATTERN = re.compile(r"(?<!\d)\d{6,12}:[A-Za-z0-9_-]{30,}(?![A-Za-z0-9_-])")
 _BEARER_PATTERN = re.compile(r"(?i)(\b(?:authorization\s*[:=]\s*)?bearer\s+)[^\s,;]+")
 _MIN_SECRET_LENGTH = 8
 
 
 class SecretsFilter(logging.Filter):
-    """Replace known secrets, Telegram tokens, and logged Bearer values."""
+    """Replace known secrets, Telegram-like tokens, and logged Bearer values."""
 
     def __init__(self, secrets: list[str] | tuple[str, ...]) -> None:
         """Initialize the filter with secrets to redact.

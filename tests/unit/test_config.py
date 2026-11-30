@@ -16,12 +16,9 @@ from audiodoc.config import (
 )
 from audiodoc.env_readers import (
     get_bool,
-    get_float,
     get_int,
     get_log_level,
-    get_optional_int,
     load_env_file,
-    parse_ids,
 )
 from tests.support.settings_cache import fixture_fresh_settings_cache
 
@@ -128,136 +125,6 @@ def test_get_int_rejects_a_value_that_is_not_an_integer(raw: str) -> None:
 
     expected = f"Setting LIMIT_N must be an integer. Got: {raw!r}"
     assert str(caught.value) == expected, "a non-integer was accepted"
-
-
-def test_get_float_reads_a_value_within_bounds(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("FLOAT_SETTING", "0.75")
-    expected = 0.75
-
-    value = get_float("FLOAT_SETTING", "0.5", minimum=0, maximum=1)
-
-    assert value == expected, "a float within bounds was not read"
-
-
-@pytest.mark.parametrize("raw", ["nan", "inf", "-Infinity"])
-def test_get_float_rejects_a_value_that_is_not_finite(raw: str) -> None:
-    environ = {"RATIO_F": raw}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_float("RATIO_F", "0.5", environ=environ)
-
-    expected = f"Setting RATIO_F must be a finite number. Got: {raw!r}"
-    assert str(caught.value) == expected, "a non-finite float was accepted"
-
-
-def test_get_float_rejects_a_value_that_is_not_a_number() -> None:
-    environ = {"RATIO_G": "half"}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_float("RATIO_G", "0.5", environ=environ)
-
-    expected = "Setting RATIO_G must be a number. Got: 'half'"
-    assert str(caught.value) == expected, "a non-number was accepted"
-
-
-def test_get_float_rejects_a_value_below_the_minimum() -> None:
-    environ = {"RATIO_H": "-0.01"}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_float("RATIO_H", "0.5", minimum=0, maximum=1, environ=environ)
-
-    expected = "Setting RATIO_H must be at least 0. Got: -0.01"
-    assert str(caught.value) == expected, "a too small float was accepted"
-
-
-def test_get_float_rejects_a_value_above_the_maximum() -> None:
-    environ = {"RATIO_K": "1.5"}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_float("RATIO_K", "0.5", minimum=0, maximum=1, environ=environ)
-
-    expected = "Setting RATIO_K must be at most 1. Got: 1.5"
-    assert str(caught.value) == expected, "a too large float was accepted"
-
-
-@pytest.mark.parametrize("environ", [{}, {"OPTIONAL_INT": " "}])
-def test_get_optional_int_returns_none_for_a_missing_or_blank_value(
-    environ: dict[str, str],
-) -> None:
-    value = get_optional_int("OPTIONAL_INT", environ=environ)
-
-    assert value is None, "a missing or blank optional integer was not None"
-
-
-def test_get_optional_int_reads_a_value() -> None:
-    environ = {"OPTIONAL_INT": "3"}
-    expected = 3
-
-    value = get_optional_int("OPTIONAL_INT", environ=environ)
-
-    assert value == expected, "the optional integer was not read"
-
-
-def test_get_optional_int_rejects_a_value_that_is_not_an_integer() -> None:
-    environ = {"OPTIONAL_INT": "invalid"}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_optional_int("OPTIONAL_INT", environ=environ)
-
-    expected = "Setting OPTIONAL_INT must be an integer. Got: 'invalid'"
-    assert str(caught.value) == expected, "a non-integer was accepted"
-
-
-@pytest.mark.parametrize("raw", ["0", "-4"])
-def test_get_optional_int_rejects_a_value_below_the_minimum(raw: str) -> None:
-    environ = {"OPTIONAL_INT": raw}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        get_optional_int("OPTIONAL_INT", environ=environ)
-
-    expected = f"Setting OPTIONAL_INT must be at least 1. Got: {raw}"
-    assert str(caught.value) == expected, "a too small optional integer passed"
-
-
-def test_parse_ids_returns_an_empty_set_for_a_missing_variable() -> None:
-    expected_empty: set[int] = set()
-
-    value = parse_ids("ALLOWED_IDS", environ={})
-
-    assert value == expected_empty, "a missing ID list was not empty"
-
-
-def test_parse_ids_reads_unique_ids_and_skips_empty_items() -> None:
-    environ = {"ALLOWED_IDS": "1, 2,,2"}
-    expected = {1, 2}
-
-    value = parse_ids("ALLOWED_IDS", environ=environ)
-
-    assert value == expected, "the ID list was not parsed"
-
-
-@pytest.mark.parametrize("item", ["no", "1.5", "7;8"])
-def test_parse_ids_rejects_an_item_that_is_not_an_integer(item: str) -> None:
-    environ = {"ALLOWED_IDS": f"1,{item}"}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        parse_ids("ALLOWED_IDS", environ=environ)
-
-    expected = f"Setting ALLOWED_IDS contains an invalid ID: {item!r}"
-    assert str(caught.value) == expected, "an invalid ID was accepted"
-
-
-@pytest.mark.parametrize("item", ["0", "-42"])
-def test_parse_ids_rejects_an_id_that_is_not_positive(item: str) -> None:
-    environ = {"ALLOWED_IDS": item}
-
-    with pytest.raises(ValueError, match=r".") as caught:
-        parse_ids("ALLOWED_IDS", environ=environ)
-
-    expected = f"ID in setting ALLOWED_IDS must be positive: {item}"
-    assert str(caught.value) == expected, "a non-positive ID was accepted"
 
 
 def test_get_log_level_normalizes_a_valid_value() -> None:
