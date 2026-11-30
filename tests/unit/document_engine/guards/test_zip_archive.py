@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 
 from audiodoc.document_engine.guards import zip_archive as zip_guard
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
-from tests.support.zip_archives import ZipMember, lying_zip
+from tests.support.zip_archives import ZipMember, lying_zip, relabeled_zip
 
 
 def _archive(members: dict[str, bytes], *, external_attr: int = 0) -> bytes:
@@ -382,3 +382,15 @@ def test_rejects_archive_just_over_the_compression_ratio_limit(
 
     expected = f"Suspicious compression ratio: {packed_name}"
     assert outcome == expected, "a member over the compression ratio was accepted"
+
+
+def test_rejects_corrupt_lzma_member_as_corrupt_archive() -> None:
+    data = relabeled_zip(
+        "word/document.xml", b"\x09\x04\x05\x00" + b"\xfa" * 44, zipfile.ZIP_LZMA
+    )
+
+    with pytest.raises(ValueError, match="Corrupt") as caught:
+        validate_zip_archive(data)
+
+    expected = "Corrupt ZIP archive"
+    assert str(caught.value) == expected, "a corrupt LZMA member escaped the guard"

@@ -24,20 +24,32 @@ class _MissingFb2BodyError(DocumentRejectedError):
 
 
 def _iter_text_blocks(element: ET.Element) -> Iterator[str]:
-    """Yield text in block-aware order without constructing a whole-book string."""
-    tag = element.tag.split("}")[-1]
-    if tag in BLOCK_TAGS:
-        text = "".join(element.itertext()).strip()
-        if text:
-            yield text
-        return
+    """Yield text in block-aware order without constructing a whole-book string.
 
-    if element.text and element.text.strip():
-        yield element.text.strip()
-    for child in element:
-        yield from _iter_text_blocks(child)
+    The walk keeps its own stack, so the nesting depth is not bound by the
+    Python recursion limit.
+    """
+    pending: list[ET.Element | str] = [element]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            yield item
+        elif item.tag.split("}")[-1] in BLOCK_TAGS:
+            text = "".join(item.itertext()).strip()
+            if text:
+                yield text
+        else:
+            _push_contents(pending, item)
+
+
+def _push_contents(pending: list[ET.Element | str], element: ET.Element) -> None:
+    """Push the text, children and tails of an element so they pop in order."""
+    for child in reversed(element):
         if child.tail and child.tail.strip():
-            yield child.tail.strip()
+            pending.append(child.tail.strip())
+        pending.append(child)
+    if element.text and element.text.strip():
+        pending.append(element.text.strip())
 
 
 def extract_fb2(data: bytes, *, context: ExtractContext | None = None) -> str:

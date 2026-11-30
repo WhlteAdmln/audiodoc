@@ -1,9 +1,11 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Tests for the hardened XML parser used by XML and FB2 extractors."""
 
+from collections.abc import Callable
+
 import pytest
 
-from audiodoc.document_engine.guards.xml_safe import parse_xml
+from audiodoc.document_engine.guards.xml_safe import check_namespaced_xml, parse_xml
 from audiodoc.errors.documents import DocumentRejectedError
 
 
@@ -81,3 +83,39 @@ def test_does_not_expand_xinclude() -> None:
 
     expected_text = "s3cr3t-Data"
     assert "".join(root.itertext()) == expected_text, "XInclude was expanded"
+
+
+def _raising(error_type: type[Exception]) -> Callable[..., object]:
+    def fail(*_args: object, **_kwargs: object) -> object:
+        raise error_type
+
+    return fail
+
+
+@pytest.mark.parametrize("error_type", [MemoryError, RecursionError])
+def test_propagates_resource_exhaustion_instead_of_rejecting_markup(
+    monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]
+) -> None:
+    monkeypatch.setattr("defusedxml.ElementTree.fromstring", _raising(error_type))
+
+    with pytest.raises(error_type) as caught:
+        parse_xml(b"<ledger><row>17</row></ledger>")
+
+    assert caught.type is error_type, "resource exhaustion was reported as XML"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'<o:doc xmlns:o="urn:example:o"><o:body><p>draft',
+        b'<o:doc xmlns:o="urn:example:o"><text:p>orphan</text:p></o:doc>',
+        b"<inventory><item>3</inventory>",
+    ],
+    ids=["unclosed", "unbound-prefix", "mismatched"],
+)
+def test_namespaced_check_rejects_malformed_xml(payload: bytes) -> None:
+    with pytest.raises(DocumentRejectedError) as caught:
+        check_namespaced_xml(payload)
+
+    expected = "Некорректный XML-документ"
+    assert str(caught.value) == expected, "malformed namespaced XML was accepted"

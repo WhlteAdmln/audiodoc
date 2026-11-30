@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Build ZIP archives whose central directory lies about member sizes."""
+"""Build ZIP archives whose headers lie about their members."""
 
 import io
 import struct
@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 _CENTRAL_HEADER = b"PK\x01\x02"
 _COMPRESSED_SIZE_OFFSET = 20
+_LOCAL_METHOD_OFFSET = 8
+_CENTRAL_METHOD_OFFSET = 10
 
 
 @dataclass(frozen=True)
@@ -38,4 +40,16 @@ def lying_zip(members: list[ZipMember]) -> bytes:
             file_size = member.declared_file_size
         struct.pack_into("<II", payload, sizes_at, compress_size, file_size)
         position = payload.find(_CENTRAL_HEADER, position + len(_CENTRAL_HEADER))
+    return bytes(payload)
+
+
+def relabeled_zip(name: str, raw: bytes, compression: int) -> bytes:
+    """Return a one-member ZIP archive that claims raw stored bytes are compressed."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr(name, raw, compress_type=zipfile.ZIP_STORED)
+    payload = bytearray(output.getvalue())
+    struct.pack_into("<H", payload, _LOCAL_METHOD_OFFSET, compression)
+    central = payload.find(_CENTRAL_HEADER)
+    struct.pack_into("<H", payload, central + _CENTRAL_METHOD_OFFSET, compression)
     return bytes(payload)

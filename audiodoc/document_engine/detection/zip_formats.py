@@ -4,6 +4,8 @@
 import io
 import zipfile
 
+from audiodoc.document_engine.guards.zip_archive import ZIP_READ_ERRORS
+
 MIMETYPE_MEMBER = "mimetype"
 _MIMETYPE_FORMATS: dict[str, str] = {
     "application/epub+zip": "epub",
@@ -51,5 +53,5 @@ def _detect_zip_format(data: bytes) -> str | None:
     try:
         return _inspect_zip(data)
 
-    except (zipfile.BadZipFile, OSError, RuntimeError):
+    except ZIP_READ_ERRORS:
         return None

@@ -36,6 +36,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#207](https://github.com/WhlteAdmln/audiodoc/issues/207) An XLSX row ends at its last non-empty cell instead of carrying empty separators up to the column cap.
 - [#198](https://github.com/WhlteAdmln/audiodoc/issues/198) The package metadata declares the development status, environment, framework, audience, operating system and topic classifiers.
 - [#237](https://github.com/WhlteAdmln/audiodoc/issues/237) The Docker image installs its Python packages into `/opt/venv` instead of the system Python of the base image.
+- [#238](https://github.com/WhlteAdmln/audiodoc/issues/238) Corrupt ZIP members and malformed ODF XML end in a client error without printing the document, the text probe accepts a character cut at its boundary and FB2 nesting depth is not bound by the recursion limit.
 
 ### Removed
 

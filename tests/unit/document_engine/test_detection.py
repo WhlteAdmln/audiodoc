@@ -15,6 +15,7 @@ from audiodoc.document_engine.detection.formats import (
     SUPPORTED_FORMATS,
     extension_map,
 )
+from tests.support.zip_archives import relabeled_zip
 
 
 @pytest.mark.parametrize(
@@ -126,3 +127,36 @@ def test_mimetype_member_is_read_with_a_fixed_200_byte_limit(
 
     expected_sizes = [200]
     assert requested_sizes == expected_sizes, "mimetype was read without a limit"
+
+
+@pytest.mark.parametrize(
+    ("raw", "compression"),
+    [
+        (b"\xff" * 27, zipfile.ZIP_DEFLATED),
+        (b"\x09\x04\x05\x00" + b"\xfe" * 31, zipfile.ZIP_LZMA),
+    ],
+    ids=["deflate", "lzma"],
+)
+def test_ignores_zip_with_corrupt_mimetype_member(raw: bytes, compression: int) -> None:
+    data = relabeled_zip("mimetype", raw, compression)
+
+    assert detect_format(data, "scan-0417.bin") is None, (
+        "a corrupt mimetype member escaped ZIP detection"
+    )
+
+
+def test_detects_text_with_character_cut_at_probe_boundary() -> None:
+    data = ("q" * 4095 + "ж" + "Отчёт за квартал").encode()
+
+    expected_format = "txt"
+    assert detect_format(data, "README") == expected_format, (
+        "a character cut at the probe boundary rejected UTF-8 text"
+    )
+
+
+def test_rejects_text_ending_in_incomplete_character() -> None:
+    data = "Итоги года".encode() + b"\xd0"
+
+    assert detect_format(data, "summary") is None, (
+        "a file ending in an incomplete character was detected as text"
+    )
