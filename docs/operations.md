@@ -83,7 +83,7 @@ The WireGuard UDP port must be reachable from the client endpoint. Keep backend 
 
 ### nginx HTTPS alternative
 
-Use `deploy/nginx.conf.example` only when choosing TLS termination instead of WireGuard. Set the real DNS name, certificate paths, and source-IP allow-list. Keep Uvicorn bound to `127.0.0.1:8000`; do not also expose port `8000` to the network. Do not disable certificate validation in the bot. If the bot supplies `X-Request-ID`, nginx forwards it; otherwise nginx supplies its own request ID for the backend.
+Use `deploy/nginx.conf.example` only when choosing TLS termination instead of WireGuard. Set the real DNS name, certificate paths, and source-IP allow-list. Keep Uvicorn bound to `127.0.0.1:8000`; do not also expose port `8000` to the network. Do not disable certificate validation in the client. If the client supplies `X-Request-ID`, nginx forwards it; otherwise nginx supplies its own request ID for the backend.
 
 ### Integrity baseline
 
@@ -105,7 +105,7 @@ Recreate the baseline only after a reviewed deployment or update. Do not overwri
 
 ### Secret handling
 
-Use different, randomly generated keys for Whisper and documents. Never put private keys or application keys into example files, archives, command-line options, or logs. For the backend `.env`, use mode `640` with ownership `root:audiodoc` in this service template; use `600` when only the owning service/admin account needs access. Keep the bot and backend values synchronized and use the rotation procedure in the [bot connection guide](connecting-the-bot.md). Review the [security checklist](security-checklist.md) before production activation.
+Use different, randomly generated keys for Whisper and documents. Never put private keys or application keys into example files, archives, command-line options, or logs. For the backend `.env`, use mode `640` with ownership `root:audiodoc` in this service template; use `600` when only the owning service/admin account needs access. Keep the client and backend values synchronized and use the rotation procedure in [Connecting a client](connecting-a-client.md#5-rotate-keys-without-an-authentication-gap). Review the [security checklist](security-checklist.md) before production activation.
 
 ## Docker and Compose
 
@@ -127,7 +127,7 @@ docker compose ps
 docker compose logs -f audiodoc
 ```
 
-`pair` prints the base URL and the keys from `/data/.env` as labeled values; pass `--url` with the address the bot uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve the bot over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
+`pair` prints the base URL and the keys from `/data/.env` as labeled values; pass `--url` with the address the client uses, because `init` records the loopback address. Without `WHISPER_MODEL_PATH`, the first start downloads the model into `/data/models`. To serve clients over the VPN, set `AUDIODOC_PUBLISH_ADDRESS` to the private address, for example `10.8.0.1`. Docker writes its own firewall rules for published ports, which UFW rules do not restrict, so publish only on a private or loopback address.
 
 For NVIDIA GPUs, add `compose.cuda.yaml`, which builds the image locally on the NVIDIA CUDA runtime base (no `cuda` image is published; `AUDIODOC_CUDA_IMAGE` sets the local tag) and sets `WHISPER_DEVICE=cuda` and `WHISPER_COMPUTE_TYPE=float16`; the host needs the NVIDIA Container Toolkit:
 
@@ -229,7 +229,7 @@ sudo journalctl -u audiodoc.service -f
 
 For a user service, use `journalctl --user -u audiodoc.service`. Set `LOG_LEVEL=INFO` for normal operations; use `DEBUG` only during a controlled investigation, then return to `INFO` or a less verbose level.
 
-The service accepts `X-Request-ID` and includes the request identifier in its logs and response headers. Pass the same identifier through the bot/proxy chain when possible. Avoid logging Authorization headers, API keys, full document contents, or private uploaded files. Redact secrets before sharing diagnostic output.
+The service accepts `X-Request-ID` and includes the request identifier in its logs and response headers. Pass the same identifier through the client/proxy chain when possible. Avoid logging Authorization headers, API keys, full document contents, or private uploaded files. Redact secrets before sharing diagnostic output.
 
 ## 7. Troubleshooting
 
@@ -253,7 +253,7 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 
 ## 9. Upgrade
 
-Read the changelog of the new release first. After any upgrade, check `/health`, `/ready`, and `audiodoc doctor`, then one representative audio and document request from the bot host.
+Read the changelog of the new release first. After any upgrade, check `/health`, `/ready`, and `audiodoc doctor`, then one representative audio and document request from the client host.
 
 ### Installer installation
 
@@ -282,4 +282,4 @@ For a locally built image, run `docker compose up -d --build` instead. The `audi
 
 Keep the previous release, virtual environment, and service definition available until the upgraded service is verified. To roll back, stop the service, restore the prior application files and unit definition from the backup, verify `.env` ownership and permissions, reload systemd, and restart the prior unit. Do not restore a stale `.env` over a newer one without checking key rotations and configuration changes.
 
-After rollback, check `/health`, `/ready`, and one representative audio and document request from the bot host. Preserve the failed release and its logs for diagnosis; do not delete the only copy before identifying the cause.
+After rollback, check `/health`, `/ready`, and one representative audio and document request from the client host. Preserve the failed release and its logs for diagnosis; do not delete the only copy before identifying the cause.

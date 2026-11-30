@@ -26,7 +26,6 @@ Complete this checklist on the actual machines A (client) and B (audiodoc/LLM). 
 | 20 | Code integrity baseline matches | `sha256sum -c --quiet /root/audiodoc.baseline.sha256` | No output / exit code 0 |
 | 21 | Data and backups are encrypted | Review LUKS and backup encryption configuration | Encryption enabled |
 | 22 | Host clocks are synchronized | `timedatectl status` on A and B | `System clock synchronized: yes` |
-| 23 | Bot allow-list policy is restrictive | Inspect bot `.env`: `ALLOW_ALL_USERS=false`, `ALLOWED_USERS` populated | Only intended users have access |
-| 24 | Key rotation and incident procedure are understood | Rehearse the [key rotation procedure](connecting-the-bot.md#6-rotate-keys-without-an-authentication-gap) with test keys | Procedure works without exposing production secrets |
+| 23 | Key rotation and incident procedure are understood | Rehearse the [key rotation procedure](connecting-a-client.md#5-rotate-keys-without-an-authentication-gap) with test keys | Procedure works without exposing production secrets |
 
 This checklist is not an automated certification. Record the date, host, operator, exceptions, and evidence in your operations records. Re-run it after network, systemd, key, or dependency changes.

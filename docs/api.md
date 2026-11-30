@@ -2,7 +2,7 @@
 
 Base URL is `http://HOST:PORT` inside a trusted private network or VPN, or an HTTPS URL in front of a TLS proxy. Processing endpoints require their dedicated `Authorization: Bearer <key>` header. Do not reuse the same secret for both endpoints.
 
-The Telegram bot sends `POST` requests as `multipart/form-data`. The uploaded file field is named `file`. Existing bot clients do not need to send any of the optional headers or fields described below.
+audiodoc is a standalone HTTP service: any client that follows this contract can use it. Clients send `POST` requests as `multipart/form-data`. The uploaded file field is named `file`. A client does not need to send any of the optional headers or fields described below. The [contract version and compatibility](#contract-version-and-compatibility) section says which changes a client can rely on.
 
 ## Machine-readable error codes
 
@@ -122,7 +122,7 @@ Response `200`:
 {"format":"pdf","text":"extracted text","characters":1234,"truncated":false}
 ```
 
-`format`, `text`, and `characters` are the required fields the bot validates. `truncated` is an additional boolean field; existing clients may ignore it. `characters` is the length of the returned text.
+`format`, `text`, and `characters` are the required fields of the response. `truncated` is an additional boolean field; clients written before it may ignore it. `characters` is the length of the returned text.
 
 | Status | Meaning |
 | ---: | --- |
@@ -144,10 +144,21 @@ Unsupported: legacy Office binary formats `.doc`, `.xls`, `.ppt`, and standalone
 
 A client may send an identifier containing 8–64 ASCII letters, digits, dots, underscores, or hyphens. The backend validates it, generates a UUID when absent/invalid, echoes it in the response header, and includes it in log records. Do not put personal data or secrets in this value.
 
-## Authentication and compatibility
+## Authentication
 
 - `/health` and `/ready` are intentionally unauthenticated.
 - `/process-document` uses `AUDIODOC_DOCUMENT_KEY`.
 - `/transcribe` uses `AUDIODOC_AUDIO_KEY`.
 - `ALLOW_UNAUTHENTICATED=true` is only for isolated local development and must remain `false` in production.
-- The bot's established paths, multipart field `file`, and required successful response fields remain unchanged.
+
+## Contract version and compatibility
+
+The HTTP contract is the OpenAPI document `contract/openapi.json` in the repository. Its `info.version` is the contract version, currently `1`. The contract tests check that the service matches this document, so a change of the API changes the document in the same pull request.
+
+Within one contract version:
+
+- The paths, the multipart field `file`, the required fields of successful responses and the meaning of existing error codes stay unchanged.
+- New optional request fields and headers, new response fields and new error codes may be added.
+- A client ignores response fields it does not know and handles an unknown `code` by its HTTP status.
+
+A change that breaks these rules raises the contract version and is listed in the changelog.

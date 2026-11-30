@@ -55,7 +55,7 @@ Multiple comma-separated values are accepted for each current key during a rotat
 
 The Document Engine also enforces limits that are not environment settings, including document size, page count, extracted characters, processing deadline, the memory cap of the extraction process (Linux only), and active document workers. See `audiodoc/document_engine/limits.py` for those fixed limits.
 
-## Generate bot settings with `audiodoc pair`
+## Generate client settings with `audiodoc pair`
 
 Run this command on the backend host after both backend keys have been set in its `.env`:
 
@@ -69,6 +69,6 @@ It prints three labeled values, `Base URL`, `Audio key` and `Document key`, whic
 audiodoc pair --url http://10.8.0.1:8000
 ```
 
-The command reads only `$AUDIODOC_HOME/.env`: it ignores the process environment, `--env-file` and `.env` in the current directory. For a source checkout with `.env` in the checkout, run `AUDIODOC_HOME="$PWD" audiodoc pair` from the checkout. During a key rotation it prints only the newest key of each list, the last one in `OLD_KEY,NEW_KEY`. The command requires both backend keys to be configured. Its output contains live credentials: treat it as a secret, transfer it to the bot host through a protected channel, and do not paste it into tickets, logs, or shared terminal recordings. The URL must be the base URL only, without `/transcribe` or `/process-document`.
+The command reads only `$AUDIODOC_HOME/.env`: it ignores the process environment, `--env-file` and `.env` in the current directory. For a source checkout with `.env` in the checkout, run `AUDIODOC_HOME="$PWD" audiodoc pair` from the checkout. During a key rotation it prints only the newest key of each list, the last one in `OLD_KEY,NEW_KEY`. The command requires both backend keys to be configured. Its output contains live credentials: treat it as a secret, transfer it to the client host through a protected channel, and do not paste it into tickets, logs, or shared terminal recordings. The URL must be the base URL only, without `/transcribe` or `/process-document`.
 
-For bot-side timeout settings, network layouts, end-to-end verification, and key rotation, see [Connecting the Telegram bot](connecting-the-bot.md). For service startup, file permissions, and production hardening, see [Operations](operations.md).
+For server limits, network layouts, end-to-end verification, and key rotation, see [Connecting a client](connecting-a-client.md). For service startup, file permissions, and production hardening, see [Operations](operations.md).

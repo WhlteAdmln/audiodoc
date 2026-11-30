@@ -82,7 +82,7 @@ def check_security_settings(settings: Settings) -> None:
     if missing and not settings.ALLOW_UNAUTHENTICATED:
         raise RuntimeError(
             "Missing API keys: " + ", ".join(missing) + ". "
-            "Set them in .env (using the same values as in the bot's .env) "
+            "Set them in .env (and give each client the same values) "
             "or set ALLOW_UNAUTHENTICATED=true for local development only."
         )
 

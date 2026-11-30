@@ -2,7 +2,7 @@
 
 ## 1. Purpose and request flow
 
-audiodoc is a separate FastAPI service used by the Telegram bot. It accepts audio for Whisper transcription and office/document files for text extraction. The bot remains an HTTP client; animation, image, and video processing remain on the bot side.
+audiodoc is a standalone FastAPI service with a versioned HTTP contract (see [the API reference](api.md#contract-version-and-compatibility)). It accepts audio for Whisper transcription and office/document files for text extraction from any HTTP client; animation, image, and video processing are outside this service.
 
 Document flow:
 
@@ -70,7 +70,7 @@ flowchart TD
 | `POST /transcribe` | Audio transcription | `AUDIODOC_AUDIO_KEY` |
 | `POST /process-document` | Document text extraction | `AUDIODOC_DOCUMENT_KEY` |
 
-The two POST routes accept `multipart/form-data` with a required `file` field. `/process-document` also accepts optional `max_characters`, which can reduce the server's extraction budget. Successful response models retain the bot-required fields; the optional `truncated` field is additive.
+The two POST routes accept `multipart/form-data` with a required `file` field. `/process-document` also accepts optional `max_characters`, which can reduce the server's extraction budget. Successful response models retain the required fields of the contract; the optional `truncated` field is additive.
 
 `/health` is a liveness endpoint and intentionally does not verify optional native parsers. Use the unauthenticated `/ready` to inspect Tesseract, installed language data, all three DJVU tools, and `model_loaded`. The endpoint reports diagnostics; it does not automatically install or repair missing packages. Because it reveals the installed OCR languages and native tools, keep it on the private network like the rest of the API. `api/native_tools.py` runs the native tool check in its own thread, at most one at a time, reuses its result for 30 seconds and lets a request wait for it at most 10 seconds before `/ready` answers `503` (`diagnostics_timeout`).
 
