@@ -18,7 +18,7 @@ from tests.support.asgi import (
     http_scope,
 )
 
-TOO_LARGE_BODY = b'{"detail":"Request body too large"}'
+TOO_LARGE_BODY = b'{"detail":"Request body too large","code":"payload_too_large"}'
 
 
 def _run(

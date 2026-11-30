@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Never
 
 import pytest
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from audiodoc.api.error_handlers import register_error_handlers
@@ -140,6 +140,77 @@ def test_typed_errors_return_status_code_detail_and_headers(
         headers.get("Retry-After"),
     )
     assert actual == expected, "the typed error was mapped to the wrong response"
+
+
+def _http_error_response(status_code: int, detail: str) -> SimpleNamespace:
+    app = FastAPI()
+    register_error_handlers(app)
+    router = APIRouter()
+
+    @router.get("/guarded")
+    async def raise_http_error() -> None:
+        raise HTTPException(
+            status_code=status_code,
+            detail=detail,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    app.include_router(router)
+    return TestClient(app).get("/guarded")
+
+
+def test_unauthorized_error_returns_detail_and_code() -> None:
+    detail = "Unauthorized"
+
+    response = _http_error_response(401, detail)
+
+    expected = (401, {"detail": detail, "code": "unauthorized"})
+    assert (response.status_code, response.json()) == expected, (
+        "the authentication failure has no machine-readable code"
+    )
+
+
+def test_unauthorized_error_keeps_its_challenge_header() -> None:
+    response = _http_error_response(401, "Bad bearer token")
+
+    expected_challenge = "Bearer"
+    assert response.headers.get("www-authenticate") == expected_challenge, (
+        "the authentication challenge was dropped"
+    )
+
+
+def test_unlisted_http_error_keeps_the_framework_response() -> None:
+    detail = "Teapot refuses coffee"
+
+    response = _http_error_response(418, detail)
+
+    expected = (418, {"detail": detail})
+    assert (response.status_code, response.json()) == expected, (
+        "an unlisted HTTP error changed its response"
+    )
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"count": "seven"}, {"count": "1.5"}],
+    ids=["missing", "word", "fraction"],
+)
+def test_validation_error_returns_detail_and_code(params: dict[str, str]) -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+    router = APIRouter()
+
+    @router.get("/pages")
+    async def read_pages(count: int) -> int:
+        return count
+
+    app.include_router(router)
+    response = TestClient(app).get("/pages", params=params)
+
+    expected = (422, {"detail": "Некорректный запрос", "code": "invalid_request"})
+    assert (response.status_code, response.json()) == expected, (
+        "the validation error has no machine-readable code"
+    )
 
 
 @pytest.fixture(name="unexpected_error_call")

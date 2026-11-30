@@ -241,6 +241,8 @@ def test_error_schema_lists_every_error_code() -> None:
         "audio_too_long",
         "model_not_ready",
         "transcription_timeout",
+        "unauthorized",
+        "invalid_request",
     }
     assert set(error_schema["properties"]["code"]["enum"]) == expected_codes, (
         "the error schema lists other codes"
@@ -251,12 +253,16 @@ def test_error_schema_lists_every_error_code() -> None:
     ("path", "status_code", "codes"),
     [
         ("/transcribe", "400", ("invalid_audio", "audio_too_long")),
+        ("/transcribe", "401", ("unauthorized",)),
         ("/transcribe", "413", ("payload_too_large",)),
+        ("/transcribe", "422", ("invalid_request",)),
         ("/transcribe", "500", ("internal_error",)),
         ("/transcribe", "503", ("model_not_ready", "server_busy")),
         ("/transcribe", "504", ("transcription_timeout",)),
         ("/process-document", "400", ("document_rejected", "unsupported_format")),
+        ("/process-document", "401", ("unauthorized",)),
         ("/process-document", "413", ("payload_too_large",)),
+        ("/process-document", "422", ("invalid_request",)),
         ("/process-document", "500", ("internal_error",)),
         ("/process-document", "503", ("dependency_missing", "server_busy")),
         ("/process-document", "504", ("processing_timeout",)),
