@@ -25,7 +25,8 @@ def test_rtf_cuts_text_at_the_budget() -> None:
     text = extract_rtf(rb"{\rtf1 Wort und Satz}", context=context)
 
     expected = ("Wor", True)
-    assert (text, budget.truncated) == expected, "the RTF text was not cut"
+    actual = (text, budget.truncated)
+    assert actual == expected, "the RTF text was not cut"
 
 
 def test_rtf_decodes_hex_escaped_characters() -> None:

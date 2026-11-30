@@ -27,9 +27,8 @@ def test_epub_cuts_chapter_text_at_the_budget() -> None:
     text = extract_epub(create_epub(), context=context)
 
     expected = ("EPUB", True)
-    assert (text, budget.truncated) == expected, (
-        "the chapter text was not cut at the budget"
-    )
+    actual = (text, budget.truncated)
+    assert actual == expected, "the chapter text was not cut at the budget"
 
 
 def test_epub_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> None:

@@ -29,4 +29,5 @@ def test_plain_cuts_text_at_the_budget() -> None:
     text = extract_plain("Утро, 6:40".encode(), context=context)
 
     expected = ("Утро", True)
-    assert (text, budget.truncated) == expected, "the plain text was not cut"
+    actual = (text, budget.truncated)
+    assert actual == expected, "the plain text was not cut"

@@ -64,7 +64,8 @@ def test_docx_marks_truncation_when_another_paragraph_follows_an_exact_fit() -> 
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Ёлка №3", True)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "an exact fit followed by more text must be marked as truncated"
     )
 
@@ -82,7 +83,8 @@ def test_docx_exact_fit_at_end_of_document_is_not_truncated() -> None:
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Fin. ½", False)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "an exact fit at the end of the document must not be truncated"
     )
 
@@ -103,7 +105,8 @@ def test_docx_skips_empty_content_and_truncates_table_rows() -> None:
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Σίσ", True)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "empty content was kept or the table row was not truncated"
     )
 
@@ -158,7 +161,8 @@ def test_docx_stops_at_the_table_row_that_fills_the_budget() -> None:
     text = extract_docx(output.getvalue(), context=context)
 
     expected = ("Zeile 1", True)
-    assert (text, budget.truncated) == expected, (
+    actual = (text, budget.truncated)
+    assert actual == expected, (
         "the row after a full budget was read or not marked as truncated"
     )
 

@@ -43,4 +43,5 @@ def test_html_cuts_text_at_the_budget() -> None:
     text = extract_html(b"<p>Abend</p><p>Nacht</p>", context=context)
 
     expected = ("Abe", True)
-    assert (text, budget.truncated) == expected, "the HTML text was not cut"
+    actual = (text, budget.truncated)
+    assert actual == expected, "the HTML text was not cut"

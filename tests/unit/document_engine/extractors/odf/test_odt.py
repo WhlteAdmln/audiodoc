@@ -35,4 +35,5 @@ def test_extract_odt_cuts_text_at_the_budget() -> None:
     text = extract_odt(document, context=context)
 
     expected = ("ODT", True)
-    assert (text, budget.truncated) == expected, "the heading was not cut at the budget"
+    actual = (text, budget.truncated)
+    assert actual == expected, "the heading was not cut at the budget"

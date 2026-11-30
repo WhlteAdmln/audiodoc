@@ -149,7 +149,8 @@ def test_pdf_marks_output_incomplete_when_pages_remain_after_exact_fit(
     text = extract_pdf(b"fake-pdf", context=context)
 
     expected_result = (first_page_text, True)
-    assert (text, budget.truncated) == expected_result, (
+    actual = (text, budget.truncated)
+    assert actual == expected_result, (
         "the first page must fill the budget and the remaining page must truncate it"
     )
 
@@ -166,7 +167,8 @@ def test_pdf_exact_fit_on_last_page_is_not_truncated(
     text = extract_pdf(b"fake-pdf", context=context)
 
     expected_result = (first_page_text, False)
-    assert (text, budget.truncated) == expected_result, (
+    actual = (text, budget.truncated)
+    assert actual == expected_result, (
         "a last page that exactly fits must be complete and not truncated"
     )
 

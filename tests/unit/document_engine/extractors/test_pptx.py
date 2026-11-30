@@ -87,9 +87,8 @@ def test_pptx_cuts_the_slide_label_at_the_budget() -> None:
     text = extract_pptx(output.getvalue(), context=context)
 
     expected = ("--- С", True)
-    assert (text, budget.truncated) == expected, (
-        "the slide label was not cut at the budget"
-    )
+    actual = (text, budget.truncated)
+    assert actual == expected, "the slide label was not cut at the budget"
 
 
 def test_pptx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> None:
