@@ -232,37 +232,19 @@ def check_hashed_lock(lock_path: Path, hashed_lock_path: Path) -> list[str]:
     return errors
 
 
-def _repository_file(root: Path, value: str) -> Path:
-    """Resolve a path argument and reject one outside the repository."""
-    path = (root / value).resolve()
-    if not path.is_relative_to(root):
-        message = f"{value} is outside {root}"
-        raise argparse.ArgumentTypeError(message)
-    return path
-
-
 def main() -> int:
-    """Run the lock consistency check."""
+    """Run the lock consistency check on the locks of the repository."""
     root = Path(__file__).resolve().parents[1]
-
-    def repository_file(value: str) -> Path:
-        return _repository_file(root, value)
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=repository_file, default="pyproject.toml")
-    parser.add_argument("--lock", type=repository_file, default="requirements-lock.txt")
-    parser.add_argument(
-        "--release-lock", type=repository_file, default="requirements-release.txt"
-    )
-    parser.add_argument(
-        "--build-lock", type=repository_file, default="requirements-build.txt"
-    )
-    args = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    project = root / "pyproject.toml"
+    lock = root / "requirements-lock.txt"
+    release_lock = root / "requirements-release.txt"
+    build_lock = root / "requirements-build.txt"
 
     errors = [
-        *check_lock(args.project, args.lock),
-        *check_hashed_lock(args.lock, args.release_lock),
-        *check_hashes(args.build_lock),
+        *check_lock(project, lock),
+        *check_hashed_lock(lock, release_lock),
+        *check_hashes(build_lock),
     ]
     if errors:
         for error in errors:
@@ -270,8 +252,7 @@ def main() -> int:
         return 1
 
     sys.stdout.write(
-        f"Locks are consistent: {args.project} -> {args.lock}, "
-        f"{args.release_lock}, {args.build_lock}\n"
+        f"Locks are consistent: {project} -> {lock}, {release_lock}, {build_lock}\n"
     )
     return 0
 
