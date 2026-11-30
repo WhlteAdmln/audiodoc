@@ -115,11 +115,30 @@ def test_non_dry_release_uses_the_changelog_instead_of_generated_notes() -> None
         '"${SDIST_ROOT}/.env.example"',
         '"${SDIST_ROOT}/.env"',
         'sha256sum "${sdists[0]##*/}" "${wheels[0]##*/}" constraints.txt > SHA256SUMS',
+        "cp requirements-release.txt dist/constraints.txt",
     ],
 )
 def test_release_build_produces_sdist_wheel_and_checksums(fragment: str) -> None:
     script = _read_project_file("scripts", "build_release.sh")
     assert fragment in script, f"build_release.sh must contain {fragment!r}"
+
+
+@pytest.mark.parametrize("workflow_name", ["ci.yml", "release.yml"])
+def test_workflow_installs_the_build_frontend_from_the_hashed_lock(
+    workflow_name: str,
+) -> None:
+    workflow = _read_project_file(".github", "workflows", workflow_name)
+    unpinned_installs = workflow.count('"build>=')
+    hashed_installs = workflow.count("--require-hashes -r requirements-build.txt")
+    assert (unpinned_installs, hashed_installs > 0) == (0, True), (
+        f"{workflow_name} installs build outside the hashed lock"
+    )
+
+
+def test_ci_installs_the_wheel_dependencies_by_hash() -> None:
+    workflow = _read_project_file(".github", "workflows", "ci.yml")
+    hashed_install = '--require-hashes -r "$constraints"'
+    assert hashed_install in workflow, "CI installs the wheel without hash checks"
 
 
 def test_release_build_does_not_use_git_archive() -> None:
@@ -232,12 +251,13 @@ def test_ci_runs_the_e2e_job_for_a_manual_run() -> None:
 
 def test_ci_pushes_the_docker_image_only_on_a_push_to_main() -> None:
     workflow = _read_project_file(".github", "workflows", "ci.yml")
-    push_condition = (
-        "if: github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    publish_job = (
+        "  docker-publish:\n"
+        "    name: Publish Docker image\n"
+        "    needs: docker\n"
+        "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"
     )
-    push_guards = workflow.count(push_condition)
-    expected_guards = 2
-    assert push_guards == expected_guards, "a release run must not push the image"
+    assert publish_job in workflow, "a release run must not push the image"
 
 
 def test_check_target_runs_every_local_ci_gate() -> None:

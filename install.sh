@@ -445,12 +445,22 @@ if [ "$UPGRADE" -eq 1 ]; then
 	"$PYTHON_BIN" -m venv --prompt .venv "$NEW_VENV" ||
 		die "Could not create the staged virtual environment."
 
+	log "Installing the hash-checked release dependencies into the staged environment."
+	"$NEW_PYTHON" -m pip install \
+		--disable-pip-version-check \
+		--require-hashes \
+		--requirement "$TMP_DIR/constraints.txt" ||
+		die "Could not install the release dependencies into the staged environment."
+
 	log "Installing the verified release wheel into the staged environment."
 	"$NEW_PYTHON" -m pip install \
 		--disable-pip-version-check \
-		--constraint "$TMP_DIR/constraints.txt" \
+		--no-deps \
+		--no-index \
 		"$TMP_DIR/$WHEEL_NAME" ||
 		die "Could not install the audiodoc release wheel into the staged environment."
+	"$NEW_PYTHON" -m pip check ||
+		die "The staged environment lacks a dependency of the audiodoc release wheel."
 
 	log "Checking the staged installation in offline mode."
 	DOCTOR_OUTPUT="$TMP_DIR/doctor-upgrade.txt"
@@ -536,12 +546,22 @@ log "Creating Python virtual environment."
 VENV_PYTHON="$HOME_DIR/.venv/bin/python"
 APP_CLI="$HOME_DIR/.venv/bin/audiodoc"
 
+log "Installing the hash-checked release dependencies."
+"$VENV_PYTHON" -m pip install \
+	--disable-pip-version-check \
+	--require-hashes \
+	--requirement "$TMP_DIR/constraints.txt" ||
+	die "Could not install the release dependencies."
+
 log "Installing the verified release wheel."
 "$VENV_PYTHON" -m pip install \
 	--disable-pip-version-check \
-	--constraint "$TMP_DIR/constraints.txt" \
+	--no-deps \
+	--no-index \
 	"$TMP_DIR/$WHEEL_NAME" ||
 	die "Could not install the audiodoc release wheel."
+"$VENV_PYTHON" -m pip check ||
+	die "The virtual environment lacks a dependency of the audiodoc release wheel."
 
 log "Initializing protected application configuration."
 AUDIODOC_HOME="$HOME_DIR" "$APP_CLI" init \

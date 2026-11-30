@@ -177,7 +177,7 @@ less install.sh
 sh install.sh --help
 ```
 
-The installer installs the release wheel. It downloads `SHA256SUMS`, the wheel and `constraints.txt` from the GitHub Release, requires all three, and stops without installing when an asset is missing or a SHA-256 checksum does not match. For production hardening with a dedicated system account and system-wide systemd unit, use [Production deployment](#production-deployment) above.
+The installer installs the release wheel. It downloads `SHA256SUMS`, the wheel and `constraints.txt` from the GitHub Release, requires all three, and stops without installing when an asset is missing or a SHA-256 checksum does not match. It installs the dependencies from `constraints.txt` with `pip install --require-hashes`, then the wheel with `--no-deps`, and stops when `pip check` finds a missing dependency. For production hardening with a dedicated system account and system-wide systemd unit, use [Production deployment](#production-deployment) above.
 
 ## 5. Health and readiness
 

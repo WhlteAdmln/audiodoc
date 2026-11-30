@@ -4,13 +4,14 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 
 WORKDIR /build
 
-COPY pyproject.toml requirements-lock.txt ./
+COPY pyproject.toml requirements-lock.txt requirements-release.txt ./
 COPY audiodoc ./audiodoc
 
 RUN python -m pip wheel \
     --no-cache-dir \
     --wheel-dir=/wheels \
-    --requirement requirements-lock.txt \
+    --require-hashes \
+    --requirement requirements-release.txt \
     && python -m pip wheel \
         --no-cache-dir \
         --no-deps \

@@ -51,8 +51,14 @@
       "datasourceTemplate": "docker"
     }
   ],
-  // uv wrote the header of requirements-lock.txt, so Renovate regenerates it with uv.
-  "pip-compile": { "managerFilePatterns": ["/^requirements-lock\\.txt$/"] },
+  // uv wrote the headers of the lock files, so Renovate regenerates them with uv.
+  "pip-compile": {
+    "managerFilePatterns": [
+      "/^requirements-lock\\.txt$/",
+      "/^requirements-release\\.txt$/",
+      "/^requirements-build\\.txt$/"
+    ]
+  },
   // Renovate merges itself after every required check passes.
   "automerge": true,
   "automergeType": "pr",

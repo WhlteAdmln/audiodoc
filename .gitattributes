@@ -1,1 +1,3 @@
 contract/openapi.json linguist-generated=true
+requirements-build.txt linguist-generated=true
+requirements-release.txt linguist-generated=true

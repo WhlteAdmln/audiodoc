@@ -44,7 +44,7 @@ if grep -Fx "${SDIST_ROOT}/.env" <<< "$sdist_files" > /dev/null; then
   exit 1
 fi
 
-cp requirements-lock.txt dist/constraints.txt
+cp requirements-release.txt dist/constraints.txt
 
 (
   cd dist

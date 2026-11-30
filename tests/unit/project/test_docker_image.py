@@ -35,6 +35,7 @@ def test_dockerfile_starts_with_the_runtime_base_argument() -> None:
         "FROM python:3.12-slim@sha256:",
         "FROM ${RUNTIME_BASE} AS runtime\n",
         "requirements-lock.txt",
+        "--require-hashes \\\n    --requirement requirements-release.txt",
         "pip wheel",
         "--no-index",
         "--find-links=/wheels",
@@ -299,6 +300,14 @@ def test_ci_has_no_separate_ghcr_publish_step() -> None:
     publish_step = "name: Publish Docker image to GHCR"
 
     assert publish_step not in workflow, "CI still has a separate publish step"
+
+
+def test_ci_docker_smoke_test_cannot_write_packages() -> None:
+    workflow = _read(".github", "workflows", "ci.yml")
+    smoke_job = workflow.split("\n  docker:\n", 1)[1].split("\n  docker-publish:\n")[0]
+
+    write_permission = "packages: write"
+    assert write_permission not in smoke_job, "the smoke test may write packages"
 
 
 @pytest.mark.parametrize(

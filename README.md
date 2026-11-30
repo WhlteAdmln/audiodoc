@@ -39,12 +39,12 @@ Use `--model`, `--device`, `--compute-type`, `--host`, and `--port` to configure
 
 ### 2. Install a release wheel
 
-Download the wheel and `constraints.txt` from the same GitHub Release, then install either with pipx or pip:
+Download the wheel and `constraints.txt` from the same GitHub Release. `constraints.txt` pins every dependency with its SHA-256 hashes, so install the dependencies with hash checking first, then the wheel without dependencies, in a virtual environment:
 
 ```bash
-pipx install --pip-args="--constraint constraints.txt" ./audiodoc-*.whl
-# or
-python -m pip install --constraint constraints.txt ./audiodoc-*.whl
+python -m pip install --require-hashes -r constraints.txt
+python -m pip install --no-deps ./audiodoc-*.whl
+python -m pip check
 audiodoc init
 audiodoc doctor
 ```

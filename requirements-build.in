@@ -1,0 +1,2 @@
+# The build frontend that CI and the release workflow install from requirements-build.txt.
+build>=1.2,<2.0
