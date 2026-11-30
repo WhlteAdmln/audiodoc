@@ -29,6 +29,9 @@ Clients should use `code` for programmatic handling and may continue to display 
 | `transcription_timeout` | 504 | `/transcribe` | Transcription exceeded its deadline |
 | `unauthorized` | 401 | Both processing endpoints | The key is missing or invalid; `WWW-Authenticate: Bearer` is returned |
 | `invalid_request` | 422 | Both processing endpoints | The multipart form misses a field or has an invalid value, such as an out-of-range `max_characters` |
+| `not_found` | 404 | Any path | No endpoint has the requested path |
+| `method_not_allowed` | 405 | Any endpoint | The endpoint does not accept the HTTP method |
+| `http_error` | Any other 4xx or 5xx | Any endpoint | Another HTTP error of the framework |
 
 Request-size rejections raised before the request body is parsed use `payload_too_large` with the detail `Request body too large`. Request validation errors return a generic `detail` and do not list the invalid fields.
 

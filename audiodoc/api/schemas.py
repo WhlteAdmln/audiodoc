@@ -19,6 +19,9 @@ ErrorCode = Literal[
     "transcription_timeout",
     "unauthorized",
     "invalid_request",
+    "not_found",
+    "method_not_allowed",
+    "http_error",
 ]
 
 

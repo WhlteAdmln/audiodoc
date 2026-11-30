@@ -243,6 +243,9 @@ def test_error_schema_lists_every_error_code() -> None:
         "transcription_timeout",
         "unauthorized",
         "invalid_request",
+        "not_found",
+        "method_not_allowed",
+        "http_error",
     }
     assert set(error_schema["properties"]["code"]["enum"]) == expected_codes, (
         "the error schema lists other codes"
@@ -284,6 +287,21 @@ def test_error_responses_publish_machine_readable_codes(
     assert (schema, missing_codes) == expected_response, (
         f"{path} {status_code} does not publish its error codes"
     )
+
+
+def test_every_error_response_refers_to_error_schema() -> None:
+    error_reference = {"$ref": "#/components/schemas/ErrorResponse"}
+    other_schemas = [
+        f"{method.upper()} {path} {status_code}"
+        for path, operations in OPENAPI["paths"].items()
+        for method, operation in operations.items()
+        for status_code, response in operation["responses"].items()
+        if int(status_code) >= HTTPStatus.BAD_REQUEST
+        and response["content"]["application/json"]["schema"] != error_reference
+    ]
+
+    expected_empty: list[str] = []
+    assert other_schemas == expected_empty, "an error response uses another schema"
 
 
 @pytest.mark.parametrize("path", ["/transcribe", "/process-document"])
