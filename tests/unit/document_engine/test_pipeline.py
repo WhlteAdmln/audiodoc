@@ -35,8 +35,10 @@ from audiodoc.errors.documents import (
 )
 from tests.support.builders import (
     create_docx,
+    create_docx_with_embedded_workbook,
     create_epub,
     create_fb2,
+    create_long_pptx,
     create_odp,
     create_ods,
     create_odt,
@@ -683,6 +685,25 @@ def test_extracts_text_from_office_and_pdf_formats(
     )
     expected = (expected_format, True, True)
     assert outcome == expected, f"the {expected_format} result is wrong"
+
+
+def test_extracts_last_slide_of_a_long_presentation() -> None:
+    slide_count = 60
+    data = create_long_pptx(slide_count)
+
+    result = process_document_sync(data, "godovoy-otchet.pptx")
+
+    last_slide = "Slide 60"
+    assert last_slide in result["text"], "a long presentation was not extracted"
+
+
+def test_extracts_text_of_a_document_with_an_embedded_workbook() -> None:
+    data = create_docx_with_embedded_workbook()
+
+    result = process_document_sync(data, "prodazhi-s-diagrammoy.docx")
+
+    body_text = "Document engine works!"
+    assert body_text in result["text"], "a document with a chart was rejected"
 
 
 def test_labels_presentation_slides() -> None:

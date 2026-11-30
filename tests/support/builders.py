@@ -13,6 +13,7 @@ from array import array
 from fractions import Fraction
 from importlib import import_module
 from io import BytesIO, StringIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 _LITTLE_ENDIAN = "little"
 
@@ -109,6 +110,30 @@ def create_pptx() -> bytes:
 
     output = BytesIO()
     presentation.save(output)
+    return output.getvalue()
+
+
+def create_long_pptx(slide_count: int) -> bytes:
+    """Create a PPTX presentation with one titled slide per number."""
+    pptx = import_module("pptx")
+    presentation = pptx.Presentation()
+    for number in range(1, slide_count + 1):
+        slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+        slide.shapes.title.text = f"Slide {number}"
+
+    output = BytesIO()
+    presentation.save(output)
+    return output.getvalue()
+
+
+def create_docx_with_embedded_workbook() -> bytes:
+    """Create a DOCX document that carries a workbook like a native chart."""
+    output = BytesIO(create_docx())
+    with ZipFile(output, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "word/embeddings/Microsoft_Excel_Worksheet.xlsx",
+            create_xlsx(),
+        )
     return output.getvalue()
 
 

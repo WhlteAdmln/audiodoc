@@ -28,11 +28,15 @@ ZIP_READ_ERRORS = (
     lzma.LZMAError,
     zlib.error,
 )
+_ZIP_LOCAL_FILE_SIGNATURE = b"PK\x03\x04"
 _NESTED_ARCHIVE_SIGNATURES = (
-    b"PK\x03\x04",
+    _ZIP_LOCAL_FILE_SIGNATURE,
     b"PK\x05\x06",
     b"PK\x07\x08",
 )
+# Office stores the package of a native chart or an embedded object here.
+_EMBEDDED_PACKAGE_FOLDER = "embeddings"
+_EMBEDDED_PACKAGE_SUFFIXES = (".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm")
 
 
 class _InvalidZipContainerError(ValueError):
@@ -156,7 +160,9 @@ def _read_archive_member(
     with archive.open(probe_info) as member:
         prefix = member.read(4)
 
-        if prefix in _NESTED_ARCHIVE_SIGNATURES:
+        if prefix in _NESTED_ARCHIVE_SIGNATURES and not (
+            prefix == _ZIP_LOCAL_FILE_SIGNATURE and _is_embedded_office_package(item)
+        ):
             message = f"Nested ZIP archive detected: {item.filename}"
             raise ValueError(message)
 
@@ -173,6 +179,16 @@ def _read_archive_member(
             _validate_actual_member_size(item, actual_size, total_unpacked_size)
 
     return actual_size
+
+
+def _is_embedded_office_package(item: zipfile.ZipInfo) -> bool:
+    """Tell whether a member is an Office package in an embeddings folder."""
+    folders = item.filename.split("/")[:-1]
+    return (
+        bool(folders)
+        and folders[-1] == _EMBEDDED_PACKAGE_FOLDER
+        and item.filename.lower().endswith(_EMBEDDED_PACKAGE_SUFFIXES)
+    )
 
 
 def _validate_actual_member_size(
