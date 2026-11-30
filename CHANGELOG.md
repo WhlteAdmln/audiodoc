@@ -30,6 +30,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#243](https://github.com/WhlteAdmln/audiodoc/issues/243) The transcription endpoint, the transcription service and the temporary audio files use the settings passed to `create_app` instead of the process settings.
 - [#244](https://github.com/WhlteAdmln/audiodoc/issues/244) Repeated helpers have one implementation each, and the settings proxy, `WorkQueue.waiting` and other production code that only tests used are removed.
 - [#246](https://github.com/WhlteAdmln/audiodoc/issues/246) Each document is extracted in a child process that is killed at the deadline and, on Linux, capped at 2 GiB of data memory, so a stuck or oversized parser releases its slot.
+- [#247](https://github.com/WhlteAdmln/audiodoc/issues/247) Tesseract and DjVuLibre run without the API keys in their environment and with a bounded stderr, and audio is decoded only from local files in common audio and video containers.
 
 ### Fixed
 

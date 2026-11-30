@@ -25,7 +25,12 @@ from audiodoc.errors.transcription import (
     TranscriptionTimeoutError,
 )
 from audiodoc.transcription.model import ModelHolder
-from tests.support.builders import create_ocr_image, create_ogg_opus, create_wav
+from tests.support.builders import (
+    create_ocr_image,
+    create_ogg_opus,
+    create_silent_video,
+    create_wav,
+)
 from tests.support.clock import FakeMonotonicClock
 from tests.support.whisper import FakeWhisperModel, loaded_model_holder
 
@@ -259,6 +264,7 @@ def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
         pytest.param(b"not an audio container", id="corrupt-file"),
         pytest.param(_wrong_codec_wav(), id="wrong-codec"),
         pytest.param(create_ocr_image(), id="image-without-audio"),
+        pytest.param(create_silent_video(), id="video-without-audio"),
     ],
 )
 def test_transcribe_file_rejects_invalid_audio(
@@ -280,6 +286,28 @@ def test_transcribe_file_rejects_invalid_audio(
 
     expected_code = "invalid_audio"
     assert error.value.code == expected_code, "invalid audio was not rejected"
+
+
+def test_transcribe_file_rejects_a_list_that_points_to_other_files(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "other.ogg").write_bytes(create_ogg_opus())
+    path = tmp_path / "voice.ogg"
+    path.write_text("ffconcat version 1.0\nfile 'other.ogg'\n")
+    configured_model_holder = loaded_model_holder(FakeWhisperModel())
+
+    with pytest.raises(InvalidAudioError) as error:
+        asyncio.run(
+            transcription_service.transcribe_file(
+                path,
+                configured_model_holder=configured_model_holder,
+                configured_settings=Settings(),
+                queue=_test_queue(),
+            )
+        )
+
+    expected_code = "invalid_audio"
+    assert error.value.code == expected_code, "a concat list was decoded"
 
 
 def test_transcribe_file_rejects_audio_over_decoded_duration(tmp_path: Path) -> None:
