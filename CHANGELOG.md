@@ -46,6 +46,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#289](https://github.com/WhlteAdmln/audiodoc/issues/289) The Tesseract language check runs `tesseract --list-langs` without the API keys in its environment and with the time and output caps of OCR.
 - [#252](https://github.com/WhlteAdmln/audiodoc/issues/252) The contributor, test, release and CLI documentation names the Python version of `make venv`, the published images, the test commands, the `.env` that `audiodoc pair` reads and the undocumented command flags and setting limits.
 - [#251](https://github.com/WhlteAdmln/audiodoc/issues/251) The operations guide no longer claims that the system unit downloads the model or takes memory and network limits from `service install`, and the docs say where temporary files go, when the work slot is taken and when a `413` comes early.
 - [#239](https://github.com/WhlteAdmln/audiodoc/issues/239) Cut sheets and long DJVU text layers are marked truncated, blank PDF pages skip OCR, DJVU text layers obey the page limit and PPTX group shapes are read.
