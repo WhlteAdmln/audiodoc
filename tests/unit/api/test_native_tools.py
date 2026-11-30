@@ -116,7 +116,7 @@ async def test_raises_a_diagnostics_timeout_when_the_check_is_late(
 async def test_reuses_a_late_check_for_the_next_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    check = FakeNativeToolsCheck(("kor", "vie"), held=True)
+    check = FakeNativeToolsCheck(("kor", "fin"), held=True)
     _install_check(monkeypatch, check)
     probe = NativeToolsProbe(timeout=0.02)
 
