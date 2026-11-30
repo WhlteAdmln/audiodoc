@@ -5,6 +5,7 @@ import logging
 from collections.abc import Iterable
 
 from audiodoc.common.request_id import RequestIdFilter
+from audiodoc.env_readers import split_keys
 from audiodoc.log_filters import SecretsFilter
 
 LOG_FORMAT = "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s"
@@ -12,9 +13,7 @@ LOG_FORMAT = "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s"
 
 def split_secrets(*key_lists: str) -> tuple[str, ...]:
     """Split comma-separated API key lists into individual non-empty secrets."""
-    return tuple(
-        part.strip() for value in key_lists for part in value.split(",") if part.strip()
-    )
+    return tuple(key for value in key_lists for key in split_keys(value))
 
 
 def configure_logging(level: str, secrets: Iterable[str] = ()) -> None:

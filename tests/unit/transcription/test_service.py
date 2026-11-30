@@ -357,7 +357,7 @@ def test_transcriptions_respect_the_concurrency_semaphore(tmp_path: Path) -> Non
     for path in paths:
         path.write_bytes(create_wav())
 
-    async def run_both() -> int:
+    async def run_both() -> bool:
         tasks = [
             asyncio.create_task(
                 transcription_service.transcribe_file(
@@ -372,14 +372,13 @@ def test_transcriptions_respect_the_concurrency_semaphore(tmp_path: Path) -> Non
         await asyncio.to_thread(started.wait, 5)
         for _ in tasks:
             await asyncio.sleep(0)
-        waiting_while_first_runs = queue.waiting
+        full_while_first_runs = queue.is_full()
         release.set()
         await asyncio.gather(*tasks)
-        return waiting_while_first_runs
+        return full_while_first_runs
 
-    waiting_while_first_runs = asyncio.run(run_both())
-    expected_waiting = 1
-    assert waiting_while_first_runs == expected_waiting, (
+    full_while_first_runs = asyncio.run(run_both())
+    assert full_while_first_runs is True, (
         "the second transcription must wait for the first one's slot"
     )
 

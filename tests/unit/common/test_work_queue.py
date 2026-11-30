@@ -42,7 +42,7 @@ async def _full_after_crash(queue: WorkQueue) -> bool:
     return queue.is_full()
 
 
-async def _waiting_after_cancel(queue: WorkQueue) -> int:
+async def _full_after_cancel(queue: WorkQueue) -> bool:
     release = asyncio.Event()
     holder = asyncio.create_task(_hold(queue, release))
     await asyncio.sleep(0)
@@ -50,10 +50,10 @@ async def _waiting_after_cancel(queue: WorkQueue) -> int:
     await asyncio.sleep(0)
     waiter.cancel()
     await asyncio.gather(waiter, return_exceptions=True)
-    waiting = queue.waiting
+    full = queue.is_full()
     release.set()
     await holder
-    return waiting
+    return full
 
 
 async def _rejection_after_shutdown(queue: WorkQueue) -> type[BaseException]:
@@ -139,12 +139,11 @@ def test_frees_the_slot_when_work_raises() -> None:
 
 
 def test_frees_the_waiting_position_of_a_cancelled_caller() -> None:
-    queue = WorkQueue(workers=1, max_waiting=3)
+    queue = WorkQueue(workers=1, max_waiting=1)
 
-    waiting = asyncio.run(_waiting_after_cancel(queue))
+    full = asyncio.run(_full_after_cancel(queue))
 
-    expected_waiting = 0
-    assert waiting == expected_waiting, "a cancelled caller still counts as waiting"
+    assert full is False, "a cancelled caller still holds its waiting position"
 
 
 def test_rejects_new_work_after_shutdown() -> None:

@@ -22,12 +22,11 @@ def extract_odp(document: object, *, context: ExtractContext | None = None) -> s
 
     for index, page in enumerate(odf_elements(document, Page)):
         ctx.check()
-        add_chunk(
+        if add_chunk(
             result,
             ctx,
             EXTRACTION_MESSAGES["odf_slide_label"].format(index=index + 1),
-        )
-        if ctx.budget.is_truncated():
+        ):
             break
 
         for element_type in (P, H):
@@ -36,11 +35,11 @@ def extract_odp(document: object, *, context: ExtractContext | None = None) -> s
                 text = teletype.extractText(paragraph).strip()
                 if text:
                     add_chunk(result, ctx, text)
-                if ctx.budget.is_truncated():
+                if ctx.budget.truncated:
                     break
-            if ctx.budget.is_truncated():
+            if ctx.budget.truncated:
                 break
-        if ctx.budget.is_truncated():
+        if ctx.budget.truncated:
             break
 
     return finish_extraction(result, ctx)

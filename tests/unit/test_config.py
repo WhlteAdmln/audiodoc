@@ -2,7 +2,6 @@
 """Environment readers and application settings validation."""
 
 import os
-from collections.abc import Iterator
 from dataclasses import FrozenInstanceError, is_dataclass
 from pathlib import Path
 
@@ -14,7 +13,6 @@ from audiodoc.config import (
     get_settings,
     load_settings,
     reset_settings_cache,
-    settings,
 )
 from audiodoc.env_readers import (
     get_bool,
@@ -25,6 +23,9 @@ from audiodoc.env_readers import (
     load_env_file,
     parse_ids,
 )
+from tests.support.settings_cache import fixture_fresh_settings_cache
+
+__all__ = ["fixture_fresh_settings_cache"]
 
 INTEGER_SETTINGS = [
     "WHISPER_CPU_THREADS",
@@ -42,14 +43,6 @@ def _clear_environment(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     for name in names:
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
-
-
-@pytest.fixture(name="fresh_settings_cache")
-def fixture_fresh_settings_cache() -> Iterator[None]:
-    """Start with an empty settings cache and leave none behind."""
-    reset_settings_cache()
-    yield
-    reset_settings_cache()
 
 
 @pytest.mark.parametrize("raw", [" YES ", "1", "True", "on"])
@@ -504,15 +497,15 @@ def test_settings_rejects_attribute_assignment() -> None:
 
 
 @pytest.mark.usefixtures("fresh_settings_cache")
-def test_settings_proxy_keeps_the_cached_value_after_an_environment_change(
+def test_get_settings_keeps_the_cached_value_after_an_environment_change(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("WHISPER_MODEL_SIZE", "first")
     expected = ("first", "first")
-    proxied = settings.WHISPER_MODEL_SIZE
+    cached = get_settings().WHISPER_MODEL_SIZE
     monkeypatch.setenv("WHISPER_MODEL_SIZE", "second")
 
-    actual = (proxied, get_settings().WHISPER_MODEL_SIZE)
+    actual = (cached, get_settings().WHISPER_MODEL_SIZE)
 
     assert actual == expected, "the settings were not cached"
 
@@ -522,64 +515,14 @@ def test_reset_settings_cache_reloads_the_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("WHISPER_MODEL_SIZE", "medium")
-    _ = settings.WHISPER_MODEL_SIZE
+    _ = get_settings().WHISPER_MODEL_SIZE
     monkeypatch.setenv("WHISPER_MODEL_SIZE", "tiny")
     expected = "tiny"
 
     reset_settings_cache()
 
-    assert expected == settings.WHISPER_MODEL_SIZE, "the cache was not reset"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-def test_settings_proxy_assignment_overrides_the_cached_value() -> None:
-    expected = "override-model"
-
-    settings.WHISPER_MODEL_SIZE = expected
-
-    assert expected == get_settings().WHISPER_MODEL_SIZE, "the override was lost"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-def test_settings_proxy_deletion_restores_the_cached_value() -> None:
-    original = get_settings().WHISPER_MODEL_SIZE
-    settings.WHISPER_MODEL_SIZE = "temporary"
-
-    del settings.WHISPER_MODEL_SIZE
-
-    assert original == settings.WHISPER_MODEL_SIZE, "deletion did not restore it"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-def test_settings_proxy_deletion_keeps_other_overrides() -> None:
-    expected = "xx-override"
-    settings.WHISPER_MODEL_SIZE = "temporary"
-    settings.WHISPER_LANGUAGE = expected
-
-    del settings.WHISPER_MODEL_SIZE
-
-    assert expected == settings.WHISPER_LANGUAGE, "another override was dropped"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-def test_settings_proxy_returns_the_cached_settings_without_overrides() -> None:
-    original = get_settings()
-    settings.WHISPER_MODEL_SIZE = "temporary"
-    settings.WHISPER_LANGUAGE = "temporary"
-    del settings.WHISPER_MODEL_SIZE
-
-    del settings.WHISPER_LANGUAGE
-
-    assert get_settings() is original, "the cached settings were not restored"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-@pytest.mark.parametrize("name", ["NOT_A_SETTING", "__class__", "errors"])
-def test_settings_proxy_rejects_an_unknown_setting(name: str) -> None:
-    with pytest.raises(AttributeError, match=r".") as caught:
-        setattr(settings, name, "injected")
-
-    assert str(caught.value) == name, "an unknown setting was accepted"
+    actual = get_settings().WHISPER_MODEL_SIZE
+    assert actual == expected, "the cache was not reset"
 
 
 def test_load_env_file_prefers_home_env_over_working_directory_env(

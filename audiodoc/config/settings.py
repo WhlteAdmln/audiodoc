@@ -4,15 +4,15 @@
 import importlib
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, cast
 
 from audiodoc.env_readers import (
     get_bool,
     get_home_dir,
     get_int,
     resolve_home_path,
+    resolve_temp_dir,
 )
 
 AUTO_LANGUAGE = "auto"
@@ -43,7 +43,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one field per
     WHISPER_OFFLINE: bool = False
     ENABLE_DOCS: bool = False
     LOG_LEVEL: str = "INFO"
-    TEMP_DIR: str = field(default_factory=lambda: str(get_home_dir() / "tmp"))
+    TEMP_DIR: str = field(default_factory=lambda: str(resolve_temp_dir(get_home_dir())))
 
     # Authentication and resource limits.
     ALLOW_UNAUTHENTICATED: bool = False
@@ -116,14 +116,13 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     read_str, read_bool, read_int = reader.read_str, reader.read_bool, reader.read_int
     read_whisper_language = reader.read_whisper_language
     home = get_home_dir(environ)
-    defaults = Settings(TEMP_DIR=str(home / "tmp"))
+    defaults = Settings(TEMP_DIR=str(resolve_temp_dir(home)))
 
     model_path = read_str("WHISPER_MODEL_PATH", defaults.WHISPER_MODEL_PATH, strip=True)
     if model_path:
         model_path = str(resolve_home_path(model_path, home))
 
-    temp_dir = read_str("BACKEND_TEMP_DIR", defaults.TEMP_DIR, strip=True)
-    temp_dir = str(resolve_home_path(temp_dir, home)) if temp_dir else defaults.TEMP_DIR
+    temp_dir = str(resolve_temp_dir(home, read_str("BACKEND_TEMP_DIR", "")))
 
     result = Settings(
         WHISPER_MODEL_SIZE=read_str("WHISPER_MODEL_SIZE", defaults.WHISPER_MODEL_SIZE),
@@ -180,52 +179,11 @@ def _load_cached_settings() -> Settings:
     return load_settings(os.environ)
 
 
-@dataclass(slots=True)
-class _SettingsState:
-    """Hold mutable state behind the settings compatibility proxy."""
-
-    override: Settings | None = None
-
-
-_settings_state = _SettingsState()
-
-
 def get_settings() -> Settings:
     """Return the process-wide cached settings."""
-    if _settings_state.override is not None:
-        return _settings_state.override
     return _load_cached_settings()
 
 
 def reset_settings_cache() -> None:
     """Clear cached settings so tests can reload a changed environment."""
-    _settings_state.override = None
     _load_cached_settings.cache_clear()
-
-
-def _set_setting(name: str, value: object) -> None:
-    """Replace one cached field for compatibility with existing test patches."""
-    if name not in {item.name for item in fields(Settings)}:
-        raise AttributeError(name)
-
-    changes: dict[str, Any] = {name: value}
-    updated = replace(get_settings(), **changes)
-    baseline = _load_cached_settings()
-    _settings_state.override = None if updated == baseline else updated
-
-
-class _SettingsProxy:
-    """Resolve settings lazily for module-level attribute access."""
-
-    def __getattr__(self, name: str) -> object:
-        return getattr(get_settings(), name)
-
-    def __setattr__(self, name: str, value: object) -> None:
-        _set_setting(name, value)
-
-    def __delattr__(self, name: str) -> None:
-        """Restore a setting to its cached environment value."""
-        _set_setting(name, getattr(_load_cached_settings(), name))
-
-
-settings: Settings = cast("Settings", _SettingsProxy())

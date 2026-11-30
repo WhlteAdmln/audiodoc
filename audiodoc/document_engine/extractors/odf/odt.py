@@ -23,7 +23,7 @@ def extract_odt(document: object, *, context: ExtractContext | None = None) -> s
             text = teletype.extractText(element).strip()
             if text:
                 add_chunk(result, ctx, text)
-            if ctx.budget.is_truncated():
+            if ctx.budget.truncated:
                 return "\n".join(result)
     ctx.check()
     return "\n".join(result)

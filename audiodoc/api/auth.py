@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import Header, HTTPException, Request
 
 from audiodoc.config import Settings, get_settings
+from audiodoc.env_readers import split_keys
 
 BEARER_SCHEME = "bearer"
 
@@ -44,7 +45,7 @@ def require_key(
             return
 
         scheme, _, token = (authorization or "").partition(" ")
-        accepted_keys = [key.strip() for key in expected.split(",") if key.strip()]
+        accepted_keys = split_keys(expected)
         supplied = token.strip()
         valid = scheme.lower() == BEARER_SCHEME and any(
             hmac.compare_digest(supplied.encode("utf-8"), key.encode("utf-8"))
@@ -70,7 +71,7 @@ def check_security_settings(settings: Settings) -> None:
 
     for name in key_names:
         value: str = getattr(settings, name)
-        configured = {key.strip() for key in value.split(",") if key.strip()}
+        configured = set(split_keys(value))
         configured_keys[name] = configured
 
         if not configured:

@@ -10,8 +10,11 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 from audiodoc.api.auth import check_security_settings, require_key
-from audiodoc.config import Settings, settings
+from audiodoc.config import Settings
 from audiodoc.main import create_app
+from tests.support.settings_cache import fixture_fresh_settings_cache
+
+__all__ = ["fixture_fresh_settings_cache"]
 
 AUDIO_KEY = "audio-K3y_~-2026"
 DOCUMENT_KEY = "doc-9f!Q-key=="
@@ -138,10 +141,11 @@ def test_skips_the_check_when_no_key_is_configured() -> None:
     assert status is None, "an unconfigured key blocked the request"
 
 
+@pytest.mark.usefixtures("fresh_settings_cache")
 def test_reads_process_settings_without_app_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(settings, "AUDIODOC_AUDIO_KEY", "process-wide-secret")
+    monkeypatch.setenv("AUDIODOC_AUDIO_KEY", "process-wide-secret")
     dependency = require_key(lambda configured: configured.AUDIODOC_AUDIO_KEY)
     request = Request({"type": "http", "app": FastAPI()})
 

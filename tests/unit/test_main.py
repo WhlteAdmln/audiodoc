@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 import audiodoc.main as main_module
 import audiodoc.transcription.model as model_module
 from audiodoc.api import ready as ready_module
-from audiodoc.config import Settings, load_settings, settings
+from audiodoc.config import Settings, load_settings
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
 from audiodoc.errors.base import ServerBusyError
 from audiodoc.transcription.model import ModelHolder
@@ -337,33 +337,24 @@ def _queue_settings() -> Settings:
 
 
 @pytest.mark.parametrize("path", ["/docs", "/openapi.json", "/redoc"])
-def test_hides_documentation_routes_by_default(
-    monkeypatch: pytest.MonkeyPatch, path: str
-) -> None:
-    monkeypatch.setattr(settings, "ENABLE_DOCS", False)
-    client = TestClient(main_module.create_app())
+def test_hides_documentation_routes_by_default(path: str) -> None:
+    client = TestClient(main_module.create_app(Settings(ENABLE_DOCS=False)))
     expected_status = 404
     assert client.get(path).status_code == expected_status, (
         f"{path} must not be served when documentation is disabled"
     )
 
 
-def test_clears_documentation_urls_by_default(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(settings, "ENABLE_DOCS", False)
-    app = main_module.create_app()
+def test_clears_documentation_urls_by_default() -> None:
+    app = main_module.create_app(Settings(ENABLE_DOCS=False))
     expected = (None, None, None)
     assert (app.docs_url, app.openapi_url, app.redoc_url) == expected, (
         "documentation URLs must be unset by default"
     )
 
 
-def test_enables_documentation_for_development(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(settings, "ENABLE_DOCS", True)
-    app = main_module.create_app()
+def test_enables_documentation_for_development() -> None:
+    app = main_module.create_app(Settings(ENABLE_DOCS=True))
     actual = (
         app.docs_url,
         app.openapi_url,
@@ -373,10 +364,7 @@ def test_enables_documentation_for_development(
     assert actual == expected, "enabled documentation must be served"
 
 
-def test_prefers_explicit_settings_over_process_settings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(settings, "ENABLE_DOCS", False)
+def test_prefers_explicit_settings_over_process_settings() -> None:
     app = main_module.create_app(Settings(ENABLE_DOCS=True))
     actual = (
         app.docs_url,
@@ -879,12 +867,14 @@ def test_refuses_to_start_with_invalid_api_keys(
     expected_message: str,
 ) -> None:
     monkeypatch.setattr(os, "umask", lambda _mask: 0o022)
-    monkeypatch.setattr(settings, "AUDIODOC_AUDIO_KEY", whisper_key)
-    monkeypatch.setattr(settings, "AUDIODOC_DOCUMENT_KEY", document_key)
-    monkeypatch.setattr(settings, "ALLOW_UNAUTHENTICATED", False)
+    configured_settings = Settings(
+        AUDIODOC_AUDIO_KEY=whisper_key,
+        AUDIODOC_DOCUMENT_KEY=document_key,
+        ALLOW_UNAUTHENTICATED=False,
+    )
     with (
         pytest.raises(RuntimeError) as caught,
-        TestClient(main_module.create_app()),
+        TestClient(main_module.create_app(configured_settings)),
     ):
         pass
     assert expected_message in str(caught.value), (

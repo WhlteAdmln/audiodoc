@@ -66,11 +66,17 @@ def add_chunk(
     text: str,
     *,
     separator_length: int = 1,
-) -> None:
-    """Add a non-empty chunk if it fits the shared budget."""
+) -> bool:
+    """Add a non-empty chunk if it fits the shared budget.
+
+    Returns:
+        Whether the budget is truncated after the chunk.
+
+    """
     piece = context.budget.add(text, separator_length=separator_length)
     if piece:
         chunks.append(piece)
+    return context.budget.truncated
 
 
 def is_budget_spent(context: ExtractContext) -> bool:

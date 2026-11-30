@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from audiodoc.api import ready as ready_module
-from audiodoc.config import settings
+from audiodoc.config import Settings
 from audiodoc.document_engine import diagnostics as diagnostics_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.transcription.model import ModelHolder
@@ -162,6 +162,7 @@ def test_check_native_tools_reports_each_missing_djvu_tool(
 
 def _create_ready_app() -> object:
     app = FastAPI()
+    app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="document-ready-test-key")
     app.state.model_holder = ModelHolder()
     app.include_router(ready_module.router)
     return app
@@ -170,7 +171,6 @@ def _create_ready_app() -> object:
 def test_ready_is_public_and_reports_native_dependencies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(settings, "AUDIODOC_DOCUMENT_KEY", "document-ready-test-key")
     monkeypatch.setattr(
         ready_module,
         "check_native_tools",
@@ -203,7 +203,6 @@ def test_ready_is_public_and_reports_native_dependencies(
 def test_ready_reports_missing_programs_without_raising(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(settings, "AUDIODOC_DOCUMENT_KEY", "document-ready-test-key")
     monkeypatch.setattr(
         ready_module,
         "check_native_tools",

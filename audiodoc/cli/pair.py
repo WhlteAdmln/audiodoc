@@ -6,7 +6,7 @@ import sys
 
 from dotenv import dotenv_values
 
-from audiodoc.env_readers import get_home_dir
+from audiodoc.env_readers import DEFAULT_HOST, get_home_dir
 from audiodoc.system_diagnostics import IPV6_HOST_MARKER, binds_all_interfaces
 
 
@@ -40,10 +40,10 @@ def _build_pair_configuration(url: str | None) -> str:
 
     base_url = url
     if base_url is None:
-        host = values.get("AUDIODOC_HOST") or "127.0.0.1"
+        host = values.get("AUDIODOC_HOST") or DEFAULT_HOST
         port = values.get("AUDIODOC_PORT") or "8000"
         if binds_all_interfaces(host):
-            host = "127.0.0.1"
+            host = DEFAULT_HOST
         elif IPV6_HOST_MARKER in host and not host.startswith("["):
             host = f"[{host}]"
         base_url = f"http://{host}:{port}"

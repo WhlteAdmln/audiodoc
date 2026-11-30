@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from enum import Enum, auto
 from typing import TypeVar
 
+from audiodoc.common.validation import is_integer
+
 _Result = TypeVar("_Result")
 
 
@@ -71,7 +73,7 @@ class WorkQueue:
         error_factory: Callable[[], Exception] = QueueFullError,
     ) -> None:
         """Create a queue with active slots, waiting positions, and error factory."""
-        if isinstance(workers, bool) or not _is_integer(workers) or workers <= 0:
+        if not is_integer(workers) or workers <= 0:
             raise _InvalidWorkerCountError
         self._validate_max_waiting(max_waiting)
         if not callable(error_factory):
@@ -87,17 +89,8 @@ class WorkQueue:
 
     @staticmethod
     def _validate_max_waiting(max_waiting: int) -> None:
-        if (
-            isinstance(max_waiting, bool)
-            or not _is_integer(max_waiting)
-            or max_waiting < 0
-        ):
+        if not is_integer(max_waiting) or max_waiting < 0:
             raise _InvalidMaxWaitingError
-
-    @property
-    def waiting(self) -> int:
-        """Return the current number of tasks waiting for an active slot."""
-        return self._waiting
 
     def is_full(self) -> bool:
         """Return whether all workers and all waiting positions are occupied."""
@@ -185,7 +178,3 @@ async def run_in_slot(
 
     async with queue.slot():
         return await operation()
-
-
-def _is_integer(value: object) -> bool:
-    return isinstance(value, int)
