@@ -51,11 +51,42 @@ def current_runtime() -> PythonRuntime:
     )
 
 
-def _escape_systemd_path(value: str) -> str:
-    """Escape a path for a systemd path directive."""
+def _reject_line_breaks(value: str) -> None:
+    """Reject a value that would end or break the line of its directive."""
     if any(character in value for character in "\x00\r\n"):
         message = "Systemd paths must not contain null bytes or line breaks."
         raise ValueError(message)
+
+
+def _verbatim_systemd_path(value: str) -> str:
+    """Escape a path for a directive that takes its whole value verbatim.
+
+    WorkingDirectory and EnvironmentFile resolve only specifiers, so every other
+    character stays as it is. Systemd strips trailing whitespace from a value and
+    joins a line that ends with a backslash to the next one, so such a path
+    cannot be written.
+    """
+    _reject_line_breaks(value)
+    if value != value.rstrip() or value.endswith("\\"):
+        message = "Systemd paths must not end with whitespace or a backslash."
+        raise ValueError(message)
+    return value.replace("%", "%%")
+
+
+def _word_systemd_path(value: str) -> str:
+    """Escape a path for a directive that splits and unquotes words.
+
+    ReadWritePaths does not C-unescape its words: a backslash keeps the next
+    character as it is.
+    """
+    _reject_line_breaks(value)
+    escaped = re.sub(r"""([\\\s"'])""", r"\\\1", value)
+    return escaped.replace("%", "%%")
+
+
+def _cescaped_systemd_path(value: str) -> str:
+    """Escape a path for a directive that C-unescapes its words."""
+    _reject_line_breaks(value)
     escapes = {"\\": "\\\\", " ": r"\x20", "\t": r"\t", '"': r"\x22", "%": "%%"}
     return "".join(escapes.get(character, character) for character in value)
 
@@ -71,7 +102,7 @@ def _quote_systemd_value(value: str) -> str:
 
 def _escape_bind_path(path: Path) -> str:
     """Escape a path for BindReadOnlyPaths, where a colon separates fields."""
-    return _escape_systemd_path(str(path)).replace(":", r"\:")
+    return _cescaped_systemd_path(str(path)).replace(":", r"\:")
 
 
 def _paths_under_protected_homes(paths: Sequence[Path]) -> tuple[Path, ...]:
@@ -164,8 +195,8 @@ def render_service_unit(
     executable = _quote_systemd_value(str(runtime.executable))
     directives.extend(
         (
-            f"WorkingDirectory={_escape_systemd_path(str(home))}",
-            f"EnvironmentFile={_escape_systemd_path(str(home / '.env'))}",
+            f"WorkingDirectory={_verbatim_systemd_path(str(home))}",
+            f"EnvironmentFile={_verbatim_systemd_path(str(home / '.env'))}",
             f"Environment={_quote_systemd_value(f'AUDIODOC_HOME={home}')}",
             "Environment=PYTHONUNBUFFERED=1",
             f"ExecStart={executable} -m audiodoc run",
@@ -193,7 +224,7 @@ def render_service_unit(
                 "PrivateTmp=true",
                 "ProtectSystem=strict",
                 *_home_protection(home, runtime),
-                f"ReadWritePaths={_escape_systemd_path(str(home / 'tmp'))}",
+                f"ReadWritePaths={_word_systemd_path(str(home / 'tmp'))}",
                 f"CacheDirectory={SYSTEM_CACHE_DIRECTORY_NAME}",
                 f"Environment={_quote_systemd_value(f'HF_HOME={SYSTEM_MODEL_CACHE}')}",
                 "ProtectKernelTunables=true",
