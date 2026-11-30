@@ -99,7 +99,7 @@ Extractors receive an `ExtractContext` with a shared character budget, monotonic
 ## 6. Limits and security boundaries
 
 - Audio and document routes use distinct Bearer keys. Startup fails closed unless both are configured or `ALLOW_UNAUTHENTICATED=true` is deliberately enabled for local development.
-- Audio uploads default to 25 MiB and 600 seconds. Document uploads default to 50 MiB and 500 pages.
+- Audio uploads default to 25 MiB and 600 seconds. Document uploads are limited to a fixed 50 MiB and 500 pages, which no setting changes.
 - Document extraction defaults to a 180-second deadline, two concurrent documents, a finite waiting queue, and a 2,000,000-character server budget. A client may further reduce the text budget through `max_characters`.
 - Each document is extracted in a child process forked from a multiprocessing fork server. On Linux its data memory is capped at 2 GiB (`MAX_DOCUMENT_MEMORY`); other platforms do not enforce the cap. The child is killed when the deadline expires, which returns `processing_timeout`; a parser that runs out of memory or a child that dies without a result returns `payload_too_large`. External programs that a killed child has started (Tesseract, DjVuLibre) are not killed with it and run until they finish.
 - ZIP member count (10,000), decompressed size (200 MiB), individual member size (50 MiB), and compression ratio (100) are capped. A nested ZIP archive is rejected, except an Office package (`.docx`, `.xlsx`, `.pptx` and their macro variants) in an `embeddings/` folder, where Office keeps native charts; it is checked like any other member and never extracted. XLSX/ODS ranges, PDF/DJVU rendering, OCR images, and external program output are also limited.
@@ -122,7 +122,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `errors/`: typed errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (shared environment readers).
-- `tests/`: contract, unit and integration checks.
+- `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
 ```text
 audiodoc/

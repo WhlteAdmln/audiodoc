@@ -49,6 +49,8 @@ audiodoc init
 audiodoc doctor
 ```
 
+`audiodoc init` создаёт `$AUDIODOC_HOME/.env` с правами `600` и двумя новыми случайными ключами. `--model` (по умолчанию `small`), `--device` (`cpu` или `cuda`), `--compute-type` (по умолчанию `int8` на CPU и `float16` на CUDA), `--host` (по умолчанию `127.0.0.1`) и `--port` (по умолчанию `8000`) задают записываемые значения; существующий `.env` команда заменяет только с `--force`, и тогда ключи тоже заменяются. `audiodoc doctor` проверяет установку; с `--offline` он также требует, чтобы настроенная модель была доступна локально, как при `WHISPER_OFFLINE=true`.
+
 ### 3. Установка из исходников
 
 ```bash
@@ -82,11 +84,11 @@ curl -i http://127.0.0.1:8000/ready
 
 ```bash
 python -m pip install -r requirements-dev.txt
-python -m pytest -q
+python -m pytest -q -m "not integration and not e2e"
 python -m pytest -q -m integration
 ```
 
-Интеграционные тесты требуют Tesseract с языками `rus` и `eng`, а также DjVuLibre. Для Whisper используется подставная модель: настоящая модель не загружается.
+Первая команда запускает contract- и unit-тесты, как `make test`; просто `python -m pytest -q` запускает ещё и интеграционные и сквозные тесты. Интеграционные тесты требуют Tesseract с языками `rus` и `eng`, а также DjVuLibre; они проверяют OCR и извлечение DjVu и не используют Whisper. Сквозной тест (`make test-e2e`) распознаёт речь, синтезированную eSpeak NG, настоящей моделью Whisper `tiny`, которую `make test-e2e` предварительно скачивает.
 
 ## Документация
 

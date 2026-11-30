@@ -1,6 +1,6 @@
 # Contributing
 
-1. Use Python 3.11.5 or newer and GNU Make.
+1. Use Python 3.13 and GNU Make. `make venv` creates `.venv` with `python3.13` and refuses any other version; set `PYTHON_BOOTSTRAP` to the path of another Python 3.13 interpreter. The package itself supports Python 3.11.5 or newer.
 2. Create a focused branch for your change.
 3. Create a virtual environment with `make venv`.
 4. Install development dependencies with `make install-dev`.
@@ -23,7 +23,7 @@ Only CI runs the jobs that need system tools or services: integration tests with
 
 After the `build` job builds the release assets, it installs the dependencies from `dist/constraints.txt` with `--require-hashes` and the wheel with `--no-deps` into a virtual environment outside the checkout, creates a `.env` with `audiodoc init --model tiny` in a throwaway home, starts `audiodoc run` from a temporary directory with the tiny model from the Whisper cache and fails unless `/health` and `/ready` answer `200` within three minutes; on failure it prints the service log, and it always stops the service.
 
-The manual release workflow `release.yml` first calls the whole `ci.yml` as a reusable workflow, so the released commit passes every CI job, including the real Whisper test, before the release assets are built; the Docker image of `main` is pushed only on a push to `main`, never by a release run.
+The manual release workflow `release.yml` first calls the whole `ci.yml` as a reusable workflow, so the released commit passes every CI job, including the real Whisper test, before the release assets are built; the Docker image of `main` (tags `latest` and the commit SHA) is pushed only on a push to `main`. A release run that is not a dry run pushes the versioned image `ghcr.io/<owner>/audiodoc:<version>`; a dry run pushes no image. No `cuda` image is published: `docker compose -f compose.yaml -f compose.cuda.yaml up --build` builds it locally, and `AUDIODOC_CUDA_IMAGE` sets its tag.
 
 These jobs install their system packages with the shared step `.github/actions/apt-install`, which takes the name of a package list in `.github/apt-packages/`. The `apt-cache.yml` workflow runs nightly and on demand, downloads the `.deb` files of every list and saves them with `actions/cache` under a key made of the runner image family (`ImageOS`), a hash of the package lists and the date. The install step restores the newest cache with a matching prefix, copies its `.deb` files into the apt archive directory, then runs `apt-get update` and `apt-get install` of the list, so apt reuses the cached files whose versions match and downloads only the rest; when no cache matches, the list is installed from the network. A cache saved on `main` is also restored by pull request runs.
 
