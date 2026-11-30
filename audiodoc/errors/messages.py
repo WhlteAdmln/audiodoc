@@ -45,6 +45,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "djvu_text_layer_timeout": "Превышено время извлечения текста DJVU",
     "djvu_text_layer_read_failed": "\u041d\u0435 удалось прочитать DJVU",
     "model_not_ready": "Модель Whisper ещё не загружена",
+    "diagnostics_timeout": "Проверка готовности не завершилась вовремя",
     "too_many_image_frames": "\u0412 изображении слишком много страниц",
     "transcription_timeout": "Превышено время обработки аудио",
     "unknown_image_format": "\u041d\u0435 удалось определить формат изображения",

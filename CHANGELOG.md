@@ -31,6 +31,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#244](https://github.com/WhlteAdmln/audiodoc/issues/244) Repeated helpers have one implementation each, and the settings proxy, `WorkQueue.waiting` and other production code that only tests used are removed.
 - [#246](https://github.com/WhlteAdmln/audiodoc/issues/246) Each document is extracted in a child process that is killed at the deadline and, on Linux, capped at 2 GiB of data memory, so a stuck or oversized parser releases its slot.
 - [#247](https://github.com/WhlteAdmln/audiodoc/issues/247) Tesseract and DjVuLibre run without the API keys in their environment and with a bounded stderr, and audio is decoded only from local files in common audio and video containers.
+- [#248](https://github.com/WhlteAdmln/audiodoc/issues/248) `/ready` runs the native tool check at most once at a time in its own thread, reuses its result for 30 seconds and answers `503` (`diagnostics_timeout`) when the check takes longer than 10 seconds.
 
 ### Fixed
 

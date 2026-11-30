@@ -5,6 +5,7 @@ from typing import cast
 
 from fastapi import Request
 
+from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
 from audiodoc.transcription.model import ModelHolder
@@ -18,6 +19,11 @@ def get_app_settings(request: Request) -> Settings:
 def get_model_holder(request: Request) -> ModelHolder:
     """Return the model holder owned by the request application."""
     return cast("ModelHolder", request.app.state.model_holder)
+
+
+def get_native_tools_probe(request: Request) -> NativeToolsProbe:
+    """Return the native tool check shared by the requests of the application."""
+    return cast("NativeToolsProbe", request.app.state.native_tools_probe)
 
 
 def get_transcription_queue(request: Request) -> WorkQueue:

@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 
 import audiodoc.main as main_module
 import audiodoc.transcription.model as model_module
-from audiodoc.api import ready as ready_module
+from audiodoc.api import native_tools as native_tools_module
 from audiodoc.config import Settings, load_settings
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
 from audiodoc.errors.base import ServerBusyError
@@ -498,7 +498,7 @@ async def test_reports_missing_native_tools_on_live_ready(
     live_server: LiveServer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(ready_module, "check_native_tools", no_native_tools)
+    monkeypatch.setattr(native_tools_module, "check_native_tools", no_native_tools)
     status, _headers, body = await _get_live(f"{live_server.base_url}/ready")
     actual = (status, body.get("tesseract"), body.get("djvulibre"))
     expected = (200, False, False)
@@ -675,7 +675,7 @@ def test_reports_model_state_of_application_holder(
     field: str,
     expected: tuple[int, bool],
 ) -> None:
-    monkeypatch.setattr(ready_module, "check_native_tools", no_native_tools)
+    monkeypatch.setattr(native_tools_module, "check_native_tools", no_native_tools)
     application = main_module.create_app()
     holders = {"loaded": lambda: loaded_model_holder(object()), "empty": ModelHolder}
     application.state.model_holder = holders[holder_state]()

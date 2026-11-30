@@ -86,6 +86,7 @@
               "invalid_audio",
               "audio_too_long",
               "model_not_ready",
+              "diagnostics_timeout",
               "transcription_timeout",
               "unauthorized",
               "invalid_request",
@@ -296,7 +297,7 @@
     },
     "/ready": {
       "get": {
-        "description": "Report whether optional document-processing dependencies are installed.\n\nReturns:\n    Boolean Tesseract/DjVuLibre status, available Tesseract languages, and\n    the current Whisper model state. This endpoint requires no API key.",
+        "description": "Report whether optional document-processing dependencies are installed.\n\nThe native tool check runs at most once at a time, its result is reused\nfor 30 seconds, and a request waits for it at most 10 seconds.\n\nReturns:\n    Boolean Tesseract/DjVuLibre status, available Tesseract languages, and\n    the current Whisper model state. This endpoint requires no API key.",
         "operationId": "ready_ready_get",
         "responses": {
           "200": {
@@ -310,6 +311,24 @@
               }
             },
             "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The native tool check did not finish in time (diagnostics_timeout).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "summary": "Ready"

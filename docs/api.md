@@ -26,6 +26,7 @@ Clients should use `code` for programmatic handling and may continue to display 
 | `invalid_audio` | 400 | `/transcribe` | The uploaded file is not decodable audio |
 | `audio_too_long` | 400 | `/transcribe` | The uploaded audio exceeds the configured duration |
 | `model_not_ready` | 503 | `/transcribe` | The Whisper model is not ready |
+| `diagnostics_timeout` | 503 | `/ready` | The native tool check did not finish within 10 seconds; `Retry-After: 30` is returned |
 | `transcription_timeout` | 504 | `/transcribe` | Transcription exceeded its deadline |
 | `unauthorized` | 401 | Both processing endpoints | The key is missing or invalid; `WWW-Authenticate: Bearer` is returned |
 | `invalid_request` | 422 | Both processing endpoints | The multipart form misses a field or has an invalid value, such as an out-of-range `max_characters` |
@@ -45,7 +46,7 @@ Example response:
 {"status":"ok","model":"small","loaded":true}
 ```
 
-This endpoint does not check Tesseract or DjVuLibre. Use `/ready` for that diagnostic.
+This endpoint does not check Tesseract or DjVuLibre. Use `/ready` for that diagnostic. The model name stays in the unauthenticated response on purpose: the installer, CI and orchestrators read it without a key, so keep the service on the private network.
 
 ## `GET /ready`
 
@@ -57,7 +58,9 @@ Example response (actual booleans/languages depend on the host):
 {"tesseract":true,"languages":["eng","osd","rus"],"djvulibre":true,"model_loaded":true}
 ```
 
-An absent tool or language is reported as a diagnostic value; the endpoint does not install packages. The response reveals the installed OCR languages and native tools, so keep the endpoint on the private network like the rest of the API.
+An absent tool or language is reported as a diagnostic value; the endpoint does not install packages. The response reveals the installed OCR languages and native tools on purpose, so keep the endpoint on the private network like the rest of the API.
+
+The native tool check runs in its own thread, at most one at a time, and its result is reused for 30 seconds, so frequent `/ready` requests do not start `tesseract --list-langs` again and do not take threads from transcription and document work. A request waits for the check at most 10 seconds; after that it gets `503` with the code `diagnostics_timeout` and `Retry-After: 30`, and the next request reuses the same check when it finishes.
 
 ## `POST /transcribe`
 
