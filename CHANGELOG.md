@@ -41,6 +41,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#238](https://github.com/WhlteAdmln/audiodoc/issues/238) Corrupt ZIP members and malformed ODF XML end in a client error without printing the document, the text probe accepts a character cut at its boundary and FB2 nesting depth is not bound by the recursion limit.
 - [#240](https://github.com/WhlteAdmln/audiodoc/issues/240) The 401, 413 and 422 responses of the processing endpoints carry a `code` like every other error, and the OpenAPI contract lists them.
 - [#271](https://github.com/WhlteAdmln/audiodoc/issues/271) The 404, 405 and every other HTTP error response carry a `code` (`not_found`, `method_not_allowed` or `http_error`).
+- [#241](https://github.com/WhlteAdmln/audiodoc/issues/241) An unhandled error is logged once, with its request ID and with configured secrets redacted, instead of a second time by the server without either.
 
 ### Removed
 

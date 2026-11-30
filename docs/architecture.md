@@ -76,7 +76,7 @@ The two POST routes accept `multipart/form-data` with a required `file` field. `
 
 `RequestIdMiddleware` accepts only request IDs matching `[A-Za-z0-9._-]{8,64}`. Invalid or absent values are replaced with a UUID. The identifier is echoed in the `X-Request-ID` response header and added to log records. The context variable is inherited by `asyncio.to_thread` workers.
 
-Typed `BackendError` exceptions are mapped to safe public messages and status codes. Unexpected exceptions are logged server-side and return a generic 500 response. `SecretsFilter` redacts configured API keys, Telegram-like token strings, and logged Bearer values from messages and tracebacks.
+Typed `BackendError` exceptions are mapped to safe public messages and status codes. Unexpected exceptions are logged server-side once, with the request ID and through the same redaction, and return a generic 500 response. `SecretsFilter` redacts configured API keys, Telegram-like token strings, and logged Bearer values from messages and tracebacks.
 
 ## 4. Whisper
 
