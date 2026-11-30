@@ -1,7 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Shared environment-variable readers."""
+"""Environment-variable readers for audiodoc settings and paths."""
 
-import math
 import os
 import warnings
 from collections.abc import Mapping
@@ -9,7 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# The application name comes from the top-level package.
+# The application name is the name of the audiodoc package.
 _APP_NAME = __name__.partition(".")[0].replace("_", "-")
 HOME_VARIABLE = f"{_APP_NAME.upper().replace('-', '_')}_HOME"
 DEFAULT_HOST = "127.0.0.1"
@@ -117,69 +116,6 @@ def get_int(
     return result
 
 
-def get_optional_int(
-    name: str,
-    minimum: int = 1,
-    *,
-    environ: Mapping[str, str] | None = None,
-) -> int | None:
-    """Read an optional integer setting; an empty value means None."""
-    source = os.environ if environ is None else environ
-    value = source.get(name)
-
-    if value is None or not value.strip():
-        return None
-
-    try:
-        result = int(value)
-    except (TypeError, ValueError) as error:
-        message = f"Setting {name} must be an integer. Got: {value!r}"
-        raise ValueError(message) from error
-
-    if result < minimum:
-        message = f"Setting {name} must be at least {minimum}."
-        message += f" Got: {result}"
-        raise ValueError(message)
-
-    return result
-
-
-def get_float(
-    name: str,
-    default: str,
-    minimum: float | None = None,
-    maximum: float | None = None,
-    *,
-    environ: Mapping[str, str] | None = None,
-) -> float:
-    """Read a finite float setting and enforce optional bounds."""
-    source = os.environ if environ is None else environ
-    value = source.get(name, default)
-
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as error:
-        message = f"Setting {name} must be a number. Got: {value!r}"
-        raise ValueError(message) from error
-
-    if not math.isfinite(result):
-        message = f"Setting {name} must be a finite number."
-        message += f" Got: {value!r}"
-        raise ValueError(message)
-
-    if minimum is not None and result < minimum:
-        message = f"Setting {name} must be at least {minimum}."
-        message += f" Got: {result}"
-        raise ValueError(message)
-
-    if maximum is not None and result > maximum:
-        message = f"Setting {name} must be at most {maximum}."
-        message += f" Got: {result}"
-        raise ValueError(message)
-
-    return result
-
-
 def get_log_level(*, environ: Mapping[str, str] | None = None) -> str:
     """Return a valid logging level, defaulting to INFO for invalid values."""
     source = os.environ if environ is None else environ
@@ -195,32 +131,3 @@ def get_log_level(*, environ: Mapping[str, str] | None = None) -> str:
         return "INFO"
 
     return value
-
-
-def parse_ids(name: str, *, environ: Mapping[str, str] | None = None) -> set[int]:
-    """Read a comma-separated environment variable containing positive IDs."""
-    source = os.environ if environ is None else environ
-    value = source.get(name, "").strip()
-
-    if not value:
-        return set()
-
-    result: set[int] = set()
-    for raw_item in value.split(","):
-        item = raw_item.strip()
-        if not item:
-            continue
-
-        try:
-            user_id = int(item)
-        except ValueError as error:
-            message = f"Setting {name} contains an invalid ID: {item!r}"
-            raise ValueError(message) from error
-
-        if user_id <= 0:
-            message = f"ID in setting {name} must be positive: {user_id}"
-            raise ValueError(message)
-
-        result.add(user_id)
-
-    return result

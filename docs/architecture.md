@@ -121,7 +121,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `document_engine/`: limits, detection, guards, OCR, extractors and pipeline.
 - `errors/`: typed errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
-- Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (shared environment readers).
+- Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
 ```text

@@ -121,7 +121,7 @@ flowchart TD
 - `document_engine/` — лимиты, детекция, защитные проверки, OCR, экстракторы и pipeline.
 - `errors/` — типизированные ошибки с безопасными публичными сообщениями.
 - `transcription/` — модель Whisper, закреплённые ревизии моделей, потоковое распознавание и временные файлы.
-- Модули верхнего уровня: `main.py` (фабрика приложения и жизненный цикл), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (настройка логов с request ID), `log_filters.py` (маскирование секретов в записях логов), `doctor.py` и `system_diagnostics.py` (диагностика установки), `service.py` (сборка и установка unit-файла systemd) и `env_readers.py` (общее чтение переменных окружения).
+- Модули верхнего уровня: `main.py` (фабрика приложения и жизненный цикл), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (настройка логов с request ID), `log_filters.py` (маскирование секретов в записях логов), `doctor.py` и `system_diagnostics.py` (диагностика установки), `service.py` (сборка и установка unit-файла systemd) и `env_readers.py` (чтение переменных окружения).
 - `tests/` — contract-, unit-, integration- и сквозные тесты (`tests/e2e/`, настоящая модель Whisper).
 
 ```text
