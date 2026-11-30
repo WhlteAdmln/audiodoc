@@ -5,7 +5,7 @@
 from audiodoc.api.schemas import DocumentResponse, TranscribeResponse
 
 
-def test_document_response_keeps_the_bot_contract_field_names() -> None:
+def test_document_response_keeps_the_contract_field_names() -> None:
     document_text = "Ёжик в тумане №7"
     document = DocumentResponse(
         format="txt",
@@ -22,7 +22,7 @@ def test_document_response_keeps_the_bot_contract_field_names() -> None:
     assert document.model_dump() == expected_fields, "document fields changed"
 
 
-def test_transcribe_response_keeps_the_bot_contract_field_names() -> None:
+def test_transcribe_response_keeps_the_contract_field_names() -> None:
     spoken_text = "Bonjour, ça va?"
     transcription = TranscribeResponse(
         text=spoken_text,

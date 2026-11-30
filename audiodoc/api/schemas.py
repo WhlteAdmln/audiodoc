@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Stable JSON response schemas shared with the Telegram bot."""
+"""Stable JSON response schemas published in ``contract/openapi.json``."""
 
 from typing import Literal
 

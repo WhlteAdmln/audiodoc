@@ -35,6 +35,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#248](https://github.com/WhlteAdmln/audiodoc/issues/248) `/ready` runs the native tool check at most once at a time in its own thread, reuses its result for 30 seconds and answers `503` (`diagnostics_timeout`) when the check takes longer than 10 seconds.
 - [#249](https://github.com/WhlteAdmln/audiodoc/issues/249) The ZIP guard accepts up to 10,000 members and Office packages in an `embeddings/` folder, so long presentations and Office files with native charts are no longer rejected.
 - [#250](https://github.com/WhlteAdmln/audiodoc/issues/250) The installer, the Docker image and CI install the release dependencies and `build` from hashed locks with `--require-hashes`, and only the publishing job may write packages.
+- [#254](https://github.com/WhlteAdmln/audiodoc/issues/254) The contract tests, the upload test client and the response schemas are named after any client of `contract/openapi.json` instead of one bot.
 
 ### Fixed
 

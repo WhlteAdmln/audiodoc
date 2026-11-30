@@ -1,24 +1,24 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Tests for the bot-compatible aiohttp upload client."""
+"""Tests for the contract-compatible aiohttp upload client."""
 
 from pathlib import Path
 
 import pytest
 
-from tests.support.bot_client import upload_file
 from tests.support.builders import create_wav
 from tests.support.server import LiveServer, fixture_live_server
+from tests.support.upload_client import upload_file
 
 __all__ = ["fixture_live_server"]
 
 
 @pytest.mark.asyncio
-async def test_bot_client_uploads_document_with_document_key(
+async def test_upload_client_uploads_document_with_document_key(
     live_server: LiveServer,
     tmp_path: Path,
 ) -> None:
     file_path = tmp_path / "note.txt"
-    file_path.write_text("Bot-compatible document.\n", encoding="utf-8")
+    file_path.write_text("Contract-compatible document.\n", encoding="utf-8")
 
     status, payload = await upload_file(
         f"{live_server.base_url}/process-document",
@@ -27,7 +27,7 @@ async def test_bot_client_uploads_document_with_document_key(
         max_characters=11264,
     )
 
-    expected_text = "Bot-compatible document."
+    expected_text = "Contract-compatible document."
     expected_response = (200, "txt", expected_text, len(expected_text), False)
     actual_response = (
         status,
@@ -40,7 +40,7 @@ async def test_bot_client_uploads_document_with_document_key(
 
 
 @pytest.mark.asyncio
-async def test_bot_client_uploads_audio_with_whisper_key(
+async def test_upload_client_uploads_audio_with_whisper_key(
     live_server: LiveServer,
     tmp_path: Path,
 ) -> None:

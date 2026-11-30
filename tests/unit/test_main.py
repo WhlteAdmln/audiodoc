@@ -26,11 +26,11 @@ from audiodoc.config import Settings, load_settings
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
 from audiodoc.errors.base import ServerBusyError
 from audiodoc.transcription.model import ModelHolder
-from tests.support.bot_client import upload_file
 from tests.support.builders import create_wav
 from tests.support.import_safety import check_import_safety
 from tests.support.server import LiveServer, LiveServerOptions, fixture_live_server
 from tests.support.spooled_files import TrackedSpooledTemporaryFile
+from tests.support.upload_client import upload_file
 from tests.support.whisper import loaded_model_holder, no_native_tools, silent_model
 from tests.support.work_queues import QueueCapacity, measure_capacity
 

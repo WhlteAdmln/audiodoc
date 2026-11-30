@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""HTTP response contract shared with the Telegram bot."""
+"""HTTP contract of the service, published in ``contract/openapi.json``."""
 
 import json
 from http import HTTPStatus
@@ -132,11 +132,13 @@ def test_transcribe_passes_slot_model_queue_and_settings_to_transcription(
     )
 
 
-def test_transcribe_succeeds_for_the_bot(transcribe_response: httpx2.Response) -> None:
+def test_transcribe_succeeds_for_a_client(
+    transcribe_response: httpx2.Response,
+) -> None:
     assert transcribe_response.status_code == HTTPStatus.OK, "transcription failed"
 
 
-def test_transcribe_response_matches_shared_bot_contract(
+def test_transcribe_response_matches_the_published_contract(
     transcribe_response: httpx2.Response,
 ) -> None:
     expected_shape = {
@@ -146,17 +148,17 @@ def test_transcribe_response_matches_shared_bot_contract(
         "duration_is_number": True,
     }
     assert _transcribe_shape(transcribe_response.json()) == expected_shape, (
-        "the transcription response breaks the bot contract"
+        "the transcription response breaks the published contract"
     )
 
 
-def test_process_document_succeeds_for_the_bot(
+def test_process_document_succeeds_for_a_client(
     document_response: httpx2.Response,
 ) -> None:
     assert document_response.status_code == HTTPStatus.OK, "document processing failed"
 
 
-def test_process_document_response_matches_shared_bot_contract(
+def test_process_document_response_matches_the_published_contract(
     document_response: httpx2.Response,
 ) -> None:
     expected_shape = {
@@ -168,7 +170,7 @@ def test_process_document_response_matches_shared_bot_contract(
         "characters_count_text": True,
     }
     assert _document_shape(document_response.json()) == expected_shape, (
-        "the document response breaks the bot contract"
+        "the document response breaks the published contract"
     )
 
 
@@ -200,7 +202,7 @@ def test_openapi_snapshot_matches_application() -> None:
     ("example_name", "path"),
     [("transcribe", "/transcribe"), ("process_document", "/process-document")],
 )
-def test_bot_examples_validate_against_openapi_schemas(
+def test_contract_examples_validate_against_openapi_schemas(
     example_name: str,
     path: str,
 ) -> None:
