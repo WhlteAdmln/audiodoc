@@ -2,7 +2,9 @@
 """Extract readable chapter text from EPUB packages."""
 
 import io
+import re
 from pathlib import Path
+from xml.parsers import expat
 
 from bs4 import BeautifulSoup
 from ebooklib import ITEM_DOCUMENT, epub
@@ -14,6 +16,83 @@ from audiodoc.document_engine.extractors.base import (
 )
 
 NAV_ITEM_NAME = "nav"
+
+
+class _RootReachedError(Exception):
+    """Stop reading the prolog of an XHTML document at its root element."""
+
+
+class _InternalSubsetScan:
+    """Find the DOCTYPE internal subset of an XHTML document and its entity names.
+
+    Expat reads only the prolog, up to the root element, and loads or expands no
+    entity.
+    """
+
+    def __init__(self) -> None:
+        self.entities: list[bytes] = []
+        self._start: int | None = None
+        self._bounds: tuple[int, int] | None = None
+        self._parser = expat.ParserCreate()
+        self._parser.StartDoctypeDeclHandler = self._start_doctype
+        self._parser.EndDoctypeDeclHandler = self._end_doctype
+        self._parser.EntityDeclHandler = self._declare_entity
+        self._parser.StartElementHandler = self._reach_root
+
+    def read(self, content: bytes) -> tuple[int, int] | None:
+        """Return the byte bounds of the internal subset, or None without one.
+
+        A prolog that expat cannot read has no subset.
+        """
+        try:
+            self._parser.ParseFile(io.BytesIO(content))
+        except _RootReachedError:
+            return self._bounds
+        except expat.ExpatError:
+            pass
+        return None
+
+    def _start_doctype(
+        self, _name: str, _system_id: str | None, _public_id: str | None, internal: int
+    ) -> None:
+        if internal:
+            self._start = self._parser.CurrentByteIndex
+
+    def _end_doctype(self) -> None:
+        if self._start is not None:
+            self._bounds = (self._start, self._parser.CurrentByteIndex)
+
+    def _declare_entity(self, name: str, is_parameter: int, *_: str | None) -> None:
+        if not is_parameter:
+            self.entities.append(re.escape(name.encode()))
+
+    @staticmethod
+    def _reach_root(*_: object) -> None:
+        raise _RootReachedError
+
+
+def _without_internal_subset(content: bytes) -> bytes:
+    """Remove a DOCTYPE internal subset and references to the entities it declares.
+
+    HTML parsers end a declaration at the first ``>``, so the rest of an internal
+    subset and the unresolved references to its entities would become text.
+    """
+    scan = _InternalSubsetScan()
+    bounds = scan.read(content)
+    if bounds is None:
+        return content
+    start, end = bounds
+    rest = content[end:]
+    if scan.entities:
+        rest = re.sub(b"&(?:" + b"|".join(scan.entities) + b");", b"", rest)
+    return content[:start] + rest
+
+
+def _chapter_markup(item: epub.EpubItem) -> str | bytes:
+    """Return the chapter markup as ebooklib renders it, without an internal subset."""
+    if isinstance(item.content, bytes):
+        item.set_content(_without_internal_subset(item.content))
+    return item.get_content()
 
 
 def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
@@ -28,7 +107,7 @@ def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
         if isinstance(item, epub.EpubNav) or NAV_ITEM_NAME in Path(name).stem.lower():
             continue
 
-        soup = BeautifulSoup(item.get_content(), "html.parser")
+        soup = BeautifulSoup(_chapter_markup(item), "html.parser")
         for element in soup(["script", "style", "nav"]):
             element.decompose()
         text = soup.get_text(separator="\n", strip=True)

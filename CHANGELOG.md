@@ -66,6 +66,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#242](https://github.com/WhlteAdmln/audiodoc/issues/242) The rendered systemd unit starts the interpreter that installed it, can reach a home under `/home` and a writable model cache, `service install --force` replaces an old backup, and `install.sh --upgrade` refuses to run while the system service is active.
 - [#283](https://github.com/WhlteAdmln/audiodoc/issues/283) The EPUB extractor skips the navigation document whatever its file name.
 - [#287](https://github.com/WhlteAdmln/audiodoc/issues/287) The OCR timeout cleanup test no longer fails when the fake Tesseract starts after the page timeout.
+- [#284](https://github.com/WhlteAdmln/audiodoc/issues/284) An EPUB chapter whose DOCTYPE has an internal subset no longer leaves the rest of the subset or references to its entities in the text.
 
 ### Removed
 

@@ -11,6 +11,7 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.epub import extract_epub
 from tests.support.builders import create_epub, create_epub_with_navigation
 from tests.support.hostile_documents import with_external_entity
+from tests.support.odf_documents import replace_member
 
 
 @pytest.mark.parametrize("fragment", ["EPUB test", "Document engine works!"])
@@ -53,3 +54,36 @@ def test_epub_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> N
     text = extract_epub(data)
 
     assert diary_word not in text, "an external entity was resolved into the text"
+
+
+def test_epub_drops_an_internal_subset_and_its_unresolved_entity(
+    tmp_path: Path,
+) -> None:
+    notes = tmp_path / "notes.txt"
+    notes.write_text("Reykjavik 2041", encoding="utf-8")
+    data = with_external_entity(
+        create_epub(), "EPUB/chapter1.xhtml", "Document engine works!", notes
+    )
+
+    text = extract_epub(data)
+
+    expected = "EPUB test"
+    assert text == expected, "the DOCTYPE or the entity reference added text"
+
+
+@pytest.mark.parametrize(
+    "prolog",
+    [
+        '<?xml version="1.0"?><!DOCTYPE html [<!-- a ]> b --><!ENTITY % n "Oslo">]>',
+        "<!DOCTYPE html>",
+        "<!doctype html>",
+    ],
+)
+def test_epub_reads_the_chapter_after_a_prolog_without_entities(prolog: str) -> None:
+    chapter_text = "Fjord crossing at 06:40 from Bergen."
+    chapter = f"{prolog}<html><body><p>{chapter_text}</p></body></html>"
+    data = replace_member(create_epub(), "EPUB/chapter1.xhtml", chapter.encode("utf-8"))
+
+    text = extract_epub(data)
+
+    assert text == chapter_text, "the prolog changed the chapter text"
