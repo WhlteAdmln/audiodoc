@@ -178,14 +178,60 @@ def test_unauthorized_error_keeps_its_challenge_header() -> None:
     )
 
 
-def test_unlisted_http_error_keeps_the_framework_response() -> None:
+def test_unlisted_http_error_returns_generic_code() -> None:
     detail = "Teapot refuses coffee"
 
     response = _http_error_response(418, detail)
 
-    expected = (418, {"detail": detail})
+    expected = (418, {"detail": detail, "code": "http_error"})
     actual = (response.status_code, response.json())
-    assert actual == expected, "an unlisted HTTP error changed its response"
+    assert actual == expected, "an unlisted HTTP error has no generic code"
+
+
+def test_raised_not_found_error_returns_not_found_code() -> None:
+    detail = "Archive 7 is gone"
+
+    response = _http_error_response(404, detail)
+
+    expected = (404, {"detail": detail, "code": "not_found"})
+    actual = (response.status_code, response.json())
+    assert actual == expected, "a raised 404 error has no not_found code"
+
+
+def test_bodyless_http_error_returns_empty_body() -> None:
+    response = _http_error_response(304, "Cached copy is fresh")
+
+    expected = (304, b"")
+    actual = (response.status_code, response.content)
+    assert actual == expected, "a status without a body got a body"
+
+
+def test_unknown_path_returns_not_found_code() -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+
+    response = TestClient(app).get("/no-such-path/42")
+
+    expected = (404, {"detail": "Not Found", "code": "not_found"})
+    actual = (response.status_code, response.json())
+    assert actual == expected, "an unknown path has no not_found code"
+
+
+def test_wrong_method_returns_method_not_allowed_code() -> None:
+    app = FastAPI()
+    register_error_handlers(app)
+    router = APIRouter()
+
+    @router.post("/upload-slot")
+    async def accept_upload() -> None:
+        return None
+
+    app.include_router(router)
+    response = TestClient(app).get("/upload-slot")
+
+    expected = (405, {"detail": "Method Not Allowed", "code": "method_not_allowed"})
+    actual = (response.status_code, response.json())
+    assert actual == expected, "a wrong method has no method_not_allowed code"
 
 
 @pytest.mark.parametrize(

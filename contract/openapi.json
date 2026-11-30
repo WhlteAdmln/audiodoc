@@ -88,7 +88,10 @@
               "model_not_ready",
               "transcription_timeout",
               "unauthorized",
-              "invalid_request"
+              "invalid_request",
+              "not_found",
+              "method_not_allowed",
+              "http_error"
             ],
             "title": "Code",
             "type": "string"

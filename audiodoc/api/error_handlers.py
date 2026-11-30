@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 
 from audiodoc.errors.base import AppError
@@ -15,7 +16,12 @@ from audiodoc.errors.messages import ERROR_MESSAGES
 
 logger = logging.getLogger(__name__)
 
-_HTTP_ERROR_CODES: dict[int, str] = {401: "unauthorized"}
+_HTTP_ERROR_CODES: dict[int, str] = {
+    401: "unauthorized",
+    404: "not_found",
+    405: "method_not_allowed",
+}
+_GENERIC_HTTP_ERROR_CODE = "http_error"
 
 
 async def handle_backend_error(
@@ -32,11 +38,11 @@ async def handle_backend_error(
 
 
 async def handle_http_error(request: Request, error: Exception) -> Response:
-    """Add a machine-readable code to HTTP errors that the contract publishes."""
+    """Add a machine-readable code to every HTTP error that has a body."""
     http_error = cast("HTTPException", error)
-    code = _HTTP_ERROR_CODES.get(http_error.status_code)
-    if code is None:
+    if not is_body_allowed_for_status_code(http_error.status_code):
         return await http_exception_handler(request, http_error)
+    code = _HTTP_ERROR_CODES.get(http_error.status_code, _GENERIC_HTTP_ERROR_CODE)
     return JSONResponse(
         {"detail": http_error.detail, "code": code},
         status_code=http_error.status_code,
