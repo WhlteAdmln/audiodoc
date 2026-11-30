@@ -30,3 +30,12 @@ class ServerBusyError(AppError):
     status_code = 503
     public_message = ERROR_MESSAGES["server_busy"]
     headers: ClassVar[dict[str, str]] = {"Retry-After": "30"}
+
+
+class DiagnosticsTimeoutError(AppError):
+    """The native tool check did not finish in time (HTTP 503 with a retry hint)."""
+
+    code: ClassVar[str] = "diagnostics_timeout"
+    status_code = 503
+    public_message = ERROR_MESSAGES["diagnostics_timeout"]
+    headers: ClassVar[dict[str, str]] = {"Retry-After": "30"}

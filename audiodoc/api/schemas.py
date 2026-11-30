@@ -16,6 +16,7 @@ ErrorCode = Literal[
     "invalid_audio",
     "audio_too_long",
     "model_not_ready",
+    "diagnostics_timeout",
     "transcription_timeout",
     "unauthorized",
     "invalid_request",

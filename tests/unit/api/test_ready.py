@@ -10,12 +10,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from audiodoc.api import native_tools as native_tools_module
 from audiodoc.api import ready as ready_module
+from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import Settings
 from audiodoc.document_engine import diagnostics as diagnostics_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.transcription.model import ModelHolder
 from tests.support.api_app import app_with_router
+from tests.support.native_tools import FakeNativeToolsCheck
 from tests.support.whisper import failed_model_holder, no_native_tools
 
 
@@ -164,6 +167,7 @@ def _create_ready_app() -> object:
     app = FastAPI()
     app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="document-ready-test-key")
     app.state.model_holder = ModelHolder()
+    app.state.native_tools_probe = NativeToolsProbe()
     app.include_router(ready_module.router)
     return app
 
@@ -172,7 +176,7 @@ def test_ready_is_public_and_reports_native_dependencies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        ready_module,
+        native_tools_module,
         "check_native_tools",
         lambda: diagnostics_module.NativeToolsStatus(
             "/usr/bin/tesseract",
@@ -204,7 +208,7 @@ def test_ready_reports_missing_programs_without_raising(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        ready_module,
+        native_tools_module,
         "check_native_tools",
         lambda: diagnostics_module.NativeToolsStatus(
             None,
@@ -237,7 +241,7 @@ def test_ready_reports_missing_programs_without_raising(
 def test_ready_reports_unloaded_model_after_model_load_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(ready_module, "check_native_tools", no_native_tools)
+    monkeypatch.setattr(native_tools_module, "check_native_tools", no_native_tools)
     client = TestClient(
         app_with_router(ready_module.router, model_holder=failed_model_holder())
     )
@@ -245,3 +249,23 @@ def test_ready_reports_unloaded_model_after_model_load_failure(
     response = client.get("/ready")
 
     assert response.json()["model_loaded"] is False, "a failed model looks loaded"
+
+
+def test_ready_answers_service_unavailable_when_the_check_is_late(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check = FakeNativeToolsCheck(("nld",), held=True)
+    monkeypatch.setattr(native_tools_module, "check_native_tools", check)
+    application = app_with_router(ready_module.router, model_holder=ModelHolder())
+    application.state.native_tools_probe = NativeToolsProbe(timeout=0.02)
+
+    response = TestClient(application).get("/ready")
+    check.release.set()
+
+    actual = (
+        response.status_code,
+        response.json()["code"],
+        response.headers.get("Retry-After"),
+    )
+    expected = (503, "diagnostics_timeout", "30")
+    assert actual == expected, "a late native tool check did not answer 503"

@@ -12,6 +12,7 @@ from audiodoc.api import register_routes
 from audiodoc.api.auth import check_security_settings
 from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.middleware import BodySizeLimitMiddleware
+from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.common.request_id import RequestIdMiddleware
 from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings, get_settings
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.settings = configured_settings
+    app.state.native_tools_probe = NativeToolsProbe()
     app.state.transcription_queue = WorkQueue(
         configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
         configured_settings.MAX_WAITING_TRANSCRIPTIONS,

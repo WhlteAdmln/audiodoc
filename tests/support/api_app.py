@@ -6,6 +6,7 @@ import asyncio
 from fastapi import APIRouter, FastAPI
 
 from audiodoc.api.error_handlers import register_error_handlers
+from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import get_settings
 from audiodoc.errors.base import ServerBusyError
@@ -22,6 +23,7 @@ def app_with_router(
     """Build an app with the router, error handlers and the given state."""
     app = FastAPI()
     app.state.settings = get_settings()
+    app.state.native_tools_probe = NativeToolsProbe()
     if model_holder is not None:
         app.state.model_holder = model_holder
     if document_queue is not None:
