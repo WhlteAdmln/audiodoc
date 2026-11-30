@@ -294,17 +294,15 @@ def test_transcribe_file_rejects_a_list_that_points_to_other_files(
     (tmp_path / "other.ogg").write_bytes(create_ogg_opus())
     path = tmp_path / "voice.ogg"
     path.write_text("ffconcat version 1.0\nfile 'other.ogg'\n")
-    configured_model_holder = loaded_model_holder(FakeWhisperModel())
+    transcription = transcription_service.transcribe_file(
+        path,
+        configured_model_holder=loaded_model_holder(FakeWhisperModel()),
+        configured_settings=Settings(),
+        queue=_test_queue(),
+    )
 
     with pytest.raises(InvalidAudioError) as error:
-        asyncio.run(
-            transcription_service.transcribe_file(
-                path,
-                configured_model_holder=configured_model_holder,
-                configured_settings=Settings(),
-                queue=_test_queue(),
-            )
-        )
+        asyncio.run(transcription)
 
     expected_code = "invalid_audio"
     assert error.value.code == expected_code, "a concat list was decoded"
