@@ -78,15 +78,33 @@ def _extract_shape_text(
     result: list[str],
 ) -> None:
     if shape.has_text_frame:
-        text_shape: Shape = cast("Shape", shape)
-        text = text_shape.text.strip()
-        if text:
-            add_chunk(result, ctx, text)
+        _extract_text_frame(shape, ctx, result)
 
     if shape.has_table and not ctx.budget.truncated:
-        table_shape: GraphicFrame = cast("GraphicFrame", shape)
-        for row in table_shape.table.rows:
-            ctx.check()
-            line = " | ".join(cell.text.strip() for cell in row.cells)
-            if line and add_chunk(result, ctx, line):
-                break
+        _extract_table_rows(shape, ctx, result)
+
+
+def _extract_text_frame(
+    shape: BaseShape,
+    ctx: ExtractContext,
+    result: list[str],
+) -> None:
+    """Add the stripped text of a shape's text frame when it is not empty."""
+    text_shape: Shape = cast("Shape", shape)
+    text = text_shape.text.strip()
+    if text:
+        add_chunk(result, ctx, text)
+
+
+def _extract_table_rows(
+    shape: BaseShape,
+    ctx: ExtractContext,
+    result: list[str],
+) -> None:
+    """Add the table rows of a shape until the budget is truncated."""
+    table_shape: GraphicFrame = cast("GraphicFrame", shape)
+    for row in table_shape.table.rows:
+        ctx.check()
+        line = " | ".join(cell.text.strip() for cell in row.cells)
+        if line and add_chunk(result, ctx, line):
+            break

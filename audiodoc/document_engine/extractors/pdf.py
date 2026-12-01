@@ -79,6 +79,32 @@ def _has_drawn_content(page: pymupdf.Page) -> bool:
     return bool(page.get_bboxlog())
 
 
+def _page_text(page: pymupdf.Page, page_number: int, ctx: ExtractContext) -> str:
+    """Return the page's text layer, or its OCR text when it only draws content."""
+    ctx.check()
+    text = page.get_text("text").strip()
+    ctx.check()
+    if text or not _has_drawn_content(page):
+        return text
+    logger.info("PDF page %s has no text layer; starting OCR", page_number)
+    ctx.check()
+    image_data = _render_page_png(page)
+    return extract_image_text(image_data, deadline=ctx.deadline).strip()
+
+
+def _stops_after_page(ctx: ExtractContext, *, pages_remain: bool) -> bool:
+    """Return whether extraction stops after a page, marking unread pages."""
+    if ctx.budget.truncated:
+        return True
+    if not ctx.budget.exhausted:
+        return False
+    # Remaining pages are left unread rather than OCRed only to
+    # discover whether they contain text beyond the client limit.
+    if pages_remain:
+        ctx.budget.mark_truncated(StopReason.PAGE_LIMIT)
+    return True
+
+
 def extract_pdf(
     data: bytes,
     *,
@@ -94,15 +120,7 @@ def extract_pdf(
             raise _PdfTooManyPagesError
 
         for index, page in enumerate(document):
-            ctx.check()
-            text = page.get_text("text").strip()
-            ctx.check()
-            if not text and _has_drawn_content(page):
-                logger.info("PDF page %s has no text layer; starting OCR", index + 1)
-                ctx.check()
-                image_data = _render_page_png(page)
-                text = extract_image_text(image_data, deadline=ctx.deadline).strip()
-
+            text = _page_text(page, index + 1, ctx)
             if text:
                 add_chunk(
                     result,
@@ -113,13 +131,7 @@ def extract_pdf(
                     ),
                     separator_length=2,
                 )
-            if ctx.budget.truncated:
-                break
-            if ctx.budget.exhausted:
-                # Remaining pages are left unread rather than OCRed only to
-                # discover whether they contain text beyond the client limit.
-                if index + 1 < document.page_count:
-                    ctx.budget.mark_truncated(StopReason.PAGE_LIMIT)
+            if _stops_after_page(ctx, pages_remain=index + 1 < document.page_count):
                 break
 
     return "\n\n".join(result)
