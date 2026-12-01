@@ -6,7 +6,7 @@ audiodoc is a standalone HTTP service: any client that follows this contract can
 
 ## Machine-readable error codes
 
-Every error response of the processing endpoints returns `detail` together with a stable `code`:
+Every HTTP error response of the service returns `detail` together with a stable `code`:
 
 ```json
 {"detail":"...", "code":"..."}
