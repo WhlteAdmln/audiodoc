@@ -49,6 +49,7 @@ def _check_version_sections(version: str, sections: list[str]) -> list[str]:
 
 
 def _unfenced_lines(text: str) -> Iterator[str]:
+    """Yield the lines of the text that are outside fenced code blocks."""
     fence: str | None = None
     for line in text.splitlines():
         fence_match = _FENCE_RE.match(line)
@@ -60,6 +61,7 @@ def _unfenced_lines(text: str) -> Iterator[str]:
 
 
 def _parse_versions(text: str) -> tuple[list[tuple[str, list[str]]], list[str]]:
+    """Collect the section names of each version and the sections outside one."""
     versions: list[tuple[str, list[str]]] = []
     errors: list[str] = []
     for line in _unfenced_lines(text):

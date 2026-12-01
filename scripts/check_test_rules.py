@@ -60,6 +60,7 @@ def _is_module_attribute(node: ast.Attribute, module: str, attribute: str) -> bo
 
 
 def _plain_import_problems(node: ast.Import) -> Iterator[str]:
+    """Report a mock or tempfile module named in an ``import`` statement."""
     for alias in node.names:
         if _is_mock_module(alias.name):
             yield f"imports {alias.name}; use a fake from tests/support"
@@ -68,6 +69,7 @@ def _plain_import_problems(node: ast.Import) -> Iterator[str]:
 
 
 def _from_import_problems(node: ast.ImportFrom) -> Iterator[str]:
+    """Report a mock, tempfile or time.sleep import in a ``from`` statement."""
     for alias in node.names:
         imported = f"{node.module}.{alias.name}"
         if _is_mock_module(node.module) or _is_mock_module(imported):
