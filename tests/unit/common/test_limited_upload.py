@@ -5,6 +5,8 @@
 import asyncio
 import contextlib
 import io
+import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,22 @@ from audiodoc.errors.documents import PayloadTooLargeError
 
 def _upload(data: bytes, filename: str = "договор.pdf") -> UploadFile:
     return UploadFile(file=io.BytesIO(data), filename=filename)
+
+
+def _drain_after_signal(loop_ran: threading.Event, fifo: Path) -> bool:
+    loop_was_free = loop_ran.wait(timeout=5)
+    fifo.read_bytes()
+    return loop_was_free
+
+
+async def _save_into_fifo(upload: UploadFile, fifo: Path, limit: int) -> bool:
+    loop_ran = threading.Event()
+    reader = asyncio.create_task(asyncio.to_thread(_drain_after_signal, loop_ran, fifo))
+    saving = asyncio.create_task(save_upload_limited(upload, fifo, limit))
+    await asyncio.sleep(0)
+    loop_ran.set()
+    await saving
+    return await reader
 
 
 @pytest.fixture(name="small_chunks")
@@ -87,6 +105,19 @@ def test_save_writes_upload_within_limit(tmp_path: Path) -> None:
     written = target.read_bytes()
 
     assert written == data, "saved bytes differ from the upload"
+
+
+@pytest.mark.usefixtures("small_chunks")
+def test_save_leaves_the_event_loop_free_while_the_destination_blocks(
+    tmp_path: Path,
+) -> None:
+    data = b"ID3\x04\x00\x00\x7fmp3"
+    fifo = tmp_path / "dictation.mp3"
+    os.mkfifo(fifo)
+
+    loop_was_free = asyncio.run(_save_into_fifo(_upload(data), fifo, 40))
+
+    assert loop_was_free, "opening the destination blocked the event loop"
 
 
 @pytest.mark.usefixtures("small_chunks")
