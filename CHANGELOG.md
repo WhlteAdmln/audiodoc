@@ -39,6 +39,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#254](https://github.com/WhlteAdmln/audiodoc/issues/254) The contract tests, the upload test client and the response schemas are named after any client of `contract/openapi.json` instead of one bot.
 - [#256](https://github.com/WhlteAdmln/audiodoc/issues/256) The deployment examples name the client instead of one bot: `deploy/wireguard-client.conf.example` and the UFW variables `CLIENT_VPN_IP` and `CLIENT_WG_PUBLIC_IP`.
 - [#257](https://github.com/WhlteAdmln/audiodoc/issues/257) The documentation describes audiodoc as a standalone HTTP service with a versioned contract, and the bot connection guide becomes the client connection guide `docs/connecting-a-client.md`.
+- [#280](https://github.com/WhlteAdmln/audiodoc/issues/280) `transcribe_file` and `process_document` no longer take a work queue; the caller holds the work slot, and `run_in_slot` is removed.
 
 ### Deprecated
 

@@ -74,7 +74,6 @@ def test_transcribe_file_runs_model_in_worker_thread(tmp_path: Path) -> None:
             path,
             configured_model_holder=configured_model_holder,
             configured_settings=Settings(),
-            queue=_test_queue(),
         )
     )
 
@@ -107,7 +106,6 @@ def test_transcribe_file_rejects_audio_over_duration_before_iterating_segments(
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=configured_settings,
-                queue=_test_queue(),
             )
         )
 
@@ -130,7 +128,6 @@ def test_transcribe_file_reports_model_not_ready(tmp_path: Path) -> None:
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=Settings(),
-                queue=_test_queue(),
             )
         )
 
@@ -144,7 +141,6 @@ def test_transcribe_file_requires_model_holder(tmp_path: Path) -> None:
         transcription_service.transcribe_file(
             tmp_path / "audio.ogg",
             configured_settings=Settings(),
-            queue=_test_queue(),
         )
 
     missing_argument = "configured_model_holder"
@@ -194,7 +190,6 @@ def fixture_decoded_run(
             path,
             configured_model_holder=configured_model_holder,
             configured_settings=configured_settings,
-            queue=_test_queue(),
         )
     )
     return captured
@@ -249,7 +244,6 @@ def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
             path,
             configured_model_holder=configured_model_holder,
             configured_settings=configured_settings,
-            queue=_test_queue(),
         )
     )
 
@@ -280,7 +274,6 @@ def test_transcribe_file_rejects_invalid_audio(
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=Settings(),
-                queue=_test_queue(),
             )
         )
 
@@ -298,7 +291,6 @@ def test_transcribe_file_rejects_a_list_that_points_to_other_files(
         path,
         configured_model_holder=loaded_model_holder(FakeWhisperModel()),
         configured_settings=Settings(),
-        queue=_test_queue(),
     )
 
     with pytest.raises(InvalidAudioError) as error:
@@ -320,7 +312,6 @@ def test_transcribe_file_rejects_audio_over_decoded_duration(tmp_path: Path) -> 
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=configured_settings,
-                queue=_test_queue(),
             )
         )
 
@@ -357,7 +348,6 @@ def test_transcribe_file_reports_deadline_exceeded_for_slow_model(
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=configured_settings,
-                queue=_test_queue(),
             )
         )
 
@@ -383,18 +373,16 @@ def test_transcriptions_respect_the_concurrency_semaphore(tmp_path: Path) -> Non
     for path in paths:
         path.write_bytes(create_wav())
 
-    async def run_both() -> bool:
-        tasks = [
-            asyncio.create_task(
-                transcription_service.transcribe_file(
-                    path,
-                    configured_model_holder=configured_model_holder,
-                    configured_settings=Settings(),
-                    queue=queue,
-                )
+    async def transcribe_in_slot(path: Path) -> object:
+        async with queue.slot():
+            return await transcription_service.transcribe_file(
+                path,
+                configured_model_holder=configured_model_holder,
+                configured_settings=Settings(),
             )
-            for path in paths
-        ]
+
+    async def run_both() -> bool:
+        tasks = [asyncio.create_task(transcribe_in_slot(path)) for path in paths]
         await asyncio.to_thread(started.wait, 5)
         for _ in tasks:
             await asyncio.sleep(0)
@@ -432,7 +420,6 @@ def test_cancelled_transcription_waits_for_worker_even_when_cancelled_twice(
                 path,
                 configured_model_holder=configured_model_holder,
                 configured_settings=Settings(),
-                queue=_test_queue(),
             )
         )
         started_in_time = await asyncio.to_thread(started.wait, 2)

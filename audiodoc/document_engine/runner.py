@@ -3,7 +3,6 @@
 
 import asyncio
 import multiprocessing
-from functools import partial
 
 from audiodoc.common.deadline import Deadline
 from audiodoc.common.isolated_call import (
@@ -11,7 +10,7 @@ from audiodoc.common.isolated_call import (
     IsolatedTimeoutError,
     run_isolated,
 )
-from audiodoc.common.work_queue import WorkQueue, await_worker, run_in_slot
+from audiodoc.common.work_queue import await_worker
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
     MAX_DOCUMENT_MEMORY,
@@ -69,21 +68,11 @@ async def process_document(
     data: bytes,
     filename: str,
     max_characters: int | None = None,
-    *,
-    queue: WorkQueue,
-    _slot_acquired: bool = False,
 ) -> DocumentResult:
-    """Process a document in a child process with bounded admission and deadline.
+    """Process a document in a child process with a deadline.
 
+    The caller holds the work slot of the document queue for the whole call.
     The child process has a memory cap and is killed when the deadline expires,
     so a parser that never returns cannot keep the slot.
-
-    ``_slot_acquired`` is reserved for the HTTP layer, which acquires admission
-    before reading the multipart upload. Direct callers use the queue here.
-    ``queue`` is owned by the application or direct caller.
     """
-    return await run_in_slot(
-        queue,
-        partial(_run_pipeline, data, filename, max_characters),
-        slot_acquired=_slot_acquired,
-    )
+    return await _run_pipeline(data, filename, max_characters)

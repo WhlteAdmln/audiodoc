@@ -12,7 +12,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema.validators import validator_for
 
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.main import create_app
 from audiodoc.transcription.model import ModelHolder
 from scripts.export_openapi import render_openapi
@@ -58,18 +57,11 @@ def fixture_transcribe_response(
     async def fake_transcribe_file(
         _path: Path,
         *,
-        _slot_acquired: bool = False,
         configured_model_holder: object | None = None,
         configured_settings: object | None = None,
-        queue: WorkQueue,
     ) -> dict[str, object]:
         transcription_calls.append(
-            {
-                "slot_acquired": _slot_acquired,
-                "model_holder": configured_model_holder,
-                "settings": configured_settings,
-                "queue": queue,
-            }
+            {"model_holder": configured_model_holder, "settings": configured_settings}
         )
         return dict(CONTRACT["transcribe"])
 
@@ -112,23 +104,21 @@ def _document_shape(payload: dict[str, Any]) -> dict[str, object]:
 
 
 @pytest.mark.usefixtures("transcribe_response")
-def test_transcribe_passes_slot_model_queue_and_settings_to_transcription(
+def test_transcribe_passes_model_and_settings_to_transcription(
     app: FastAPI,
     transcription_calls: list[dict[str, object]],
 ) -> None:
     passed_arguments = [
         (
-            call["slot_acquired"],
             call["model_holder"] is app.state.model_holder,
-            call["queue"] is app.state.transcription_queue,
             call["settings"] is app.state.settings,
         )
         for call in transcription_calls
     ]
 
-    expected_arguments = [(True, True, True, True)]
+    expected_arguments = [(True, True)]
     assert passed_arguments == expected_arguments, (
-        "transcription did not get the slot, model holder, queue and settings"
+        "transcription did not get the model holder and settings"
     )
 
 

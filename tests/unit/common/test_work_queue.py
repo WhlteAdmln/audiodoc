@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from audiodoc.common.work_queue import QueueFullError, WorkQueue, run_in_slot
+from audiodoc.common.work_queue import QueueFullError, WorkQueue
 from audiodoc.errors.base import ServerBusyError
 from tests.support.work_queues import QueueCapacity, measure_capacity
 
@@ -182,36 +182,6 @@ def test_restart_reopens_a_shut_down_queue() -> None:
 
     expected_capacity = QueueCapacity(active=1, waiting=2)
     assert capacity == expected_capacity, "a restarted queue stays closed"
-
-
-def test_run_in_slot_runs_without_a_new_slot_when_caller_holds_one() -> None:
-    queue = WorkQueue(workers=1, max_waiting=0)
-
-    async def operation() -> str:
-        return "ready-7f"
-
-    async def scenario() -> str:
-        async with queue.slot():
-            return await run_in_slot(queue, operation, slot_acquired=True)
-
-    result = asyncio.run(scenario())
-
-    expected_result = "ready-7f"
-    assert result == expected_result, "the held slot blocked the operation"
-
-
-def test_run_in_slot_takes_a_slot_when_caller_holds_none() -> None:
-    queue = WorkQueue(workers=1, max_waiting=0, error_factory=ServerBusyError)
-    asyncio.run(queue.shutdown())
-
-    async def operation() -> str:
-        return "unreachable"
-
-    with pytest.raises(ServerBusyError) as caught:
-        asyncio.run(run_in_slot(queue, operation, slot_acquired=False))
-
-    expected_code = "server_busy"
-    assert caught.value.code == expected_code, "the operation bypassed admission"
 
 
 @pytest.mark.parametrize("workers", [0, -3, True, 1.5, "2", None])

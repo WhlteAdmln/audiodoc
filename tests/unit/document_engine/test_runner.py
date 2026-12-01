@@ -7,7 +7,6 @@ from typing import Never
 import pytest
 
 from audiodoc.common.isolated_call import IsolatedMemoryError
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.document_engine import runner
 from audiodoc.errors.documents import PayloadTooLargeError, ProcessingTimeoutError
 
@@ -15,11 +14,7 @@ from audiodoc.errors.documents import PayloadTooLargeError, ProcessingTimeoutErr
 def test_extracts_a_document_in_a_child_process() -> None:
     data = "Акт сверки №12\r\nИтого: 4 500 ₽\r\n".encode()
 
-    result = asyncio.run(
-        runner.process_document(
-            data, "akt-sverki.txt", queue=WorkQueue(workers=1, max_waiting=4)
-        )
-    )
+    result = asyncio.run(runner.process_document(data, "akt-sverki.txt"))
 
     expected = {
         "format": "txt",
@@ -37,11 +32,7 @@ def test_reports_an_expired_deadline_as_a_processing_timeout(
     data = b"Opis 3; strok: 2\n"
 
     with pytest.raises(ProcessingTimeoutError) as caught:
-        asyncio.run(
-            runner.process_document(
-                data, "opis.txt", queue=WorkQueue(workers=1, max_waiting=1)
-            )
-        )
+        asyncio.run(runner.process_document(data, "opis.txt"))
 
     expected_code = "processing_timeout"
     assert caught.value.code == expected_code, "an expired deadline was not mapped"
@@ -57,11 +48,7 @@ def test_reports_a_child_out_of_memory_as_a_payload_too_large(
     data = b"<table><tr><td>Q3</td></tr></table>"
 
     with pytest.raises(PayloadTooLargeError) as caught:
-        asyncio.run(
-            runner.process_document(
-                data, "otchet.html", queue=WorkQueue(workers=2, max_waiting=0)
-            )
-        )
+        asyncio.run(runner.process_document(data, "otchet.html"))
 
     expected_code = "payload_too_large"
     assert caught.value.code == expected_code, "a child out of memory was not mapped"

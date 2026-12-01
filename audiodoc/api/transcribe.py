@@ -51,8 +51,6 @@ async def _transcribe_upload(
             )
             return await transcribe_file(
                 file_path,
-                queue=queue,
-                _slot_acquired=True,
                 configured_model_holder=configured_model_holder,
                 configured_settings=configured_settings,
             )
