@@ -9,6 +9,7 @@ from pathlib import Path
 from scripts.docs_checks.markdown import display_path, markdown_files, without_code
 
 _H2_RE = re.compile(r"^ {0,3}##(?!#)[ \t]+(.+?)[ \t]*#*[ \t]*$")
+_RUSSIAN_SUFFIX = ".ru.md"
 
 
 def _h2_headings(path: Path) -> list[str]:
@@ -32,10 +33,10 @@ def check_section_parity(root: Path) -> list[str]:
     errors: list[str] = []
 
     for russian_path in markdown_files(root):
-        if not russian_path.name.endswith(".ru.md"):
+        if not russian_path.name.endswith(_RUSSIAN_SUFFIX):
             continue
 
-        english_path = Path(str(russian_path)[: -len(".ru.md")] + ".md")
+        english_path = Path(str(russian_path)[: -len(_RUSSIAN_SUFFIX)] + ".md")
         if not english_path.is_file():
             errors.append(f"{display_path(russian_path, root)}: missing English twin")
             continue
@@ -70,7 +71,7 @@ def check_russian_documents(root: Path) -> list[str]:
     return [
         f"{display_path(path, root)}: no Cyrillic characters"
         for path in markdown_files(root)
-        if path.name.endswith(".ru.md")
+        if path.name.endswith(_RUSSIAN_SUFFIX)
         and re.search(
             r"[\u0400-\u04ff]",
             path.read_text(encoding="utf-8"),
