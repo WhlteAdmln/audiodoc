@@ -2,6 +2,7 @@
 
 """Tests for extractors docx."""
 
+import re
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -19,28 +20,55 @@ from tests.support.builders import create_docx
 from tests.support.hostile_documents import with_external_entity
 
 
-def _docx_with_spanned_cell(span: int, text: str) -> bytes:
+def _replace_in_document_part(docx: bytes, old: bytes, new: bytes) -> bytes:
     document_part = "word/document.xml"
+    output = BytesIO()
+    with (
+        zipfile.ZipFile(BytesIO(docx)) as source,
+        zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target,
+    ):
+        for item in source.infolist():
+            data = source.read(item)
+            if item.filename == document_part:
+                data = data.replace(old, new)
+            target.writestr(item, data)
+    return output.getvalue()
+
+
+def _docx_with_merged_rows(texts: list[str], row_count: int) -> bytes:
+    document = Document()
+    table = document.add_table(rows=1, cols=len(texts))
+    for column, text in enumerate(texts):
+        table.cell(0, column).text = text
+    saved = BytesIO()
+    document.save(saved)
+    with zipfile.ZipFile(BytesIO(saved.getvalue())) as source:
+        part = source.read("word/document.xml")
+    first_row = part[part.index(b"<w:tr>") : part.index(b"</w:tr>") + len(b"</w:tr>")]
+    continuation = re.sub(
+        rb"<w:p>.*?</w:p>",
+        b"<w:p/>",
+        first_row.replace(b"<w:tcPr>", b"<w:tcPr><w:vMerge/>"),
+    )
+    return _replace_in_document_part(
+        saved.getvalue(),
+        first_row,
+        first_row + continuation * (row_count - 1),
+    )
+
+
+def _docx_with_spanned_cell(span: int, text: str) -> bytes:
     document = Document()
     table = document.add_table(rows=1, cols=2)
     merged = table.cell(0, 0).merge(table.cell(0, 1))
     merged.text = text
     saved = BytesIO()
     document.save(saved)
-    output = BytesIO()
-    with (
-        zipfile.ZipFile(BytesIO(saved.getvalue())) as source,
-        zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target,
-    ):
-        for item in source.infolist():
-            data = source.read(item)
-            if item.filename == document_part:
-                data = data.replace(
-                    b'<w:gridSpan w:val="2"/>',
-                    f'<w:gridSpan w:val="{span}"/>'.encode(),
-                )
-            target.writestr(item, data)
-    return output.getvalue()
+    return _replace_in_document_part(
+        saved.getvalue(),
+        b'<w:gridSpan w:val="2"/>',
+        f'<w:gridSpan w:val="{span}"/>'.encode(),
+    )
 
 
 def test_docx_extracts_paragraphs_and_table_cells() -> None:
@@ -146,6 +174,51 @@ def test_docx_repeats_a_vertically_merged_cell_in_each_row() -> None:
 
     expected = "Север | a1\nСевер | b2\nЮг | c3"
     assert text == expected, "a vertically merged cell was not repeated in its rows"
+
+
+def test_docx_repeats_a_merged_block_in_each_grid_cell_it_covers() -> None:
+    document = Document()
+    table = document.add_table(rows=2, cols=3)
+    table.cell(0, 0).merge(table.cell(1, 1)).text = "Блок-7"
+    table.cell(0, 2).text = "r0"
+    table.cell(1, 2).text = "r1"
+    output = BytesIO()
+    document.save(output)
+
+    text = extract_docx(output.getvalue())
+
+    expected = "Блок-7 | Блок-7 | r0\nБлок-7 | Блок-7 | r1"
+    assert text == expected, "a merged block was not repeated in every grid cell"
+
+
+def test_docx_extracts_a_tall_vertically_merged_table_before_the_deadline() -> None:
+    row_count = 200
+    texts = [f"s{column * 7 % 13}" for column in range(64)]
+    data = _docx_with_merged_rows(texts, row_count)
+    context = ExtractContext(budget=TextBudget(10_000_000), deadline=Deadline(5))
+
+    text = extract_docx(data, context=context)
+
+    expected = "\n".join([" | ".join(texts)] * row_count)
+    assert text == expected, "a tall vertically merged table was not extracted"
+
+
+def test_docx_fails_on_a_merge_continuation_without_a_cell_above() -> None:
+    document = Document()
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "Waise"
+    saved = BytesIO()
+    document.save(saved)
+    data = _replace_in_document_part(
+        saved.getvalue(), b"<w:tcPr>", b"<w:tcPr><w:vMerge/>"
+    )
+
+    with pytest.raises(ValueError, match="no cell above") as error:
+        extract_docx(data)
+
+    message = str(error.value)
+    expected_message = "no cell above the merged cell at grid offset 0"
+    assert message == expected_message, "an orphan merge continuation was not reported"
 
 
 def test_docx_stops_at_the_table_row_that_fills_the_budget() -> None:
