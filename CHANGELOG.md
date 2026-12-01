@@ -42,6 +42,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#280](https://github.com/WhlteAdmln/audiodoc/issues/280) `transcribe_file` and `process_document` no longer take a work queue; the caller holds the work slot, and `run_in_slot` is removed.
 - [#313](https://github.com/WhlteAdmln/audiodoc/issues/313) The diagnostic check names repeated in `system_diagnostics.py` and `doctor.py` and the `.ru.md` suffix in the documentation check are module constants.
 - [#314](https://github.com/WhlteAdmln/audiodoc/issues/314) The diagnostic checks, `TextBudget.add` and the `pair` configuration builder are split into helpers that keep the SonarQube complexity and return limits.
+- [#315](https://github.com/WhlteAdmln/audiodoc/issues/315) Format detection and the ZIP entry guard are split into helpers that keep the SonarQube complexity and return limits.
 
 ### Deprecated
 

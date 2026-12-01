@@ -105,6 +105,13 @@ def _validate_archive_entry(
     item: zipfile.ZipInfo,
     total_unpacked_size: int,
 ) -> int:
+    _validate_entry_path(item)
+    _validate_entry_kind(item)
+    _validate_declared_entry_size(item, total_unpacked_size)
+    return item.file_size
+
+
+def _validate_entry_path(item: zipfile.ZipInfo) -> None:
     original_name = item.orig_filename
     normalized_name = original_name.replace("\\", "/")
 
@@ -118,6 +125,8 @@ def _validate_archive_entry(
         message = f"Unsafe ZIP member path: {item.filename}"
         raise ValueError(message)
 
+
+def _validate_entry_kind(item: zipfile.ZipInfo) -> None:
     if stat.S_ISLNK(item.external_attr >> 16):
         message = f"ZIP symbolic links are not allowed: {item.filename}"
         raise ValueError(message)
@@ -126,6 +135,11 @@ def _validate_archive_entry(
         message = f"Nested ZIP archives are not allowed: {item.filename}"
         raise ValueError(message)
 
+
+def _validate_declared_entry_size(
+    item: zipfile.ZipInfo,
+    total_unpacked_size: int,
+) -> None:
     if item.file_size > MAX_ARCHIVE_FILE_SIZE:
         message = f"File inside archive is too large: {item.filename}"
         raise ValueError(message)
@@ -143,8 +157,6 @@ def _validate_archive_entry(
         if ratio > MAX_ARCHIVE_COMPRESSION_RATIO:
             message = f"Suspicious compression ratio: {item.filename}"
             raise ValueError(message)
-
-    return item.file_size
 
 
 def _read_archive_member(
