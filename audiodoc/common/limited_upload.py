@@ -1,6 +1,8 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Bounded reads and writes for uploaded files."""
 
+import asyncio
+import contextlib
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -28,12 +30,18 @@ async def read_upload_limited(file: UploadFile, limit: int) -> bytes:
 
 
 async def save_upload_limited(file: UploadFile, destination: Path, limit: int) -> int:
-    """Save an upload in chunks and never write more than ``limit`` bytes."""
+    """Save an upload in chunks and never write more than ``limit`` bytes.
+
+    The destination is opened, written and closed in a worker thread, so disk
+    access never blocks the event loop.
+    """
     total = 0
-    with destination.open("wb") as output:
+    async with contextlib.AsyncExitStack() as stack:
+        output = await asyncio.to_thread(destination.open, "wb")
+        stack.push_async_callback(asyncio.to_thread, output.close)
         while chunk := await file.read(CHUNK_SIZE):
             if total + len(chunk) > limit:
                 raise _too_large(limit)
-            output.write(chunk)
+            await asyncio.to_thread(output.write, chunk)
             total += len(chunk)
     return total
