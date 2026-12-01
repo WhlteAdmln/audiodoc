@@ -1,8 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Threaded Whisper execution with bounded admission and active concurrency."""
+"""Threaded Whisper execution outside the event loop."""
 
 import asyncio
-from functools import partial
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -11,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from audiodoc.common.deadline import Deadline, DeadlineExceededError
-from audiodoc.common.work_queue import WorkQueue, await_worker, run_in_slot
+from audiodoc.common.work_queue import await_worker
 from audiodoc.config import AUTO_LANGUAGE, Settings
 from audiodoc.errors.messages import ERROR_MESSAGES
 from audiodoc.errors.transcription import (
@@ -199,18 +198,10 @@ async def transcribe_file(
     *,
     configured_model_holder: ModelHolder,
     configured_settings: Settings,
-    queue: WorkQueue,
-    _slot_acquired: bool = False,
 ) -> TranscriptionResult:
-    """Recognize audio outside the event loop using the bounded work queue.
+    """Recognize audio outside the event loop.
 
-    ``_slot_acquired`` is reserved for the HTTP layer, which admits the request
-    before copying the uploaded file to private temporary storage.
-    ``queue`` is owned by the application or direct caller, and
+    The caller holds the work slot of the transcription queue for the whole call.
     ``configured_settings`` supplies the duration, language, beam size and timeout.
     """
-    return await run_in_slot(
-        queue,
-        partial(_run_transcription, path, configured_model_holder, configured_settings),
-        slot_acquired=_slot_acquired,
-    )
+    return await _run_transcription(path, configured_model_holder, configured_settings)

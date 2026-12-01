@@ -51,8 +51,6 @@ async def _process_upload(
             data,
             filename,
             max_characters,
-            queue=queue,
-            _slot_acquired=True,
         )
         logger.info(
             "Document processed: filename=%s, format=%s, characters=%s",

@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import get_settings
 from audiodoc.transcription.model import ModelHolder
 from audiodoc.transcription.service import transcribe_file
@@ -80,10 +79,6 @@ def test_real_tiny_whisper_transcribes_generated_speech(
     transcription = asyncio.run(
         transcribe_file(
             speech_audio,
-            queue=WorkQueue(
-                configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
-                configured_settings.MAX_WAITING_TRANSCRIPTIONS,
-            ),
             configured_model_holder=configured_model_holder,
             configured_settings=configured_settings,
         )

@@ -2,7 +2,7 @@
 """Bounded asynchronous admission queues for resource-intensive work."""
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from enum import Enum, auto
 from typing import TypeVar
@@ -164,17 +164,3 @@ async def await_worker(worker: asyncio.Task[_Result]) -> _Result:
             except asyncio.CancelledError:
                 continue
         raise
-
-
-async def run_in_slot(
-    queue: WorkQueue,
-    operation: Callable[[], Awaitable[_Result]],
-    *,
-    slot_acquired: bool,
-) -> _Result:
-    """Run the operation in a queue slot unless the caller already holds one."""
-    if slot_acquired:
-        return await operation()
-
-    async with queue.slot():
-        return await operation()
