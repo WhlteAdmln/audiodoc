@@ -34,14 +34,29 @@ def extract_docx(data: bytes, *, context: ExtractContext | None = None) -> str:
     _validate_table_row_widths(document, ctx)
     result: list[str] = []
 
+    if not _extract_paragraphs(document, ctx, result):
+        _extract_table_rows(document, ctx, result)
+    return "\n".join(result)
+
+
+def _extract_paragraphs(
+    document: WordDocument, ctx: ExtractContext, result: list[str]
+) -> bool:
+    """Add the non-empty paragraphs and return whether the budget is truncated."""
     for paragraph in document.paragraphs:
         ctx.check()
         text = paragraph.text.strip()
         if text:
             add_chunk(result, ctx, text)
         if ctx.budget.truncated:
-            return "\n".join(result)
+            return True
+    return False
 
+
+def _extract_table_rows(
+    document: WordDocument, ctx: ExtractContext, result: list[str]
+) -> None:
+    """Add the non-blank table rows until the budget is truncated."""
     for table in document.element.body.tbl_lst:
         row_above: _RowStarts = {}
         for row in table.tr_lst:
@@ -51,8 +66,7 @@ def extract_docx(data: bytes, *, context: ExtractContext | None = None) -> str:
             if line.strip():
                 add_chunk(result, ctx, line)
             if ctx.budget.truncated:
-                return "\n".join(result)
-    return "\n".join(result)
+                return
 
 
 def _row_cells(row: CT_Row, row_above: _RowStarts) -> tuple[list[str], _RowStarts]:
