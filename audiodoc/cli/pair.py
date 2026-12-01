@@ -3,7 +3,6 @@
 
 import argparse
 import sys
-from collections.abc import Mapping
 
 from dotenv import dotenv_values
 
@@ -39,7 +38,12 @@ def _build_pair_configuration(url: str | None) -> str:
         message = "Both API keys must be set in the audiodoc .env file."
         raise ValueError(message)
 
-    base_url = url if url is not None else _default_base_url(values)
+    base_url = url
+    if base_url is None:
+        host = _client_host(values.get("AUDIODOC_HOST") or DEFAULT_HOST)
+        port = values.get("AUDIODOC_PORT") or "8000"
+        base_url = f"http://{host}:{port}"
+
     return (
         f"Base URL: {base_url}\n"
         f"Audio key: {audio_keys[-1]}\n"
@@ -47,12 +51,10 @@ def _build_pair_configuration(url: str | None) -> str:
     )
 
 
-def _default_base_url(values: Mapping[str, str | None]) -> str:
-    """Build the base URL from the host and port stored in the .env file."""
-    host = values.get("AUDIODOC_HOST") or DEFAULT_HOST
-    port = values.get("AUDIODOC_PORT") or "8000"
+def _client_host(host: str) -> str:
+    """Return the host a client connects to for the configured bind host."""
     if binds_all_interfaces(host):
         host = DEFAULT_HOST
     elif IPV6_HOST_MARKER in host and not host.startswith("["):
         host = f"[{host}]"
-    return f"http://{host}:{port}"
+    return host
