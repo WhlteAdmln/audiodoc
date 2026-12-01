@@ -45,6 +45,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#315](https://github.com/WhlteAdmln/audiodoc/issues/315) Format detection and the ZIP entry guard are split into helpers that keep the SonarQube complexity and return limits.
 - [#316](https://github.com/WhlteAdmln/audiodoc/issues/316) The ODP, DOCX, PDF and PPTX extractors are split into helpers that keep the SonarQube complexity and return limits.
 - [#317](https://github.com/WhlteAdmln/audiodoc/issues/317) The test-rules import check and the changelog check are split into helpers that keep the SonarQube complexity and return limits.
+- [#318](https://github.com/WhlteAdmln/audiodoc/issues/318) The lock check and the link, section parity and OpenAPI documentation checks are split into helpers that keep the SonarQube complexity and return limits.
 
 ### Deprecated
 
