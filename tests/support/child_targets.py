@@ -8,9 +8,14 @@ free of import side effects.
 import logging
 import os
 import resource
+import sys
 import threading
 from pathlib import Path
 from typing import NoReturn
+
+from audiodoc.common.subprocess_runner import run_limited
+
+PROGRAM_SECONDS = 120.0
 
 
 def shout(text: str) -> str:
@@ -50,6 +55,19 @@ def hang_after_writing_pid(path: str) -> None:
     """Write the process identifier to the file and wait forever."""
     Path(path).write_text(str(os.getpid()), encoding="utf-8")
     threading.Event().wait()
+
+
+def run_program_writing_pid(path: str) -> None:
+    """Run a program that writes its process identifier to the file and waits."""
+    script = (
+        "import os, pathlib, sys, time; "
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8'); "
+        "time.sleep(float(sys.argv[2]))"
+    )
+    run_limited(
+        [sys.executable, "-c", script, path, str(PROGRAM_SECONDS)],
+        timeout=PROGRAM_SECONDS,
+    )
 
 
 def log_warnings(logger_name: str, count: int) -> None:

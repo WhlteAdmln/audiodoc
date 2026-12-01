@@ -18,6 +18,8 @@ from contextlib import suppress
 from logging.handlers import QueueHandler
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
+import psutil
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from multiprocessing.connection import Connection
@@ -139,6 +141,21 @@ def _serve(
             sender.send(_Outcome([], _UnpicklableOutcomeError(), failed=True))
 
 
+def _kill_descendants(pid: int) -> None:
+    """Freeze the child, then kill every process it has started.
+
+    External programs run in their own process groups, so killing the child
+    alone would leave them running. The stopped child cannot start another one
+    while its descendants are collected.
+    """
+    with suppress(psutil.NoSuchProcess):
+        child = psutil.Process(pid)
+        child.suspend()
+        for descendant in child.children(recursive=True):
+            with suppress(psutil.NoSuchProcess):
+                descendant.kill()
+
+
 def _receive(
     process: BaseProcess, receiver: Connection[object, _Outcome], timeout: float
 ) -> _Outcome:
@@ -192,6 +209,8 @@ def run_isolated(
         try:
             outcome = _receive(process, receiver, timeout)
         finally:
+            if process.pid is not None:
+                _kill_descendants(process.pid)
             process.kill()
             process.join()
             process.close()

@@ -125,6 +125,24 @@ def test_kills_the_child_of_a_call_that_hangs(
     assert wait_until_gone(pid), "the hung child was not killed"
 
 
+def test_kills_the_program_started_by_a_call_that_hangs(
+    context: ForkServerContext, tmp_path: Path
+) -> None:
+    pid_file = tmp_path / "ocr программа.pid"
+    with pytest.raises(IsolatedTimeoutError):
+        run_isolated(
+            context,
+            child_targets.run_program_writing_pid,
+            (str(pid_file),),
+            timeout=2.5,
+            memory_limit=2**31,
+        )
+
+    pid = int(pid_file.read_text(encoding="utf-8"))
+
+    assert wait_until_gone(pid), "the program of the killed child was not killed"
+
+
 def test_replaces_an_unpicklable_result_with_an_error(
     context: ForkServerContext,
 ) -> None:
