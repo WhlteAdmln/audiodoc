@@ -27,13 +27,27 @@ class _LockEntry:
     hashed: bool
 
 
+def _read_project_table(path: Path) -> tuple[object, str | None]:
+    """Return the [project] value of a pyproject file or the reason it is unreadable."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8")).get("project"), None
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return None, f"Cannot read {path}: {exc}"
+
+
 def _load_dependency_entries(path: Path) -> tuple[list[object], str | None]:
     """Return the raw [project].dependencies entries or the reason they are unusable."""
-    try:
-        project_data = tomllib.loads(path.read_text(encoding="utf-8")).get("project")
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        return [], f"Cannot read {path}: {exc}"
+    project_data, read_error = _read_project_table(path)
+    if read_error is not None:
+        return [], read_error
 
+    return _dependency_entries(path, project_data)
+
+
+def _dependency_entries(
+    path: Path, project_data: object
+) -> tuple[list[object], str | None]:
+    """Return the dependencies array of a [project] value or why it is unusable."""
     if not isinstance(project_data, dict):
         return [], f"{path}: missing [project] table"
 
@@ -48,6 +62,20 @@ def _parse_project_requirement(
     path: Path, line_number: int, raw_requirement: object
 ) -> tuple[Requirement | None, str | None]:
     """Parse one dependency; return no requirement when it is skipped or invalid."""
+    requirement, error = _requirement_from_entry(path, line_number, raw_requirement)
+    if error is not None or requirement is None:
+        return None, error
+
+    if requirement.marker and not requirement.marker.evaluate():
+        return None, None
+
+    return requirement, None
+
+
+def _requirement_from_entry(
+    path: Path, line_number: int, raw_requirement: object
+) -> tuple[Requirement | None, str | None]:
+    """Parse one dependency entry; return the problem instead when it is invalid."""
     if not isinstance(raw_requirement, str):
         return None, (
             f"{path}: [project].dependencies entry {line_number} must be a string"
@@ -62,16 +90,20 @@ def _parse_project_requirement(
             f"invalid requirement {line!r}: {exc}"
         )
 
-    if requirement.url:
-        return None, (
-            f"{path}: [project].dependencies entry {line_number}: "
-            f"direct URL requirements are not supported: {line}"
-        )
+    url_error = _direct_url_error(path, line_number, line, requirement)
+    return (None, url_error) if url_error is not None else (requirement, None)
 
-    if requirement.marker and not requirement.marker.evaluate():
-        return None, None
 
-    return requirement, None
+def _direct_url_error(
+    path: Path, line_number: int, line: str, requirement: Requirement
+) -> str | None:
+    """Return an error when a dependency is a direct URL requirement."""
+    if not requirement.url:
+        return None
+    return (
+        f"{path}: [project].dependencies entry {line_number}: "
+        f"direct URL requirements are not supported: {line}"
+    )
 
 
 def _read_project_dependencies(path: Path) -> tuple[list[Requirement], list[str]]:
@@ -126,6 +158,17 @@ def _parse_lock_entry(
     except InvalidRequirement as exc:
         return None, f"{path}:{line_number}: invalid lock entry {line!r}: {exc}"
 
+    version, error = _exact_version(path, line_number, requirement_text, requirement)
+    if version is None:
+        return None, error
+
+    return (canonicalize_name(requirement.name), _LockEntry(version, hashed)), None
+
+
+def _exact_version(
+    path: Path, line_number: int, requirement_text: str, requirement: Requirement
+) -> tuple[Version | None, str | None]:
+    """Return the single exact version of a lock entry or the problem with it."""
     specifiers = list(requirement.specifier)
     if (
         len(specifiers) != 1
@@ -138,11 +181,9 @@ def _parse_lock_entry(
         )
 
     try:
-        version = Version(specifiers[0].version)
+        return Version(specifiers[0].version), None
     except InvalidVersion as exc:
         return None, f"{path}:{line_number}: invalid locked version: {exc}"
-
-    return (canonicalize_name(requirement.name), _LockEntry(version, hashed)), None
 
 
 def _read_lock(path: Path) -> tuple[dict[str, _LockEntry], list[str]]:
@@ -152,23 +193,38 @@ def _read_lock(path: Path) -> tuple[dict[str, _LockEntry], list[str]]:
     except OSError as exc:
         return {}, [f"Cannot read {path}: {exc}"]
 
+    return _parse_lock_text(path, text)
+
+
+def _parse_lock_text(path: Path, text: str) -> tuple[dict[str, _LockEntry], list[str]]:
+    """Return the entries of a lock text by canonical name and the problems found."""
     locked: dict[str, _LockEntry] = {}
     errors: list[str] = []
     for line_number, line in _logical_lines(text):
         if not line or line.startswith("-"):
             continue
 
-        entry, error = _parse_lock_entry(path, line_number, line)
+        error = _add_lock_entry(path, line_number, line, locked)
         if error is not None:
             errors.append(error)
-        elif entry is not None:
-            name, lock_entry = entry
-            if name in locked:
-                errors.append(f"{path}:{line_number}: duplicate lock entry for {name}")
-            else:
-                locked[name] = lock_entry
 
     return locked, errors
+
+
+def _add_lock_entry(
+    path: Path, line_number: int, line: str, locked: dict[str, _LockEntry]
+) -> str | None:
+    """Add one lock line to the entries; return its problem instead, if any."""
+    entry, error = _parse_lock_entry(path, line_number, line)
+    if entry is None:
+        return error
+
+    name, lock_entry = entry
+    if name in locked:
+        return f"{path}:{line_number}: duplicate lock entry for {name}"
+
+    locked[name] = lock_entry
+    return None
 
 
 def _unhashed_entries(path: Path, locked: dict[str, _LockEntry]) -> list[str]:

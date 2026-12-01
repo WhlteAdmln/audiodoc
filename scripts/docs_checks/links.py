@@ -97,31 +97,44 @@ def _check_link_target(
     if parsed.scheme or target.startswith("//"):
         return None
 
-    target_path = unquote(parsed.path)
-    if not target_path:
-        destination = source
-    elif target_path.startswith("/"):
-        destination = root / target_path.lstrip("/")
-    else:
-        destination = source.parent / target_path
-
-    source_name = display_path(source, root)
+    destination = _link_destination(source, unquote(parsed.path), root)
+    location = f"{display_path(source, root)}:{line_number}"
     if not destination.exists():
-        return f"{source_name}:{line_number}: broken link '{target}'"
+        return f"{location}: broken link '{target}'"
 
-    fragment = unquote(parsed.fragment)
-    if fragment and destination.suffix.lower() in {".md", ".html", ".htm"}:
-        if destination not in anchor_cache:
-            anchor_cache[destination] = _anchor_names(destination)
+    return _missing_anchor_error(
+        location, destination, unquote(parsed.fragment), root, anchor_cache
+    )
 
-        if fragment not in anchor_cache[destination]:
-            destination_name = display_path(destination, root)
-            return (
-                f"{source_name}:{line_number}: missing anchor "
-                f"'#{fragment}' in '{destination_name}'"
-            )
 
-    return None
+def _link_destination(source: Path, target_path: str, root: Path) -> Path:
+    """Resolve a local link path against its source document or the root."""
+    if not target_path:
+        return source
+    if target_path.startswith("/"):
+        return root / target_path.lstrip("/")
+    return source.parent / target_path
+
+
+def _missing_anchor_error(
+    location: str,
+    destination: Path,
+    fragment: str,
+    root: Path,
+    anchor_cache: dict[Path, set[str]],
+) -> str | None:
+    """Return an error when a fragment names no anchor of a Markdown or HTML file."""
+    if not fragment or destination.suffix.lower() not in {".md", ".html", ".htm"}:
+        return None
+
+    if destination not in anchor_cache:
+        anchor_cache[destination] = _anchor_names(destination)
+
+    if fragment in anchor_cache[destination]:
+        return None
+
+    destination_name = display_path(destination, root)
+    return f"{location}: missing anchor '#{fragment}' in '{destination_name}'"
 
 
 def check_markdown_links(root: Path) -> list[str]:

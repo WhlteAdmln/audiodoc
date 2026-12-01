@@ -36,34 +36,50 @@ def check_section_parity(root: Path) -> list[str]:
         if not russian_path.name.endswith(_RUSSIAN_SUFFIX):
             continue
 
-        english_path = Path(str(russian_path)[: -len(_RUSSIAN_SUFFIX)] + ".md")
-        if not english_path.is_file():
-            errors.append(f"{display_path(russian_path, root)}: missing English twin")
-            continue
-
-        english = _h2_headings(english_path)
-        russian = _h2_headings(russian_path)
-
-        if len(english) != len(russian):
-            errors.append(
-                f"{display_path(russian_path, root)}: H2 section count "
-                f"differs from {display_path(english_path, root)} "
-                f"({len(russian)} != {len(english)})"
-            )
-            continue
-
-        english_numbers = [_section_number(heading) for heading in english]
-        russian_numbers = [_section_number(heading) for heading in russian]
-
-        if (any(english_numbers) or any(russian_numbers)) and (
-            english_numbers != russian_numbers
-        ):
-            errors.append(
-                f"{display_path(russian_path, root)}: H2 section order "
-                f"differs from {display_path(english_path, root)}"
-            )
+        error = _twin_error(russian_path, root)
+        if error is not None:
+            errors.append(error)
 
     return errors
+
+
+def _twin_error(russian_path: Path, root: Path) -> str | None:
+    """Return the structural problem of a Russian document, if any."""
+    english_path = Path(str(russian_path)[: -len(_RUSSIAN_SUFFIX)] + ".md")
+    if not english_path.is_file():
+        return f"{display_path(russian_path, root)}: missing English twin"
+
+    return _section_error(russian_path, english_path, root)
+
+
+def _section_error(russian_path: Path, english_path: Path, root: Path) -> str | None:
+    """Return an error when the H2 sections of the twins differ in count or order."""
+    english = _h2_headings(english_path)
+    russian = _h2_headings(russian_path)
+
+    if len(english) != len(russian):
+        return (
+            f"{display_path(russian_path, root)}: H2 section count "
+            f"differs from {display_path(english_path, root)} "
+            f"({len(russian)} != {len(english)})"
+        )
+
+    if _numbering_differs(english, russian):
+        return (
+            f"{display_path(russian_path, root)}: H2 section order "
+            f"differs from {display_path(english_path, root)}"
+        )
+
+    return None
+
+
+def _numbering_differs(english: list[str], russian: list[str]) -> bool:
+    """Return whether numbered H2 headings of the twins differ."""
+    english_numbers = [_section_number(heading) for heading in english]
+    russian_numbers = [_section_number(heading) for heading in russian]
+    return (any(english_numbers) or any(russian_numbers)) and (
+        english_numbers != russian_numbers
+    )
 
 
 def check_russian_documents(root: Path) -> list[str]:
