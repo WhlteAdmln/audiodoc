@@ -47,6 +47,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#275](https://github.com/WhlteAdmln/audiodoc/issues/275) The API reference says that every HTTP error response of the service carries `detail` and `code`, not only those of the processing endpoints.
 - [#260](https://github.com/WhlteAdmln/audiodoc/issues/260) DOCX table extraction takes a vertically merged cell from the row above it, so the extraction time grows linearly with the cells of a table.
 - [#277](https://github.com/WhlteAdmln/audiodoc/issues/277) The rendered systemd unit escapes `WorkingDirectory`, `EnvironmentFile` and `ReadWritePaths` the way systemd reads each of them, so a home with a space works and a home that ends with whitespace or a backslash is rejected.
 - [#289](https://github.com/WhlteAdmln/audiodoc/issues/289) The Tesseract language check runs `tesseract --list-langs` without the API keys in its environment and with the time and output caps of OCR.
