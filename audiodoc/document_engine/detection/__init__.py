@@ -30,35 +30,41 @@ def detect_format(
     Standalone images are not processed; they are routed to the separate
     Vision Engine.
     """
-    detected: str | None = None
-    if data:
-        file_extension = Path(filename or "").suffix.lower()
+    if not data:
+        return None
 
-        # Images are handled by the separate Vision Engine.
-        if file_extension not in IMAGE_EXTENSIONS:
-            detected = detect_pdf_signature(data)
-            if not detected:
-                detected = detect_djvu_signature(data)
-            if not detected:
-                detected = detect_ole_signature(data, file_extension)
+    file_extension = Path(filename or "").suffix.lower()
+    # Images are handled by the separate Vision Engine.
+    if file_extension in IMAGE_EXTENSIONS:
+        return None
 
-            # ZIP containers: DOCX, XLSX, PPTX, EPUB, ODT, and others.
-            if not detected and data.startswith(b"PK"):
-                detected = _detect_zip_format(data)
+    return _detect_by_signature(data, file_extension) or _detect_text_format(
+        data,
+        file_extension,
+    )
 
-            if not detected:
-                detected = detect_rtf_signature(data)
 
-            # Text formats: check the extension.
-            if not detected:
-                extension = file_extension.lstrip(".")
-                if extension in extension_map:
-                    detected = extension_map[extension]
-                # Check whether the content looks like text.
-                elif looks_like_text(data):
-                    detected = "txt"
+def _detect_by_signature(data: bytes, file_extension: str) -> str | None:
+    """Detect a format by its PDF, DJVU, OLE, ZIP or RTF signature."""
+    detected = (
+        detect_pdf_signature(data)
+        or detect_djvu_signature(data)
+        or detect_ole_signature(data, file_extension)
+    )
+    # ZIP containers: DOCX, XLSX, PPTX, EPUB, ODT, and others.
+    if not detected and data.startswith(b"PK"):
+        detected = _detect_zip_format(data)
 
-    return detected
+    return detected or detect_rtf_signature(data)
+
+
+def _detect_text_format(data: bytes, file_extension: str) -> str | None:
+    """Detect a text format by the extension, then by the content."""
+    extension = file_extension.lstrip(".")
+    if extension in extension_map:
+        return extension_map[extension]
+
+    return "txt" if looks_like_text(data) else None
 
 
 __all__ = [

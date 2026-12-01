@@ -51,6 +51,22 @@ def test_detects_docx_by_zip_contents() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("budget-2019.xls", "xls"),
+        ("legacy_export.bin", "ole"),
+    ],
+)
+def test_detects_legacy_office_format_by_ole_signature(
+    filename: str, expected: str
+) -> None:
+    data = bytes.fromhex("D0CF11E0A1B11AE1") + b"\x3e\x00\x03\x00\xfe\xff"
+    assert detect_format(data, filename) == expected, (
+        f"an OLE compound file named {filename!r} was not detected as {expected!r}"
+    )
+
+
 def test_exports_supported_document_formats() -> None:
     document_format = "pdf"
     assert document_format in SUPPORTED_FORMATS, "PDF is not a supported format"
