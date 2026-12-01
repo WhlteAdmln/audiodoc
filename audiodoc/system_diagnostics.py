@@ -186,8 +186,7 @@ def check_bind_address(environ: Mapping[str, str]) -> DiagnosticCheck:
 def _probe_writable(directory: Path) -> None:
     """Create the directory and open a temporary file in it."""
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.TemporaryFile(dir=directory):
-        pass
+    tempfile.TemporaryFile(dir=directory).close()
 
 
 def check_temp_directory(environ: Mapping[str, str]) -> DiagnosticCheck:

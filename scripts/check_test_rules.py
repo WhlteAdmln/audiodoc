@@ -159,9 +159,8 @@ def _comment_problems(source: str, tests: list[FunctionNode]) -> Iterator[str]:
         if token.type != tokenize.COMMENT:
             continue
         line = token.start[0]
-        if any(start <= line <= end for start, end in spans) and not (
-            _is_allowed_comment(token.string)
-        ):
+        in_test = any(start <= line <= end for start, end in spans)
+        if in_test and not _is_allowed_comment(token.string):
             yield f"{line}: comment in a test function; only a pragma with a reason"
 
 
