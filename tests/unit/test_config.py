@@ -183,7 +183,9 @@ def test_load_settings_uses_the_default_audio_size_limit() -> None:
 
     loaded = load_settings({})
 
-    assert expected == loaded.MAX_AUDIO_SIZE, "the default audio limit changed"
+    actual = loaded.MAX_AUDIO_SIZE
+
+    assert actual == expected, "the default audio limit changed"
 
 
 @pytest.mark.parametrize("raw", ["   ", "\t\n"])
@@ -203,7 +205,9 @@ def test_load_settings_keeps_inner_characters_of_an_api_key() -> None:
 
     loaded = load_settings({"AUDIODOC_DOCUMENT_KEY": key})
 
-    assert expected == loaded.AUDIODOC_DOCUMENT_KEY, "the API key was altered"
+    actual = loaded.AUDIODOC_DOCUMENT_KEY
+
+    assert actual == expected, "the API key was altered"
 
 
 @pytest.mark.parametrize("name", INTEGER_SETTINGS)
@@ -254,7 +258,9 @@ def test_load_settings_normalizes_a_whisper_language(raw: str, expected: str) ->
 
     loaded = load_settings(environ)
 
-    assert expected == loaded.WHISPER_LANGUAGE, f"{raw!r} was not normalized"
+    actual = loaded.WHISPER_LANGUAGE
+
+    assert actual == expected, f"{raw!r} was not normalized"
 
 
 @pytest.mark.parametrize("raw", ["", "  ", "xx", "russian", "r u", "ru,en"])
@@ -305,7 +311,9 @@ def test_load_settings_resolves_a_relative_temp_dir_against_home(
 
     loaded = load_settings(environ)
 
-    assert expected == loaded.TEMP_DIR, "the relative temp dir was not resolved"
+    actual = loaded.TEMP_DIR
+
+    assert actual == expected, "the relative temp dir was not resolved"
 
 
 def test_load_settings_resolves_a_relative_model_path_against_home(
@@ -317,7 +325,9 @@ def test_load_settings_resolves_a_relative_model_path_against_home(
 
     loaded = load_settings(environ)
 
-    assert expected == loaded.WHISPER_MODEL_PATH, "the model path was not resolved"
+    actual = loaded.WHISPER_MODEL_PATH
+
+    assert actual == expected, "the model path was not resolved"
 
 
 def test_load_settings_keeps_an_absolute_temp_dir(tmp_path: Path) -> None:
@@ -327,7 +337,9 @@ def test_load_settings_keeps_an_absolute_temp_dir(tmp_path: Path) -> None:
 
     loaded = load_settings(environ)
 
-    assert expected == loaded.TEMP_DIR, "an absolute temp dir was moved under home"
+    actual = loaded.TEMP_DIR
+
+    assert actual == expected, "an absolute temp dir was moved under home"
 
 
 @pytest.mark.parametrize("temp_dir", [None, "  "])
@@ -342,7 +354,9 @@ def test_load_settings_defaults_temp_dir_to_home_tmp(
 
     loaded = load_settings(environ)
 
-    assert expected == loaded.TEMP_DIR, "the default temp dir is not home/tmp"
+    actual = loaded.TEMP_DIR
+
+    assert actual == expected, "the default temp dir is not home/tmp"
 
 
 def test_settings_is_a_slotted_dataclass() -> None:
