@@ -47,6 +47,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#317](https://github.com/WhlteAdmln/audiodoc/issues/317) The test-rules import check and the changelog check are split into helpers that keep the SonarQube complexity and return limits.
 - [#318](https://github.com/WhlteAdmln/audiodoc/issues/318) The lock check and the link, section parity and OpenAPI documentation checks are split into helpers that keep the SonarQube complexity and return limits.
 - [#319](https://github.com/WhlteAdmln/audiodoc/issues/319) Tests build their inputs before `pytest.raises`, so only the call under test can raise inside it, and the settings tests assert the actual value first.
+- [#320](https://github.com/WhlteAdmln/audiodoc/issues/320) The writable directory probe, a test rule check and the `API_VERSION` comment no longer use an empty block, redundant parentheses or a trailing comment.
 
 ### Deprecated
 
