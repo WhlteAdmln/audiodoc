@@ -32,6 +32,10 @@ HEALTH_LOADED_FIELD = "loaded"
 CheckStatus = Literal["OK", "WARN", "FAIL"]
 FAIL_STATUS: CheckStatus = "FAIL"
 IPV6_HOST_MARKER = ":"
+ENVIRONMENT_FILE_CHECK_NAME = "Environment file"
+API_KEYS_CHECK_NAME = "API keys"
+UNAUTHENTICATED_ACCESS_CHECK_NAME = "Unauthenticated access"
+API_PORT_CHECK_NAME = "API port"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,17 +69,19 @@ def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
     try:
         metadata = env_path.lstat()
     except FileNotFoundError:
-        return DiagnosticCheck("Environment file", "FAIL", f"Not found: {env_path}.")
+        return DiagnosticCheck(
+            ENVIRONMENT_FILE_CHECK_NAME, "FAIL", f"Not found: {env_path}."
+        )
     except OSError as error:
         return DiagnosticCheck(
-            "Environment file",
+            ENVIRONMENT_FILE_CHECK_NAME,
             "FAIL",
             f"Cannot inspect {env_path}: {error}.",
         )
 
     if not stat.S_ISREG(metadata.st_mode):
         return DiagnosticCheck(
-            "Environment file",
+            ENVIRONMENT_FILE_CHECK_NAME,
             "FAIL",
             f"Not a regular file: {env_path}.",
         )
@@ -83,13 +89,13 @@ def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
     permissions = stat.S_IMODE(metadata.st_mode)
     if permissions & 0o077 or permissions & stat.S_IRUSR == 0:
         return DiagnosticCheck(
-            "Environment file",
+            ENVIRONMENT_FILE_CHECK_NAME,
             "FAIL",
             f"Permissions must be private and owner-readable: {env_path}.",
         )
 
     return DiagnosticCheck(
-        "Environment file",
+        ENVIRONMENT_FILE_CHECK_NAME,
         "OK",
         f"Found with private permissions: {env_path}.",
     )
@@ -114,7 +120,7 @@ def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
     ]
     if missing:
         return DiagnosticCheck(
-            "API keys",
+            API_KEYS_CHECK_NAME,
             "FAIL",
             "Missing API keys: " + ", ".join(missing) + ".",
         )
@@ -125,7 +131,7 @@ def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
     ]
     if non_ascii:
         return DiagnosticCheck(
-            "API keys",
+            API_KEYS_CHECK_NAME,
             "FAIL",
             "API keys must contain only ASCII characters: "
             + ", ".join(non_ascii)
@@ -133,11 +139,13 @@ def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
         )
     if audio_keys & document_keys:
         return DiagnosticCheck(
-            "API keys",
+            API_KEYS_CHECK_NAME,
             "FAIL",
             "The audio and document API keys share at least one value.",
         )
-    return DiagnosticCheck("API keys", "OK", "Both API keys are present and distinct.")
+    return DiagnosticCheck(
+        API_KEYS_CHECK_NAME, "OK", "Both API keys are present and distinct."
+    )
 
 
 def check_unauthenticated_setting(environ: Mapping[str, str]) -> DiagnosticCheck:
@@ -146,18 +154,18 @@ def check_unauthenticated_setting(environ: Mapping[str, str]) -> DiagnosticCheck
         enabled = get_bool("ALLOW_UNAUTHENTICATED", environ=environ)
     except ValueError:
         return DiagnosticCheck(
-            "Unauthenticated access",
+            UNAUTHENTICATED_ACCESS_CHECK_NAME,
             "FAIL",
             "ALLOW_UNAUTHENTICATED must be a valid boolean.",
         )
     if enabled:
         return DiagnosticCheck(
-            "Unauthenticated access",
+            UNAUTHENTICATED_ACCESS_CHECK_NAME,
             "WARN",
             "ALLOW_UNAUTHENTICATED=true disables API authentication.",
         )
     return DiagnosticCheck(
-        "Unauthenticated access",
+        UNAUTHENTICATED_ACCESS_CHECK_NAME,
         "OK",
         "ALLOW_UNAUTHENTICATED is disabled.",
     )
@@ -257,13 +265,13 @@ def check_port(environ: Mapping[str, str]) -> DiagnosticCheck:
         port = int(raw_port)
     except ValueError:
         return DiagnosticCheck(
-            "API port",
+            API_PORT_CHECK_NAME,
             "FAIL",
             "AUDIODOC_PORT must be an integer.",
         )
     if not 1 <= port <= MAX_PORT:
         return DiagnosticCheck(
-            "API port",
+            API_PORT_CHECK_NAME,
             "FAIL",
             "AUDIODOC_PORT must be between 1 and 65535.",
         )
@@ -274,16 +282,18 @@ def check_port(environ: Mapping[str, str]) -> DiagnosticCheck:
     except OSError as error:
         if error.errno == errno.EADDRINUSE and _serves_audiodoc_health(host, port):
             return DiagnosticCheck(
-                "API port",
+                API_PORT_CHECK_NAME,
                 "OK",
                 f"Port {port} on {host} is used by the running audiodoc service.",
             )
         return DiagnosticCheck(
-            "API port",
+            API_PORT_CHECK_NAME,
             "FAIL",
             f"Port {port} on {host} is unavailable: {error}.",
         )
-    return DiagnosticCheck("API port", "OK", f"Port {port} on {host} is available.")
+    return DiagnosticCheck(
+        API_PORT_CHECK_NAME, "OK", f"Port {port} on {host} is available."
+    )
 
 
 def collect_system_checks(

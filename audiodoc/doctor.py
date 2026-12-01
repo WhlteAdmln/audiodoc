@@ -15,6 +15,7 @@ REQUIRED_TESSERACT_LANGUAGES = ("rus", "eng")
 CUDA_DEVICE = "cuda"
 TESSERACT_CHECK_NAME = "Tesseract"
 DJVULIBRE_CHECK_NAME = "DjVuLibre"
+WHISPER_MODEL_CHECK_NAME = "Whisper model"
 
 
 def _model_files_present(directory: Path) -> bool:
@@ -38,13 +39,13 @@ def _check_configured_model(model_directory: Path) -> DiagnosticCheck:
     """Check a model stored at an explicitly configured path."""
     if _model_files_present(model_directory):
         return DiagnosticCheck(
-            "Whisper model",
+            WHISPER_MODEL_CHECK_NAME,
             "OK",
             f"Model files are present: {model_directory} "
             f"({_describe_revision(model_directory)}).",
         )
     return DiagnosticCheck(
-        "Whisper model",
+        WHISPER_MODEL_CHECK_NAME,
         "FAIL",
         f"Configured model directory is missing or incomplete: {model_directory}.",
     )
@@ -56,7 +57,7 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
         download_model = importlib.import_module("faster_whisper.utils").download_model
     except ImportError:
         return DiagnosticCheck(
-            "Whisper model",
+            WHISPER_MODEL_CHECK_NAME,
             "FAIL",
             "faster-whisper is not installed.",
         )
@@ -66,7 +67,7 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
         cached_path = Path(download_model(model_name, local_files_only=True))
     except ValueError:
         return DiagnosticCheck(
-            "Whisper model",
+            WHISPER_MODEL_CHECK_NAME,
             "FAIL",
             f"Unsupported Whisper model name: {model_name}.",
         )
@@ -75,7 +76,7 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
 
     if cached_path is not None and _model_files_present(cached_path):
         return DiagnosticCheck(
-            "Whisper model",
+            WHISPER_MODEL_CHECK_NAME,
             "OK",
             f"Model {model_name!r} is available in the local cache "
             f"({_describe_revision(cached_path)}).",
@@ -83,7 +84,7 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
 
     if offline:
         return DiagnosticCheck(
-            "Whisper model",
+            WHISPER_MODEL_CHECK_NAME,
             "FAIL",
             f"Model {model_name!r} is not available or is incomplete "
             "in the local cache while offline mode is enabled."
@@ -91,7 +92,7 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
         )
 
     return DiagnosticCheck(
-        "Whisper model",
+        WHISPER_MODEL_CHECK_NAME,
         "OK",
         f"Model {model_name!r} is not cached locally; it can be "
         "downloaded on first startup.",
