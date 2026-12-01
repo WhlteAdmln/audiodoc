@@ -71,6 +71,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#287](https://github.com/WhlteAdmln/audiodoc/issues/287) The OCR timeout cleanup test no longer fails when the fake Tesseract starts after the page timeout.
 - [#284](https://github.com/WhlteAdmln/audiodoc/issues/284) An EPUB chapter whose DOCTYPE has an internal subset no longer leaves the rest of the subset or references to its entities in the text.
 - [#286](https://github.com/WhlteAdmln/audiodoc/issues/286) When a document extraction child is killed at its deadline, the external programs it has started, such as Tesseract and DjVuLibre, are killed with it.
+- [#294](https://github.com/WhlteAdmln/audiodoc/issues/294) The architecture guides call the document deadline, concurrency and text budget fixed limits and name `MAX_WAITING_DOCUMENTS` as the only configurable one.
 
 ### Removed
 
