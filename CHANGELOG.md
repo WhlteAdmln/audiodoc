@@ -46,6 +46,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#316](https://github.com/WhlteAdmln/audiodoc/issues/316) The ODP, DOCX, PDF and PPTX extractors are split into helpers that keep the SonarQube complexity and return limits.
 - [#317](https://github.com/WhlteAdmln/audiodoc/issues/317) The test-rules import check and the changelog check are split into helpers that keep the SonarQube complexity and return limits.
 - [#318](https://github.com/WhlteAdmln/audiodoc/issues/318) The lock check and the link, section parity and OpenAPI documentation checks are split into helpers that keep the SonarQube complexity and return limits.
+- [#319](https://github.com/WhlteAdmln/audiodoc/issues/319) Tests build their inputs before `pytest.raises`, so only the call under test can raise inside it, and the settings tests assert the actual value first.
 
 ### Deprecated
 

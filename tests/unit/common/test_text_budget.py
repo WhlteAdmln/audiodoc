@@ -159,8 +159,10 @@ def test_text_budget_rejects_non_positive_limit() -> None:
 
 
 def test_text_budget_rejects_non_string_chunk() -> None:
+    budget = TextBudget(5)
+
     with pytest.raises(TypeError, match="text must be") as error:
-        TextBudget(5).add(b"bytes")  # type: ignore[arg-type]  # wrong type on purpose
+        budget.add(b"bytes")  # type: ignore[arg-type]  # wrong type on purpose
     expected_message = "text must be a string"
     assert str(error.value) == expected_message, "a bytes chunk must be rejected"
 

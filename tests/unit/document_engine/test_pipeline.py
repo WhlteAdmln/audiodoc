@@ -915,8 +915,10 @@ def test_applies_client_character_hint(
     ids=["zero", "negative", "bool", "over_server_limit", "float", "string"],
 )
 def test_rejects_invalid_character_hint(hint: object) -> None:
+    data = "Квитанция №17".encode()
+
     with pytest.raises(DocumentRejectedError) as caught:
-        process_document_sync("Квитанция №17".encode(), "note.txt", max_characters=hint)
+        process_document_sync(data, "note.txt", max_characters=hint)
 
     expected_message = "Некорректный лимит длины текста"
     assert caught.value.public_message == expected_message, f"{hint!r} was accepted"

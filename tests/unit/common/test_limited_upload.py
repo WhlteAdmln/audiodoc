@@ -67,8 +67,10 @@ def test_read_joins_several_chunks() -> None:
 
 @pytest.mark.parametrize(("size", "limit"), [(6, 5), (1, 0), (3 * 1024 * 1024, 1)])
 def test_read_rejects_upload_over_limit(size: int, limit: int) -> None:
+    reading = read_upload_limited(_upload(b"z" * size), limit)
+
     with pytest.raises(PayloadTooLargeError) as caught:
-        asyncio.run(read_upload_limited(_upload(b"z" * size), limit))
+        asyncio.run(reading)
 
     expected_status_code = 413
     assert caught.value.status_code == expected_status_code, "oversized read accepted"
@@ -76,8 +78,10 @@ def test_read_rejects_upload_over_limit(size: int, limit: int) -> None:
 
 @pytest.mark.usefixtures("small_chunks")
 def test_read_rejects_when_a_later_chunk_crosses_the_limit() -> None:
+    reading = read_upload_limited(_upload(b"abcdefg"), 6)
+
     with pytest.raises(PayloadTooLargeError) as caught:
-        asyncio.run(read_upload_limited(_upload(b"abcdefg"), 6))
+        asyncio.run(reading)
 
     expected_status_code = 413
     assert caught.value.status_code == expected_status_code, "the limit was crossed"
@@ -91,8 +95,10 @@ def test_read_rejects_when_a_later_chunk_crosses_the_limit() -> None:
     ],
 )
 def test_read_reports_limit_in_megabytes(limit: int, expected_detail: str) -> None:
+    reading = read_upload_limited(_upload(b"q" * (limit + 1)), limit)
+
     with pytest.raises(PayloadTooLargeError) as caught:
-        asyncio.run(read_upload_limited(_upload(b"q" * (limit + 1)), limit))
+        asyncio.run(reading)
 
     assert caught.value.public_message == expected_detail, "wrong user-facing message"
 
@@ -131,8 +137,10 @@ def test_save_returns_number_of_written_bytes(tmp_path: Path) -> None:
 
 @pytest.mark.usefixtures("small_chunks")
 def test_save_rejects_upload_over_limit(tmp_path: Path) -> None:
+    saving = save_upload_limited(_upload(b"1234567"), tmp_path / "v.ogg", 5)
+
     with pytest.raises(PayloadTooLargeError) as caught:
-        asyncio.run(save_upload_limited(_upload(b"1234567"), tmp_path / "v.ogg", 5))
+        asyncio.run(saving)
 
     expected_status_code = 413
     assert caught.value.status_code == expected_status_code, "oversized save accepted"

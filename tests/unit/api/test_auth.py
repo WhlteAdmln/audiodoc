@@ -111,8 +111,10 @@ def test_asks_for_bearer_credentials_on_rejection() -> None:
     application.state.settings = Settings(AUDIODOC_AUDIO_KEY="expected-secret")
     request = Request({"type": "http", "app": application})
 
+    checking = dependency(request, "Bearer nope")
+
     with pytest.raises(HTTPException) as caught:
-        asyncio.run(dependency(request, "Bearer nope"))
+        asyncio.run(checking)
 
     expected_headers = {"WWW-Authenticate": "Bearer"}
     assert caught.value.headers == expected_headers, "no Bearer challenge was sent"
@@ -149,8 +151,10 @@ def test_reads_process_settings_without_app_settings(
     dependency = require_key(lambda configured: configured.AUDIODOC_AUDIO_KEY)
     request = Request({"type": "http", "app": FastAPI()})
 
+    checking = dependency(request, "Bearer anything-else")
+
     with pytest.raises(HTTPException) as caught:
-        asyncio.run(dependency(request, "Bearer anything-else"))
+        asyncio.run(checking)
 
     expected_status = 401
     assert caught.value.status_code == expected_status, "process settings ignored"
