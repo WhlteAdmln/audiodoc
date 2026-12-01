@@ -114,7 +114,10 @@ class TextBudget:
         if self.exhausted:
             self._stop(StopReason.TEXT_LIMIT)
             return ""
+        return self._accept(text, separator_length)
 
+    def _accept(self, text: str, separator_length: int) -> str:
+        """Accept the part of a non-empty chunk that fits into the budget."""
         separator = separator_length if self._has_content else 0
         remaining = self.limit - self.used - separator
         if remaining <= 0:

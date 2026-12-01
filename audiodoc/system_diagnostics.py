@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """System configuration diagnostics for the audiodoc installation."""
 
+import contextlib
 import errno
 import ipaddress
 import json
@@ -63,37 +64,33 @@ def check_python_version() -> DiagnosticCheck:
     )
 
 
-def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
-    """Check that the application .env file exists and has private permissions."""
-    env_path = get_home_dir(environ) / ".env"
+def _env_mode_problem(env_path: Path, mode: int) -> str | None:
+    """Return why the .env file mode is unsafe, or None when it is private."""
+    if not stat.S_ISREG(mode):
+        return f"Not a regular file: {env_path}."
+    permissions = stat.S_IMODE(mode)
+    if permissions & 0o077 or permissions & stat.S_IRUSR == 0:
+        return f"Permissions must be private and owner-readable: {env_path}."
+    return None
+
+
+def _env_file_problem(env_path: Path) -> str | None:
+    """Return why the .env file is unusable, or None when it is fine."""
     try:
         metadata = env_path.lstat()
     except FileNotFoundError:
-        return DiagnosticCheck(
-            ENVIRONMENT_FILE_CHECK_NAME, "FAIL", f"Not found: {env_path}."
-        )
+        return f"Not found: {env_path}."
     except OSError as error:
-        return DiagnosticCheck(
-            ENVIRONMENT_FILE_CHECK_NAME,
-            "FAIL",
-            f"Cannot inspect {env_path}: {error}.",
-        )
+        return f"Cannot inspect {env_path}: {error}."
+    return _env_mode_problem(env_path, metadata.st_mode)
 
-    if not stat.S_ISREG(metadata.st_mode):
-        return DiagnosticCheck(
-            ENVIRONMENT_FILE_CHECK_NAME,
-            "FAIL",
-            f"Not a regular file: {env_path}.",
-        )
 
-    permissions = stat.S_IMODE(metadata.st_mode)
-    if permissions & 0o077 or permissions & stat.S_IRUSR == 0:
-        return DiagnosticCheck(
-            ENVIRONMENT_FILE_CHECK_NAME,
-            "FAIL",
-            f"Permissions must be private and owner-readable: {env_path}.",
-        )
-
+def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
+    """Check that the application .env file exists and has private permissions."""
+    env_path = get_home_dir(environ) / ".env"
+    problem = _env_file_problem(env_path)
+    if problem is not None:
+        return DiagnosticCheck(ENVIRONMENT_FILE_CHECK_NAME, "FAIL", problem)
     return DiagnosticCheck(
         ENVIRONMENT_FILE_CHECK_NAME,
         "OK",
@@ -118,31 +115,22 @@ def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
         )
         if not keys
     ]
-    if missing:
-        return DiagnosticCheck(
-            API_KEYS_CHECK_NAME,
-            "FAIL",
-            "Missing API keys: " + ", ".join(missing) + ".",
-        )
     non_ascii = [
         name
         for name in ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY")
         if not environ.get(name, "").isascii()
     ]
-    if non_ascii:
-        return DiagnosticCheck(
-            API_KEYS_CHECK_NAME,
-            "FAIL",
-            "API keys must contain only ASCII characters: "
-            + ", ".join(non_ascii)
-            + ".",
+    problem: str | None = None
+    if missing:
+        problem = "Missing API keys: " + ", ".join(missing) + "."
+    elif non_ascii:
+        problem = (
+            "API keys must contain only ASCII characters: " + ", ".join(non_ascii) + "."
         )
-    if audio_keys & document_keys:
-        return DiagnosticCheck(
-            API_KEYS_CHECK_NAME,
-            "FAIL",
-            "The audio and document API keys share at least one value.",
-        )
+    elif audio_keys & document_keys:
+        problem = "The audio and document API keys share at least one value."
+    if problem is not None:
+        return DiagnosticCheck(API_KEYS_CHECK_NAME, "FAIL", problem)
     return DiagnosticCheck(
         API_KEYS_CHECK_NAME, "OK", "Both API keys are present and distinct."
     )
@@ -235,21 +223,25 @@ def _request_health(connection: HTTPConnection) -> tuple[int, bytes]:
     return response.status, response.read()
 
 
-def _serves_audiodoc_health(host: str, port: int) -> bool:
-    """Return whether an audiodoc service answers /health on the address."""
+def _read_health_payload(host: str, port: int) -> object:
+    """Return the decoded /health JSON payload, or None when there is none."""
     connection = HTTPConnection(host, port, timeout=HEALTH_PROBE_TIMEOUT_SECONDS)
     try:
         status, body = _request_health(connection)
     except (OSError, HTTPException):
-        return False
+        return None
     finally:
         connection.close()
-    if status != HTTPStatus.OK:
-        return False
-    try:
-        payload = json.loads(body)
-    except ValueError:
-        return False
+    payload: object = None
+    if status == HTTPStatus.OK:
+        with contextlib.suppress(ValueError):
+            payload = json.loads(body)
+    return payload
+
+
+def _serves_audiodoc_health(host: str, port: int) -> bool:
+    """Return whether an audiodoc service answers /health on the address."""
+    payload = _read_health_payload(host, port)
     return (
         isinstance(payload, dict)
         and payload.get("status") == HEALTHY_STATUS
@@ -275,7 +267,11 @@ def check_port(environ: Mapping[str, str]) -> DiagnosticCheck:
             "FAIL",
             "AUDIODOC_PORT must be between 1 and 65535.",
         )
+    return _check_port_free(host, port)
 
+
+def _check_port_free(host: str, port: int) -> DiagnosticCheck:
+    """Check that the TCP port can be bound or is used by audiodoc itself."""
     family = socket.AF_INET6 if IPV6_HOST_MARKER in host else socket.AF_INET
     try:
         _probe_bind(family, host, port)

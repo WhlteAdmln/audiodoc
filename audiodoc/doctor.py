@@ -3,7 +3,7 @@
 
 import importlib
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from audiodoc.config import ConfigError, Settings, load_settings
@@ -62,18 +62,31 @@ def _check_model_cache(model_name: str, *, offline: bool) -> DiagnosticCheck:
             "faster-whisper is not installed.",
         )
 
-    cached_path: Path | None = None
     try:
-        cached_path = Path(download_model(model_name, local_files_only=True))
+        cached_path = _cached_model_path(download_model, model_name)
     except ValueError:
         return DiagnosticCheck(
             WHISPER_MODEL_CHECK_NAME,
             "FAIL",
             f"Unsupported Whisper model name: {model_name}.",
         )
-    except OSError:
-        pass
+    return _check_cached_model(model_name, cached_path, offline=offline)
 
+
+def _cached_model_path(
+    download_model: Callable[..., str], model_name: str
+) -> Path | None:
+    """Return the locally cached model directory, or None when it is not cached."""
+    try:
+        return Path(download_model(model_name, local_files_only=True))
+    except OSError:
+        return None
+
+
+def _check_cached_model(
+    model_name: str, cached_path: Path | None, *, offline: bool
+) -> DiagnosticCheck:
+    """Check a cached model or whether it can still be downloaded."""
     if cached_path is not None and _model_files_present(cached_path):
         return DiagnosticCheck(
             WHISPER_MODEL_CHECK_NAME,
@@ -128,7 +141,11 @@ def check_cuda_device(configured_settings: Settings) -> DiagnosticCheck:
             f"CUDA is not required for WHISPER_DEVICE="
             f"{configured_settings.WHISPER_DEVICE!r}.",
         )
+    return _check_visible_cuda_devices()
 
+
+def _check_visible_cuda_devices() -> DiagnosticCheck:
+    """Check that CTranslate2 can see at least one CUDA device."""
     try:
         device_count = _cuda_device_count()
     except (

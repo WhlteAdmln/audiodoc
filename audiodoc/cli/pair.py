@@ -40,12 +40,8 @@ def _build_pair_configuration(url: str | None) -> str:
 
     base_url = url
     if base_url is None:
-        host = values.get("AUDIODOC_HOST") or DEFAULT_HOST
+        host = _client_host(values.get("AUDIODOC_HOST") or DEFAULT_HOST)
         port = values.get("AUDIODOC_PORT") or "8000"
-        if binds_all_interfaces(host):
-            host = DEFAULT_HOST
-        elif IPV6_HOST_MARKER in host and not host.startswith("["):
-            host = f"[{host}]"
         base_url = f"http://{host}:{port}"
 
     return (
@@ -53,3 +49,12 @@ def _build_pair_configuration(url: str | None) -> str:
         f"Audio key: {audio_keys[-1]}\n"
         f"Document key: {document_keys[-1]}\n"
     )
+
+
+def _client_host(host: str) -> str:
+    """Return the host a client connects to for the configured bind host."""
+    if binds_all_interfaces(host):
+        host = DEFAULT_HOST
+    elif IPV6_HOST_MARKER in host and not host.startswith("["):
+        host = f"[{host}]"
+    return host
