@@ -59,24 +59,34 @@ def _is_module_attribute(node: ast.Attribute, module: str, attribute: str) -> bo
     )
 
 
+def _plain_import_problems(node: ast.Import) -> Iterator[str]:
+    """Report a mock or tempfile module named in an ``import`` statement."""
+    for alias in node.names:
+        if _is_mock_module(alias.name):
+            yield f"imports {alias.name}; use a fake from tests/support"
+        if alias.name == TEMPFILE_MODULE:
+            yield "imports tempfile; use tmp_path"
+
+
+def _from_import_problems(node: ast.ImportFrom) -> Iterator[str]:
+    """Report a mock, tempfile or time.sleep import in a ``from`` statement."""
+    for alias in node.names:
+        imported = f"{node.module}.{alias.name}"
+        if _is_mock_module(node.module) or _is_mock_module(imported):
+            yield f"imports {imported}; use a fake from tests/support"
+    if node.module == TEMPFILE_MODULE:
+        yield "imports tempfile; use tmp_path"
+    if node.module == TIME_MODULE and any(
+        alias.name == SLEEP_NAME for alias in node.names
+    ):
+        yield "imports time.sleep; wait for a condition instead"
+
+
 def _import_problems(node: ast.AST) -> Iterator[str]:
     if isinstance(node, ast.Import):
-        for alias in node.names:
-            if _is_mock_module(alias.name):
-                yield f"imports {alias.name}; use a fake from tests/support"
-            if alias.name == TEMPFILE_MODULE:
-                yield "imports tempfile; use tmp_path"
+        yield from _plain_import_problems(node)
     elif isinstance(node, ast.ImportFrom) and node.level == 0:
-        for alias in node.names:
-            imported = f"{node.module}.{alias.name}"
-            if _is_mock_module(node.module) or _is_mock_module(imported):
-                yield f"imports {imported}; use a fake from tests/support"
-        if node.module == TEMPFILE_MODULE:
-            yield "imports tempfile; use tmp_path"
-        if node.module == TIME_MODULE and any(
-            alias.name == SLEEP_NAME for alias in node.names
-        ):
-            yield "imports time.sleep; wait for a condition instead"
+        yield from _from_import_problems(node)
 
 
 def _attribute_problems(node: ast.Attribute) -> Iterator[str]:
