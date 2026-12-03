@@ -16,7 +16,7 @@ def fixture_extracted_text() -> str:
     data = (
         b"<html><body><h1>Visible</h1><script>secret()</script>"
         b"<style>.hidden{}</style><noscript>fallback</noscript>"
-        b"<p>Text</p></body></html>"
+        b"<nav>Menu Startseite</nav><p>Text</p></body></html>"
     )
     return extract_html(data)
 
@@ -26,7 +26,7 @@ def test_html_keeps_content_elements(extracted_text: str, visible_text: str) -> 
     assert visible_text in extracted_text, f"content text {visible_text!r} is missing"
 
 
-@pytest.mark.parametrize("hidden_text", ["secret", "fallback", ".hidden"])
+@pytest.mark.parametrize("hidden_text", ["secret", "fallback", ".hidden", "Menu"])
 def test_html_removes_non_content_elements(
     extracted_text: str,
     hidden_text: str,

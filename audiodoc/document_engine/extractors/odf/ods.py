@@ -2,6 +2,7 @@
 """Extract ODS sheets with lazy row/cell traversal and fixed output limits."""
 
 from collections.abc import Iterator
+from itertools import repeat
 
 from odf import teletype
 from odf.table import Table
@@ -10,7 +11,6 @@ from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
-    add_rows,
     finish_extraction,
     is_budget_spent,
     make_context,
@@ -40,21 +40,52 @@ def _iter_descendants(element: object, qname: tuple[str, str]) -> Iterator[objec
             stack.append(iter(children))
 
 
-def _row_text(row: object, ctx: ExtractContext) -> str:
-    """Join the text of at most the configured number of cells in a row.
+def _repeat(element: object, name: str) -> int:
+    """Return how many times LibreOffice repeats a row or cell, at least once."""
+    return int(str(odf_attribute(element, name) or 1))
 
-    A non-empty cell past the cap marks the result truncated by the column limit.
+
+def _row_text(row: object, ctx: ExtractContext) -> str:
+    """Join the repeated cells of a row within the column cap up to its last text.
+
+    Empty cells cost no work per repetition; a non-empty cell past the cap marks
+    the result truncated by the column limit.
     """
-    cells = _iter_descendants(row, _TABLE_CELL_QNAME)
-    cell_text = []
-    for index, cell in enumerate(cells):
+    cells: list[str] = []
+    position = 0
+    for cell in _iter_descendants(row, _TABLE_CELL_QNAME):
         text = teletype.extractText(cell).strip()
-        if index < MAX_SHEET_COLUMNS:
-            cell_text.append(text)
-        elif text:
-            ctx.budget.mark_truncated(StopReason.COLUMN_LIMIT)
-            break
-    return " | ".join(cell_text)
+        count = _repeat(cell, "numbercolumnsrepeated")
+        if text:
+            if position >= MAX_SHEET_COLUMNS:
+                ctx.budget.mark_truncated(StopReason.COLUMN_LIMIT)
+                break
+            cells.extend([""] * (position - len(cells)))
+            cells.extend([text] * min(count, MAX_SHEET_COLUMNS - position))
+            if position + count > MAX_SHEET_COLUMNS:
+                ctx.budget.mark_truncated(StopReason.COLUMN_LIMIT)
+                break
+        position += count
+    return " | ".join(cells)
+
+
+def _row_lines(table: object, ctx: ExtractContext) -> Iterator[str]:
+    """Yield the text of each non-empty repeated row within the row cap.
+
+    Empty rows cost no work per repetition; a non-empty row past the cap marks the
+    result truncated by the row limit.
+    """
+    position = 0
+    for row in _iter_descendants(table, _TABLE_ROW_QNAME):
+        ctx.check()
+        text = _row_text(row, ctx)
+        count = _repeat(row, "numberrowsrepeated")
+        if text:
+            yield from repeat(text, max(0, min(count, MAX_SHEET_ROWS - position)))
+            if position + count > MAX_SHEET_ROWS:
+                ctx.budget.mark_truncated(StopReason.ROW_LIMIT)
+                return
+        position += count
 
 
 def extract_ods(document: object, *, context: ExtractContext | None = None) -> str:
@@ -74,13 +105,10 @@ def extract_ods(document: object, *, context: ExtractContext | None = None) -> s
         if is_budget_spent(ctx):
             break
 
-        add_rows(
-            result,
-            ctx,
-            _iter_descendants(table, _TABLE_ROW_QNAME),
-            lambda row: _row_text(row, ctx),
-            max_rows=MAX_SHEET_ROWS,
-        )
+        for line in _row_lines(table, ctx):
+            add_chunk(result, ctx, line)
+            if is_budget_spent(ctx):
+                break
         if is_budget_spent(ctx):
             break
 

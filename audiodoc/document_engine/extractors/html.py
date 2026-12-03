@@ -11,7 +11,7 @@ def extract_html(data: bytes, *, context: ExtractContext | None = None) -> str:
     ctx = make_context(context)
     ctx.check()
     soup = BeautifulSoup(data, "html.parser")
-    for element in soup(["script", "style", "noscript"]):
+    for element in soup(["script", "style", "noscript", "nav"]):
         element.decompose()
     ctx.check()
     return ctx.budget.add(soup.get_text(separator="\n", strip=True))
