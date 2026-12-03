@@ -170,9 +170,9 @@ def test_detects_text_with_character_cut_at_probe_boundary() -> None:
     )
 
 
-def test_rejects_text_ending_in_incomplete_character() -> None:
-    data = "Итоги года".encode() + b"\xd0"
-
-    assert detect_format(data, "summary") is None, (
-        "a file ending in an incomplete character was detected as text"
+def test_detects_windows_1251_text_without_extension() -> None:
+    data = "Итоги года: план выполнен".encode("cp1251")
+    expected_format = "txt"
+    assert detect_format(data, "summary") == expected_format, (
+        "windows-1251 text without an extension was not detected as text"
     )

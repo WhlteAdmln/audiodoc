@@ -2,6 +2,7 @@
 """Extract plain text and Markdown while applying the shared output budget."""
 
 from audiodoc.document_engine.extractors.base import ExtractContext, make_context
+from audiodoc.document_engine.text_encoding import decode_text
 
 
 def extract_plain(
@@ -9,7 +10,7 @@ def extract_plain(
     *,
     context: ExtractContext | None = None,
 ) -> str:
-    """Decode TXT/Markdown as UTF-8 and return only the remaining text budget."""
+    """Decode TXT/Markdown and return only the remaining text budget."""
     ctx = make_context(context)
     ctx.check()
-    return ctx.budget.add(data.decode("utf-8-sig", errors="replace"))
+    return ctx.budget.add(decode_text(data))

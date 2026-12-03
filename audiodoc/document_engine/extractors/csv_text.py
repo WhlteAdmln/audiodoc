@@ -10,6 +10,7 @@ from audiodoc.document_engine.extractors.base import (
     add_chunk,
     make_context,
 )
+from audiodoc.document_engine.text_encoding import decode_text
 from audiodoc.errors.documents import CsvFieldTooLargeError
 
 _FIELD_LIMIT_ERROR_PREFIX = "field larger than field limit"
@@ -18,7 +19,7 @@ _FIELD_LIMIT_ERROR_PREFIX = "field larger than field limit"
 def extract_csv(data: bytes, *, context: ExtractContext | None = None) -> str:
     """Extract CSV rows until additional non-empty text exceeds the shared budget."""
     ctx = make_context(context)
-    text = data.decode("utf-8-sig", errors="replace")
+    text = decode_text(data)
     try:
         dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
     except csv.Error:
