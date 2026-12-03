@@ -17,6 +17,7 @@ from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odp import extract_odp
 from tests.support.builders import (
     create_odp,
+    create_odp_blocks,
 )
 from tests.support.odf_documents import load_document
 
@@ -74,3 +75,12 @@ def test_odp_extracts_slide_headings_and_paragraphs_from_loaded_document() -> No
 
     expected_text = "--- Слайд 1 ---\nODP test\nDocument engine works!"
     assert text == expected_text, "wrong slide text from a loaded document"
+
+
+def test_odp_keeps_slide_headings_and_paragraphs_in_document_order() -> None:
+    blocks = (("h", "Quartal 3"), ("p", "Umsatz +12 %"), ("h", "Ausblick"))
+
+    text = extract_odf(create_odp_blocks(blocks), "odp")
+
+    expected_text = "--- Слайд 1 ---\nQuartal 3\nUmsatz +12 %\nAusblick"
+    assert text == expected_text, "the slide text did not keep the document order"

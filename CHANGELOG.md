@@ -81,6 +81,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#286](https://github.com/WhlteAdmln/audiodoc/issues/286) When a document extraction child is killed at its deadline, the external programs it has started, such as Tesseract and DjVuLibre, are killed with it.
 - [#294](https://github.com/WhlteAdmln/audiodoc/issues/294) The architecture guides call the document deadline, concurrency and text budget fixed limits and name `MAX_WAITING_DOCUMENTS` as the only configurable one.
 - [#312](https://github.com/WhlteAdmln/audiodoc/issues/312) Saving an audio upload opens, writes and closes the file outside the event loop, so other requests are served meanwhile.
+- [#331](https://github.com/WhlteAdmln/audiodoc/issues/331) ODT, ODP and DOCX text keeps the document order of headings, paragraphs and tables, and EPUB chapters follow the spine.
 
 ### Removed
 

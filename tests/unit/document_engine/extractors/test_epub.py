@@ -9,7 +9,11 @@ from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.epub import extract_epub
-from tests.support.builders import create_epub, create_epub_with_navigation
+from tests.support.builders import (
+    create_epub,
+    create_epub_chapters,
+    create_epub_with_navigation,
+)
 from tests.support.hostile_documents import with_external_entity
 from tests.support.odf_documents import replace_member
 
@@ -87,3 +91,23 @@ def test_epub_reads_the_chapter_after_a_prolog_without_entities(prolog: str) -> 
     text = extract_epub(data)
 
     assert text == chapter_text, "the prolog changed the chapter text"
+
+
+def test_epub_reads_chapters_in_spine_order() -> None:
+    chapters = (("zwei.xhtml", "Zweites Kapitel"), ("eins.xhtml", "Erstes Kapitel"))
+    spine = ("eins.xhtml", "zwei.xhtml")
+
+    text = extract_epub(create_epub_chapters(chapters, spine))
+
+    expected_text = "Erstes Kapitel\n\nZweites Kapitel"
+    assert text == expected_text, "the EPUB chapters did not follow the spine"
+
+
+def test_epub_appends_a_document_missing_from_the_spine() -> None:
+    chapters = (("annex.xhtml", "Приложение А"), ("main.xhtml", "Основной текст"))
+    spine = ("main.xhtml",)
+
+    text = extract_epub(create_epub_chapters(chapters, spine))
+
+    expected_text = "Основной текст\n\nПриложение А"
+    assert text == expected_text, "the document outside the spine was not appended"

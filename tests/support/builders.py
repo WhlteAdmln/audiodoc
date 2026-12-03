@@ -188,6 +188,32 @@ def create_epub_with_navigation(
     return buffer.getvalue()
 
 
+def create_epub_chapters(
+    chapters: tuple[tuple[str, str], ...], spine: tuple[str, ...]
+) -> bytes:
+    """Create an EPUB with chapters in manifest order and a separate spine.
+
+    Each chapter is a file name and its paragraph; the spine lists file names.
+    """
+    epub = import_module("ebooklib.epub")
+    book = epub.EpubBook()
+    book.set_identifier("spine-order")
+    book.set_title("Spine order")
+    book.set_language("en")
+    items = {}
+    for file_name, text in chapters:
+        chapter = epub.EpubHtml(title=file_name, file_name=file_name, lang="en")
+        chapter.content = f"<p>{text}</p>"
+        book.add_item(chapter)
+        items[file_name] = chapter
+    book.spine = [items[file_name] for file_name in spine]
+    book.add_item(epub.EpubNcx())
+    book.add_item(epub.EpubNav())
+    buffer = BytesIO()
+    epub.write_epub(buffer, book)
+    return buffer.getvalue()
+
+
 def create_fb2() -> bytes:
     """Create a small FictionBook 2 document."""
     return (
@@ -233,6 +259,35 @@ def create_odt() -> bytes:
     document = odf_opendocument.OpenDocumentText()
     document.text.addElement(odf_text.H(outlinelevel=1, text="ODT test"))
     document.text.addElement(odf_text.P(text="Document engine works!"))
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+ODF_HEADING = "h"
+ODF_LIST_ITEM = "li"
+
+
+def create_odt_blocks(blocks: tuple[tuple[str, str], ...]) -> bytes:
+    """Create an ODT document of headings, paragraphs and list items in order.
+
+    Each block is a kind, ``h``, ``p`` or ``li``, and its text.
+    """
+    odf_opendocument = import_module("odf.opendocument")
+    odf_text = import_module("odf.text")
+    document = odf_opendocument.OpenDocumentText()
+    for kind, text in blocks:
+        paragraph = (
+            odf_text.H(outlinelevel=1, text=text)
+            if kind == ODF_HEADING
+            else odf_text.P(text=text)
+        )
+        if kind == ODF_LIST_ITEM:
+            item = odf_text.ListItem()
+            item.addElement(paragraph)
+            paragraph = odf_text.List()
+            paragraph.addElement(item)
+        document.text.addElement(paragraph)
     output = BytesIO()
     document.save(output)
     return output.getvalue()
@@ -289,6 +344,33 @@ def create_odp() -> bytes:
     page.addElement(frame)
     document.presentation.addElement(page)
 
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+def create_odp_blocks(blocks: tuple[tuple[str, str], ...]) -> bytes:
+    """Create an ODP slide whose text box holds headings and paragraphs in order.
+
+    Each block is a kind, ``h`` or ``p``, and its text.
+    """
+    odf_draw = import_module("odf.draw")
+    odf_opendocument = import_module("odf.opendocument")
+    odf_text = import_module("odf.text")
+    document = odf_opendocument.OpenDocumentPresentation()
+    textbox = odf_draw.TextBox()
+    for kind, text in blocks:
+        textbox.addElement(
+            odf_text.H(outlinelevel=1, text=text)
+            if kind == ODF_HEADING
+            else odf_text.P(text=text),
+            check_grammar=False,
+        )
+    frame = odf_draw.Frame(width="15cm", height="5cm", x="1cm", y="1cm")
+    frame.addElement(textbox)
+    page = odf_draw.Page(name="Slide 1", masterpagename="Default")
+    page.addElement(frame)
+    document.presentation.addElement(page)
     output = BytesIO()
     document.save(output)
     return output.getvalue()
