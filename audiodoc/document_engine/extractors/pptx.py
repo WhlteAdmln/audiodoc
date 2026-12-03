@@ -105,6 +105,6 @@ def _extract_table_rows(
     table_shape: GraphicFrame = cast("GraphicFrame", shape)
     for row in table_shape.table.rows:
         ctx.check()
-        line = " | ".join(cell.text.strip() for cell in row.cells)
-        if line and add_chunk(result, ctx, line):
+        cells = [cell.text.strip() for cell in row.cells]
+        if any(cells) and add_chunk(result, ctx, " | ".join(cells)):
             break

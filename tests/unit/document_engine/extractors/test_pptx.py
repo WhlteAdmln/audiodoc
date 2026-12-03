@@ -42,6 +42,21 @@ def _build_grouped_pptx() -> bytes:
     return output.getvalue()
 
 
+def test_pptx_skips_a_table_row_of_empty_cells() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    table = slide.shapes.add_table(2, 2, 0, 0, 3_000_000, 500_000).table
+    table.cell(0, 0).text = "Ost"
+    table.cell(0, 1).text = "9c"
+    output = BytesIO()
+    presentation.save(output)
+
+    text = extract_pptx(output.getvalue())
+
+    expected_text = "--- Слайд 1 ---\nOst | 9c"
+    assert text == expected_text, "an empty table row became a separator line"
+
+
 def test_pptx_extracts_text_inside_nested_group_shapes() -> None:
     text = extract_pptx(_build_grouped_pptx())
 

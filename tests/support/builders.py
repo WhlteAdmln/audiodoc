@@ -318,6 +318,33 @@ def create_ods(rows: tuple[tuple[str, ...], ...] = _ODS_ROWS) -> bytes:
     return output.getvalue()
 
 
+def create_repeated_ods(
+    rows: tuple[tuple[int, tuple[tuple[str, int], ...]], ...],
+) -> bytes:
+    """Create an ODS sheet whose rows and cells carry LibreOffice repeat counts.
+
+    Each row is its repeat count and its cells; each cell is its text and repeat
+    count, and an empty text makes an empty cell.
+    """
+    odf_opendocument = import_module("odf.opendocument")
+    odf_table = import_module("odf.table")
+    odf_text = import_module("odf.text")
+    document = odf_opendocument.OpenDocumentSpreadsheet()
+    table = odf_table.Table(name="Test sheet")
+    for row_count, cells in rows:
+        row = odf_table.TableRow(numberrowsrepeated=row_count)
+        for value, cell_count in cells:
+            cell = odf_table.TableCell(numbercolumnsrepeated=cell_count)
+            if value:
+                cell.addElement(odf_text.P(text=value))
+            row.addElement(cell)
+        table.addElement(row)
+    document.spreadsheet.addElement(table)
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 def create_odp() -> bytes:
     """Create a small ODP presentation."""
     odf_draw = import_module("odf.draw")
