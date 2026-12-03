@@ -51,6 +51,14 @@ def test_keeps_a_single_column_that_a_letter_could_split() -> None:
     assert text == expected_text, "a letter was used as the delimiter"
 
 
+def test_decodes_windows_1251_cells() -> None:
+    data = "Город;Население\nОмск;1110836\n".encode("cp1251")
+    expected = "Город | Население\nОмск | 1110836"
+    assert extract_csv(data) == expected, (
+        "windows-1251 cells became replacement characters"
+    )
+
+
 def test_strips_the_byte_order_mark() -> None:
     data = "\N{BYTE ORDER MARK}имя;значение\nа;б\n".encode()
 
@@ -58,14 +66,6 @@ def test_strips_the_byte_order_mark() -> None:
 
     expected_text = "имя | значение\nа | б"
     assert text == expected_text, "the byte order mark reached the text"
-
-
-def test_replaces_invalid_utf8_bytes() -> None:
-    text = extract_csv(b"ok,\xff\xfe\nfine,\xc3\n")
-
-    replacement = "\N{REPLACEMENT CHARACTER}"
-    expected_text = f"ok | {replacement * 2}\nfine | {replacement}"
-    assert text == expected_text, "invalid bytes were not replaced"
 
 
 def test_keeps_text_of_an_unterminated_quote() -> None:

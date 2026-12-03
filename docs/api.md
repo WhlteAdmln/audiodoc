@@ -138,6 +138,8 @@ Response `200`:
 
 PDF (OCR for pages without a text layer), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (OCR for scanned pages), TXT, MD, RTF, HTML, XML, CSV.
 
+TXT, MD and CSV are read as UTF-8 with or without a BOM; a file that is not valid UTF-8 is read as windows-1251. Other encodings are not detected. A file without a known extension is treated as text when its first 4096 bytes are UTF-8, or have no NUL byte and no control character other than tab, line feed, form feed and carriage return.
+
 Unsupported: legacy Office binary formats `.doc`, `.xls`, `.ppt`, and standalone image files. Image, animation, and video processing are outside this service.
 
 ## Optional correlation header: `X-Request-ID`

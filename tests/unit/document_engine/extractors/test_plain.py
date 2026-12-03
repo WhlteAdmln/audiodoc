@@ -15,10 +15,11 @@ def test_plain_extracts_utf8_and_removes_bom() -> None:
     )
 
 
-def test_plain_replaces_invalid_utf8_bytes() -> None:
-    expected_extract_plain = "hello\ufffdworld"
-    assert extract_plain(b"hello\xffworld") == expected_extract_plain, (
-        "invalid UTF-8 bytes must become replacement characters"
+def test_plain_decodes_windows_1251_text() -> None:
+    data = "Заметка: купить хлеб".encode("cp1251")
+    expected = "Заметка: купить хлеб"
+    assert extract_plain(data) == expected, (
+        "windows-1251 text became replacement characters"
     )
 
 
