@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract paragraphs and table rows from Microsoft Word documents."""
+"""Extract paragraphs and table rows from Microsoft Word documents in body order."""
 
 from io import BytesIO
 from typing import TypeAlias
@@ -7,7 +7,8 @@ from typing import TypeAlias
 from docx import Document
 from docx.document import Document as WordDocument
 from docx.oxml.simpletypes import ST_Merge
-from docx.oxml.table import CT_Row, CT_Tc
+from docx.oxml.table import CT_Row, CT_Tbl, CT_Tc
+from docx.oxml.text.paragraph import CT_P
 
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
@@ -34,39 +35,37 @@ def extract_docx(data: bytes, *, context: ExtractContext | None = None) -> str:
     _validate_table_row_widths(document, ctx)
     result: list[str] = []
 
-    if not _extract_paragraphs(document, ctx, result):
-        _extract_table_rows(document, ctx, result)
+    for block in document.element.body.inner_content_elements:
+        if _extract_block(block, ctx, result):
+            break
     return "\n".join(result)
 
 
-def _extract_paragraphs(
-    document: WordDocument, ctx: ExtractContext, result: list[str]
+def _extract_block(
+    block: CT_P | CT_Tbl, ctx: ExtractContext, result: list[str]
 ) -> bool:
-    """Add the non-empty paragraphs and return whether the budget is truncated."""
-    for paragraph in document.paragraphs:
+    """Add a body paragraph or table and return whether the budget is truncated."""
+    if isinstance(block, CT_P):
         ctx.check()
-        text = paragraph.text.strip()
+        text = block.text.strip()
         if text:
             add_chunk(result, ctx, text)
+        return ctx.budget.truncated
+    return _extract_table_rows(block, ctx, result)
+
+
+def _extract_table_rows(table: CT_Tbl, ctx: ExtractContext, result: list[str]) -> bool:
+    """Add the non-blank table rows and return whether the budget is truncated."""
+    row_above: _RowStarts = {}
+    for row in table.tr_lst:
+        ctx.check()
+        cells, row_above = _row_cells(row, row_above)
+        line = " | ".join(cells)
+        if line.strip():
+            add_chunk(result, ctx, line)
         if ctx.budget.truncated:
             return True
     return False
-
-
-def _extract_table_rows(
-    document: WordDocument, ctx: ExtractContext, result: list[str]
-) -> None:
-    """Add the non-blank table rows until the budget is truncated."""
-    for table in document.element.body.tbl_lst:
-        row_above: _RowStarts = {}
-        for row in table.tr_lst:
-            ctx.check()
-            cells, row_above = _row_cells(row, row_above)
-            line = " | ".join(cells)
-            if line.strip():
-                add_chunk(result, ctx, line)
-            if ctx.budget.truncated:
-                return
 
 
 def _row_cells(row: CT_Row, row_above: _RowStarts) -> tuple[list[str], _RowStarts]:

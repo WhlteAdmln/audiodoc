@@ -7,7 +7,7 @@ from audiodoc.common.text_budget import TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odt import extract_odt
-from tests.support.builders import create_odt
+from tests.support.builders import create_odt, create_odt_blocks
 from tests.support.odf_documents import load_document
 
 
@@ -37,3 +37,26 @@ def test_extract_odt_cuts_text_at_the_budget() -> None:
     expected = ("ODT", True)
     actual = (text, budget.truncated)
     assert actual == expected, "the heading was not cut at the budget"
+
+
+def test_odt_keeps_headings_and_paragraphs_in_document_order() -> None:
+    blocks = (
+        ("h", "Глава первая"),
+        ("p", "Утро в Твери."),
+        ("h", "Chapter 2"),
+        ("p", "Evening at Kirkwall."),
+    )
+
+    text = extract_odf(create_odt_blocks(blocks), "odt")
+
+    expected_text = "Глава первая\nУтро в Твери.\nChapter 2\nEvening at Kirkwall."
+    assert text == expected_text, "the ODT headings did not keep the document order"
+
+
+def test_odt_keeps_a_list_item_between_the_headings_around_it() -> None:
+    blocks = (("h", "Zutaten"), ("li", "200 g Mehl"), ("h", "Zubereitung"))
+
+    text = extract_odf(create_odt_blocks(blocks), "odt")
+
+    expected_text = "Zutaten\n200 g Mehl\nZubereitung"
+    assert text == expected_text, "the ODT list item did not keep the document order"

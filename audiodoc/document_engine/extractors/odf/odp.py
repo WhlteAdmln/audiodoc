@@ -1,11 +1,8 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Extract OpenDocument Presentation slide text within the shared text budget."""
 
-from itertools import chain
-
 from odf import teletype
 from odf.draw import Page
-from odf.text import H, P
 
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
@@ -13,6 +10,7 @@ from audiodoc.document_engine.extractors.base import (
     finish_extraction,
     make_context,
     odf_elements,
+    odf_text_blocks,
 )
 from audiodoc.errors.messages import EXTRACTION_MESSAGES
 
@@ -35,7 +33,7 @@ def _extract_page_text(
     ctx: ExtractContext,
     result: list[str],
 ) -> bool:
-    """Add the slide label, then its paragraphs and headings; return truncation."""
+    """Add the slide label, then its headings and paragraphs; return truncation."""
     ctx.check()
     if add_chunk(
         result,
@@ -44,7 +42,7 @@ def _extract_page_text(
     ):
         return True
 
-    for paragraph in chain(odf_elements(page, P), odf_elements(page, H)):
+    for paragraph in odf_text_blocks(page):
         ctx.check()
         if add_chunk(result, ctx, teletype.extractText(paragraph).strip()):
             return True

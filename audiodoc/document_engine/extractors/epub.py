@@ -95,13 +95,24 @@ def _chapter_markup(item: epub.EpubItem) -> str | bytes:
     return item.get_content()
 
 
+def _reading_order(book: epub.EpubBook) -> list[epub.EpubItem]:
+    """Return the documents in spine order, then those the spine leaves out."""
+    position: dict[str | None, int] = {}
+    for index, (idref, _) in enumerate(book.spine):
+        position.setdefault(idref, index)
+    return sorted(
+        book.get_items_of_type(ITEM_DOCUMENT),
+        key=lambda item: position.get(item.get_id(), len(position)),
+    )
+
+
 def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
     """Extract EPUB content incrementally, skipping navigation and service items."""
     ctx = make_context(context)
     book = epub.read_epub(io.BytesIO(data))
     result: list[str] = []
 
-    for item in book.get_items_of_type(ITEM_DOCUMENT):
+    for item in _reading_order(book):
         ctx.check()
         name = item.get_name().lower()
         if isinstance(item, epub.EpubNav) or NAV_ITEM_NAME in Path(name).stem.lower():

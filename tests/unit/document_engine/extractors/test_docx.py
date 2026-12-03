@@ -251,3 +251,19 @@ def test_docx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> N
 
     expected = "DOCX test\nName | Value"
     assert text == expected, "an external entity was resolved into the text"
+
+
+def test_docx_keeps_a_table_between_the_paragraphs_around_it() -> None:
+    document = Document()
+    document.add_paragraph("Перед таблицей")
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Q1"
+    table.cell(0, 1).text = "7,5 %"
+    document.add_paragraph("After the table")
+    output = BytesIO()
+    document.save(output)
+
+    text = extract_docx(output.getvalue())
+
+    expected_text = "Перед таблицей\nQ1 | 7,5 %\nAfter the table"
+    assert text == expected_text, "the DOCX table did not keep the body order"
