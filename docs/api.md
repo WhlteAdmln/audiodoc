@@ -21,7 +21,7 @@ Clients should use `code` for programmatic handling and may continue to display 
 | `document_rejected` | 400 | `/process-document` | The document cannot be processed |
 | `unsupported_format` | 400 | `/process-document` | The format is not supported |
 | `payload_too_large` | 413 | Both processing endpoints | The upload or processing payload exceeds its configured limit |
-| `processing_timeout` | 504 | `/process-document` | Document processing exceeded its deadline |
+| `processing_timeout` | 504 | `/process-document` | Document processing, one OCR page or one DjVuLibre command exceeded its time limit |
 | `dependency_missing` | 503 | `/process-document` | A required native dependency is unavailable |
 | `invalid_audio` | 400 | `/transcribe` | The uploaded file is not decodable audio |
 | `audio_too_long` | 400 | `/transcribe` | The uploaded audio exceeds the configured duration |
@@ -131,12 +131,12 @@ Response `200`:
 | 413 | Document processing payload or request body exceeds its configured limit, or extraction exceeds the memory cap of its child process (`payload_too_large`) |
 | 422 | The multipart form has no `file` field or an invalid `max_characters` (`invalid_request`) |
 | 503 | A required native dependency is missing (`dependency_missing`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
-| 504 | `DOCUMENT_PROCESSING_TIMEOUT` elapsed and the extraction process was stopped (`processing_timeout`) |
+| 504 | `DOCUMENT_PROCESSING_TIMEOUT` elapsed and the extraction process was stopped, or the OCR of one page or one DjVuLibre command exceeded its own 60-second limit (`processing_timeout`) |
 | 500 | Unexpected internal failure (`internal_error`); implementation details are not returned |
 
 ### Supported formats
 
-PDF (OCR for pages without a text layer), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (OCR for scanned pages), TXT, MD, RTF, HTML, XML, CSV.
+PDF (OCR for pages without a text layer), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (OCR for pages without a text layer), TXT, MD, RTF, HTML, XML, CSV.
 
 TXT, MD and CSV are read as UTF-8 with or without a BOM; a file that is not valid UTF-8 is read as windows-1251. Other encodings are not detected. A file without a known extension is treated as text when its first 4096 bytes are UTF-8, or have no NUL byte and no control character other than tab, line feed, form feed and carriage return.
 

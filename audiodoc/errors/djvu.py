@@ -17,12 +17,6 @@ class DjvuProcessingTimeoutError(ProcessingTimeoutError):
     public_message = ERROR_MESSAGES["djvu_processing_timeout"]
 
 
-class DjvuPageCountUnavailableError(DocumentRejectedError):
-    """Raised when the DjVu page count cannot be determined."""
-
-    public_message = ERROR_MESSAGES["djvu_page_count_unavailable"]
-
-
 class InvalidDjvuPageCountError(DocumentRejectedError):
     """Raised when the DjVu page count is malformed."""
 

@@ -16,7 +16,6 @@ import pytest
 import starlette.formparsers
 
 import audiodoc.document_engine.extractors.djvu as djvu_module
-import audiodoc.document_engine.extractors.djvu.ocr_pages as ocr_pages_module
 import audiodoc.document_engine.extractors.djvu.text_layer as text_layer_module
 from audiodoc.common.deadline import DeadlineExceededError
 from audiodoc.document_engine import pipeline as pipeline_module
@@ -369,14 +368,11 @@ def _mock_djvu(
     tools = DjvuTools("djvutxt", "djvused", "ddjvu")
     monkeypatch.setattr(djvu_module, "find_djvu_tools", lambda: tools)
     monkeypatch.setattr(
-        ocr_pages_module, "run_limited", lambda *_args, **_kwargs: (0, b"1\n", b"")
-    )
-    monkeypatch.setattr(
         text_layer_module,
         "run_limited",
         lambda *_args, **_kwargs: (
             return_code,
-            output,
+            b"1\n" + output + b"\f",
             PRIVATE_DETAIL.encode(),
         ),
     )

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 if TYPE_CHECKING:
     from PIL import Image
 
-from audiodoc.common.subprocess_runner import SubprocessTimeoutError, run_limited
+from audiodoc.common.subprocess_runner import run_limited
 from audiodoc.document_engine.limits import SUBPROCESS_TIMEOUT
 from audiodoc.errors.documents import DependencyMissingError
 
@@ -79,14 +79,7 @@ class _PytesseractProxy:
                 args.extend(["-l", lang])
             args.extend(shlex.split(config))
 
-            try:
-                return_code, output, stderr = run_limited(
-                    args,
-                    timeout=timeout,
-                )
-            except SubprocessTimeoutError as error:
-                message = "Tesseract process timeout"
-                raise RuntimeError(message) from error
+            return_code, output, stderr = run_limited(args, timeout=timeout)
 
             if return_code:
                 message = stderr.decode("utf-8", errors="replace")

@@ -6,6 +6,7 @@ import pytest
 from audiodoc.errors.images import (
     EmptyImageError,
     ImageRecognitionFailedError,
+    ImageRecognitionTimeoutError,
     ImageTooLargeError,
     TooManyImageFramesError,
     UnknownImageFormatError,
@@ -30,6 +31,10 @@ from audiodoc.errors.images import (
         (
             ImageRecognitionFailedError,
             "Не удалось распознать страницу изображения",
+        ),
+        (
+            ImageRecognitionTimeoutError,
+            "Превышено время распознавания страницы изображения",
         ),
     ],
 )

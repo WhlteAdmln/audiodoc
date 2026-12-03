@@ -6,7 +6,6 @@ import pytest
 from audiodoc.errors.djvu import (
     DjvuNoPagesError,
     DjvuOutputTooLargeError,
-    DjvuPageCountUnavailableError,
     DjvuPageRenderError,
     DjvuPageTooLargeError,
     DjvuProcessingTimeoutError,
@@ -22,10 +21,6 @@ from audiodoc.errors.djvu import (
     [
         (DjvuOutputTooLargeError, "Результат программы DjVuLibre слишком большой"),
         (DjvuProcessingTimeoutError, "Превышено время обработки DJVU"),
-        (
-            DjvuPageCountUnavailableError,
-            "Не удалось определить количество страниц DJVU",
-        ),
         (InvalidDjvuPageCountError, "Некорректное количество страниц DJVU"),
         (DjvuNoPagesError, "В DJVU не найдено страниц"),
         (DjvuTooManyPagesError, "В DJVU слишком много страниц"),

@@ -22,6 +22,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "empty_document": "Документ пуст",
     "empty_image": "Изображение пустое",
     "image_recognition_failed": "\u041d\u0435 удалось распознать страницу изображения",
+    "image_recognition_timeout": "Превышено время распознавания страницы изображения",
     "image_too_large": "Изображение слишком большое: превышен лимит пикселей",
     "missing_fb2_body": "\u0412 FB2 не найдено содержимое книги",
     "invalid_document_archive": (
@@ -34,9 +35,6 @@ ERROR_MESSAGES: dict[str, str] = {
     "csv_field_too_large": "Ячейка CSV слишком большая",
     "djvu_output_too_large": "Результат программы DjVuLibre слишком большой",
     "djvu_processing_timeout": "Превышено время обработки DJVU",
-    "djvu_page_count_unavailable": (
-        "\u041d\u0435 удалось определить количество страниц DJVU"
-    ),
     "invalid_djvu_page_count": "Некорректное количество страниц DJVU",
     "djvu_no_pages": "\u0412 DJVU не найдено страниц",
     "djvu_too_many_pages": "\u0412 DJVU слишком много страниц",

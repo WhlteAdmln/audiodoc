@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
-_TOOLS = ("djvutxt", "djvused", "ddjvu")
+_TOOLS = ("djvused", "ddjvu")
 
 _SCRIPT = """#!{python}
 import json
@@ -59,7 +59,7 @@ class FakeDjvuLibre:
     Each tool records its arguments and whether the ``.djvu`` file it was given
     exists, then acts as its ``ToolBehavior`` says: it waits, writes stderr and
     stdout, writes the page (when set) to its last argument and exits. By default
-    ``djvutxt`` prints a text layer, ``djvused`` reports one page and ``ddjvu``
+    ``djvused`` prints the page count and the text layer of one page, and ``ddjvu``
     renders a small TIFF page.
     """
 
@@ -74,8 +74,7 @@ class FakeDjvuLibre:
             script.write_text(_SCRIPT.format(python=sys.executable), encoding="utf-8")
             script.chmod(0o755)
         self._behaviors = {
-            "djvutxt": ToolBehavior(stdout=b"text layer"),
-            "djvused": ToolBehavior(stdout=b"1\n"),
+            "djvused": ToolBehavior(stdout=b"1\ntext layer\f"),
             "ddjvu": ToolBehavior(page=tiff_page()),
         }
         self._write_config()

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Client-safe exceptions raised while recognizing images with OCR."""
 
-from audiodoc.errors.documents import DocumentRejectedError
+from audiodoc.errors.documents import DocumentRejectedError, ProcessingTimeoutError
 from audiodoc.errors.messages import ERROR_MESSAGES
 
 
@@ -39,3 +39,9 @@ class ImageRecognitionFailedError(DocumentRejectedError):
     """Raised when Tesseract cannot recognize an image page."""
 
     public_message = ERROR_MESSAGES["image_recognition_failed"]
+
+
+class ImageRecognitionTimeoutError(ProcessingTimeoutError):
+    """Raised when Tesseract exceeds the time limit of one image page."""
+
+    public_message = ERROR_MESSAGES["image_recognition_timeout"]

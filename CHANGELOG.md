@@ -48,6 +48,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#318](https://github.com/WhlteAdmln/audiodoc/issues/318) The lock check and the link, section parity and OpenAPI documentation checks are split into helpers that keep the SonarQube complexity and return limits.
 - [#319](https://github.com/WhlteAdmln/audiodoc/issues/319) Tests build their inputs before `pytest.raises`, so only the call under test can raise inside it, and the settings tests assert the actual value first.
 - [#320](https://github.com/WhlteAdmln/audiodoc/issues/320) The writable directory probe, a test rule check and the `API_VERSION` comment no longer use an empty block, redundant parentheses or a trailing comment.
+- [#334](https://github.com/WhlteAdmln/audiodoc/issues/334) Every page of a DjVu text layer gets a page label, as PDF pages do, and DjVu extraction no longer runs `djvutxt`.
 
 ### Deprecated
 
@@ -84,6 +85,8 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#312](https://github.com/WhlteAdmln/audiodoc/issues/312) Saving an audio upload opens, writes and closes the file outside the event loop, so other requests are served meanwhile.
 - [#331](https://github.com/WhlteAdmln/audiodoc/issues/331) ODT, ODP and DOCX text keeps the document order of headings, paragraphs and tables, and EPUB chapters follow the spine.
 - [#332](https://github.com/WhlteAdmln/audiodoc/issues/332) ODS extraction expands repeated rows and cells, ODS and PPTX tables add no line for an empty row, and HTML extraction removes navigation.
+- [#334](https://github.com/WhlteAdmln/audiodoc/issues/334) A DjVu page without a text layer is recognized by OCR even when other pages have one.
+- [#334](https://github.com/WhlteAdmln/audiodoc/issues/334) An OCR page that exceeds its time limit returns `504 processing_timeout`, as a DjVuLibre command does, instead of `400 document_rejected`.
 
 ### Removed
 
