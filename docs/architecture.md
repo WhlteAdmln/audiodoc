@@ -92,7 +92,7 @@ For an offline deployment, pre-download the model to a local directory and set `
 
 `audiodoc/document_engine/` is independent of the HTTP layer, transcription, and configuration packages.
 
-Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages that draw content but have no text layer and scanned DJVU use Tesseract OCR; a blank PDF page is skipped. Standalone images and legacy binary Office formats are unsupported.
+Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages that draw content but have no text layer and DJVU pages without a text layer use Tesseract OCR; a blank PDF page is skipped. Each PDF and DJVU page gets a page label. Standalone images and legacy binary Office formats are unsupported.
 
 Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. Table iterators have independent row/column caps, and content past a cap marks the result truncated. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
 

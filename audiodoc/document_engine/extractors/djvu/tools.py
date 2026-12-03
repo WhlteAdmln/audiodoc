@@ -4,8 +4,6 @@
 import shutil
 from dataclasses import dataclass
 
-from audiodoc.errors.documents import DependencyMissingError
-
 
 @dataclass(frozen=True)
 class DjvuTools:
@@ -23,10 +21,3 @@ def find_djvu_tools() -> DjvuTools:
         djvused=shutil.which("djvused"),
         ddjvu=shutil.which("ddjvu"),
     )
-
-
-def require_djvutxt(tools: DjvuTools) -> str:
-    """Require the DjVu text-layer reader."""
-    if tools.djvutxt is None:
-        raise DependencyMissingError
-    return tools.djvutxt

@@ -12,7 +12,7 @@ from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.document_engine.ocr import recognize as recognize_module
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from audiodoc.errors.documents import DocumentRejectedError
+from audiodoc.errors.documents import DocumentRejectedError, ProcessingTimeoutError
 from tests.support.pil_images import OversizedImage, multi_page_tiff
 from tests.support.tesseract import FakeTesseract
 
@@ -148,17 +148,20 @@ def test_maps_output_that_is_not_utf8_to_a_recognition_error(
     assert message == expected, "invalid UTF-8 from Tesseract was not mapped"
 
 
-def test_maps_a_page_timeout_to_a_recognition_error(
+def test_maps_a_page_timeout_to_a_processing_timeout(
     tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(recognize_module, "OCR_PAGE_TIMEOUT", 0.3)
     tesseract.configure(delay=10)
 
-    with Image.new("RGB", (8, 8)) as image:
-        message = _rejection(image)
+    with (
+        Image.new("RGB", (8, 8)) as image,
+        pytest.raises(ProcessingTimeoutError) as caught,
+    ):
+        recognize_pages(image, "eng")
 
-    expected = "Не удалось распознать страницу изображения"
-    assert message == expected, "a hung page was not stopped"
+    expected = "Превышено время распознавания страницы изображения"
+    assert str(caught.value) == expected, "a hung page was not a processing timeout"
 
 
 def test_removes_the_image_directory_after_a_timeout(
@@ -170,7 +173,7 @@ def test_removes_the_image_directory_after_a_timeout(
     monkeypatch.setattr("tempfile.tempdir", None)
     monkeypatch.setattr(recognize_module, "OCR_PAGE_TIMEOUT", 0.3)
     tesseract.configure(delay=10)
-    with Image.new("RGB", (8, 8)) as image, pytest.raises(DocumentRejectedError):
+    with Image.new("RGB", (8, 8)) as image, pytest.raises(ProcessingTimeoutError):
         recognize_pages(image, "eng")
 
     leftovers = list(temporary_root.iterdir())

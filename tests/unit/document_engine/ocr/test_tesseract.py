@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 from pytesseract import TesseractError
 
+from audiodoc.common.subprocess_runner import SubprocessTimeoutError
 from audiodoc.document_engine.ocr.tesseract import ensure_ready, pytesseract
 from audiodoc.errors.documents import DependencyMissingError
 from tests.support.tesseract import FakeTesseract
@@ -183,8 +184,7 @@ def test_reports_output_that_is_not_utf8(tesseract: FakeTesseract) -> None:
 def test_reports_a_timeout(tesseract: FakeTesseract) -> None:
     tesseract.configure(delay=10)
 
-    with pytest.raises(RuntimeError) as caught:
+    with pytest.raises(TimeoutError) as caught:
         _recognize("eng", timeout=0.3)
 
-    expected_message = "Tesseract process timeout"
-    assert str(caught.value) == expected_message, "a hung Tesseract was not stopped"
+    assert caught.type is SubprocessTimeoutError, "a hung Tesseract was not stopped"

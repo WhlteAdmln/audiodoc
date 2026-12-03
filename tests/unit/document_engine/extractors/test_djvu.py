@@ -11,10 +11,11 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.djvu import extract_djvu
 from audiodoc.document_engine.extractors.djvu import ocr_pages as ocr_pages_module
 from audiodoc.document_engine.extractors.djvu import text_layer as text_layer_module
-from audiodoc.document_engine.extractors.djvu.ocr_pages import extract_ocr_pages
+from audiodoc.document_engine.extractors.djvu.ocr_pages import recognize_page
 from audiodoc.document_engine.limits import DJVU_RENDER_MAX_SIZE, MAX_DOCUMENT_PAGES
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
 from audiodoc.errors.base import AppError
+from audiodoc.errors.documents import ProcessingTimeoutError
 from tests.support.djvulibre import FakeDjvuLibre, ToolBehavior
 from tests.support.tesseract import FakeTesseract
 
@@ -42,11 +43,14 @@ def fixture_tesseract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeTe
 def fixture_scanned(
     djvulibre: FakeDjvuLibre, tesseract: FakeTesseract
 ) -> FakeDjvuLibre:
-    """Make the document a scan: an empty text layer and two pages for OCR."""
-    djvulibre.configure("djvutxt", ToolBehavior(stdout=b" \n\t"))
-    djvulibre.configure("djvused", ToolBehavior(stdout=b"2\n"))
+    """Make the document a scan: two pages with empty text layers for OCR."""
+    djvulibre.configure("djvused", ToolBehavior(stdout=_layer(" \n\t", "")))
     tesseract.configure(pages=[b" one ", b" two "])
     return djvulibre
+
+
+def _layer(*pages: str) -> bytes:
+    return (f"{len(pages)}\n" + "".join(f"{page}\f" for page in pages)).encode()
 
 
 def _rejection(data: bytes = _DJVU) -> str:
@@ -71,7 +75,7 @@ def _with_tools(
 def test_returns_the_text_layer() -> None:
     text = extract_djvu(_DJVU)
 
-    expected_text = "text layer"
+    expected_text = "--- Страница 1 ---\ntext layer"
     assert text == expected_text, "the text layer was not returned"
 
 
@@ -79,7 +83,7 @@ def test_runs_no_ocr_tool_when_a_text_layer_exists(djvulibre: FakeDjvuLibre) -> 
     extract_djvu(_DJVU)
 
     tools = [call["tool"] for call in djvulibre.calls]
-    expected_tools = ["djvused", "djvutxt"]
+    expected_tools = ["djvused"]
     assert tools == expected_tools, "OCR tools ran despite a text layer"
 
 
@@ -94,33 +98,34 @@ def test_removes_the_working_directory_after_success(
 ) -> None:
     extract_djvu(_DJVU)
 
-    document = Path(_tool_calls(djvulibre, "djvutxt")[0][0])
+    document = Path(_tool_calls(djvulibre, "djvused")[0][0])
     assert document.parent.exists() is False, "the working directory was left"
 
 
 def test_removes_the_working_directory_after_a_failure(
     djvulibre: FakeDjvuLibre,
 ) -> None:
-    djvulibre.configure("djvutxt", ToolBehavior(exit_code=1))
+    djvulibre.configure("djvused", ToolBehavior(exit_code=1))
     _rejection()
 
-    document = Path(_tool_calls(djvulibre, "djvutxt")[0][0])
+    document = Path(_tool_calls(djvulibre, "djvused")[0][0])
     assert document.parent.exists() is False, "the working directory was left"
 
 
-def test_requires_djvutxt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _with_tools(tmp_path, monkeypatch, "djvused", "ddjvu")
-
-    message = _rejection()
-
-    expected = "На сервере не установлена нужная программа"
-    assert message == expected, "a missing djvutxt was not reported"
-
-
-def test_requires_djvused_for_the_page_limit(
+def test_reads_the_text_layer_without_djvutxt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _with_tools(tmp_path, monkeypatch, "djvutxt", "ddjvu")
+    fake = _with_tools(tmp_path, monkeypatch, "djvused", "ddjvu")
+    fake.configure("djvused", ToolBehavior(stdout=_layer("Глава 9")))
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = "--- Страница 1 ---\nГлава 9"
+    assert text == expected_text, "the text layer needed djvutxt"
+
+
+def test_requires_djvused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _with_tools(tmp_path, monkeypatch, "ddjvu")
 
     message = _rejection()
 
@@ -131,8 +136,8 @@ def test_requires_djvused_for_the_page_limit(
 def test_requires_ddjvu_only_for_an_empty_text_layer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake = _with_tools(tmp_path, monkeypatch, "djvutxt", "djvused")
-    fake.configure("djvutxt", ToolBehavior(stdout=b"\n"))
+    fake = _with_tools(tmp_path, monkeypatch, "djvused")
+    fake.configure("djvused", ToolBehavior(stdout=_layer("\n")))
 
     message = _rejection()
 
@@ -140,50 +145,122 @@ def test_requires_ddjvu_only_for_an_empty_text_layer(
     assert message == expected, "missing OCR tools were not reported"
 
 
-def test_hides_djvutxt_errors_behind_a_safe_message(
+def test_hides_djvused_errors_behind_a_safe_message(
     djvulibre: FakeDjvuLibre,
 ) -> None:
     djvulibre.configure(
-        "djvutxt", ToolBehavior(exit_code=2, stderr="/srv/private/doc.djvu: bad")
+        "djvused", ToolBehavior(exit_code=10, stderr="/srv/private/doc.djvu: bad")
     )
 
     message = _rejection()
 
     expected = "Не удалось прочитать DJVU"
-    assert message == expected, "djvutxt details reached the client"
+    assert message == expected, "djvused details reached the client"
 
 
-def test_replaces_invalid_utf8_in_the_text_layer(djvulibre: FakeDjvuLibre) -> None:
-    djvulibre.configure("djvutxt", ToolBehavior(stdout=b"\xff\xfe" + "текст".encode()))
+def test_reads_the_page_count_and_text_layer_in_one_call(
+    djvulibre: FakeDjvuLibre,
+) -> None:
+    extract_djvu(_DJVU)
+
+    options = [args[1:] for args in _tool_calls(djvulibre, "djvused")]
+    expected_options = [["-e", "n; print-pure-txt"]]
+    assert options == expected_options, "djvused was not asked for the whole layer"
+
+
+def test_labels_each_page_of_the_text_layer(djvulibre: FakeDjvuLibre) -> None:
+    djvulibre.configure("djvused", ToolBehavior(stdout=_layer(" Вступление\n", "Итог")))
 
     text = extract_djvu(_DJVU)
 
-    expected_text = "\N{REPLACEMENT CHARACTER}\N{REPLACEMENT CHARACTER}текст"
+    expected_text = "--- Страница 1 ---\nВступление\n\n--- Страница 2 ---\nИтог"
+    assert text == expected_text, "text layer pages lost their labels"
+
+
+def test_rejects_a_text_layer_with_more_pages_than_counted(
+    djvulibre: FakeDjvuLibre,
+) -> None:
+    djvulibre.configure("djvused", ToolBehavior(stdout=b"2\nalpha\fbeta\fgamma\f"))
+
+    message = _rejection()
+
+    expected = "Не удалось прочитать DJVU"
+    assert message == expected, "a text layer that disagrees with the count passed"
+
+
+def test_rejects_a_text_layer_with_fewer_pages_than_counted(
+    djvulibre: FakeDjvuLibre,
+) -> None:
+    djvulibre.configure("djvused", ToolBehavior(stdout=b"3\nalpha\fbeta\f"))
+
+    message = _rejection()
+
+    expected = "Не удалось прочитать DJVU"
+    assert message == expected, "a short text layer passed as complete"
+
+
+def test_replaces_invalid_utf8_in_the_text_layer(djvulibre: FakeDjvuLibre) -> None:
+    djvulibre.configure(
+        "djvused", ToolBehavior(stdout=b"1\n\xff\xfe" + "текст\f".encode())
+    )
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = (
+        "--- Страница 1 ---\n\N{REPLACEMENT CHARACTER}\N{REPLACEMENT CHARACTER}текст"
+    )
     assert text == expected_text, "invalid bytes were not replaced"
 
 
 def test_cuts_an_oversized_text_layer_at_the_byte_cap(
     djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 2)
-    djvulibre.configure("djvutxt", ToolBehavior(stdout="ab\nвгд".encode()))
+    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 3)
+    djvulibre.configure("djvused", ToolBehavior(stdout="1\nab\nвгде\f".encode()))
 
     text = extract_djvu(_DJVU)
 
-    expected_text = "ab\nвг"
+    expected_text = "--- Страница 1 ---\nab\nвгд"
     assert text == expected_text, "the text layer was not cut at a whole character"
 
 
 def test_marks_an_oversized_text_layer_truncated(
     djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 3)
-    djvulibre.configure("djvutxt", ToolBehavior(stdout=b"Seite 1 bis 40"))
+    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 4)
+    djvulibre.configure("djvused", ToolBehavior(stdout=b"1\nSeite 1 bis 40\f"))
     context = ExtractContext(TextBudget(9_001), Deadline(30))
 
     extract_djvu(_DJVU, context=context)
 
     assert context.budget.stop_reason is StopReason.TEXT_LIMIT, "the cut was missed"
+
+
+def test_returns_the_pages_read_before_the_byte_cap(
+    djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 4)
+    djvulibre.configure(
+        "djvused", ToolBehavior(stdout=b"3\nok\fpart two is long\fthree\f")
+    )
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = "--- Страница 1 ---\nok\n\n--- Страница 2 ---\npart two is"
+    assert text == expected_text, "pages before the byte cap were lost"
+
+
+@pytest.mark.usefixtures("tesseract")
+def test_renders_no_page_beyond_the_byte_cap(
+    djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(text_layer_module, "MAX_EXTRACTED_TEXT_LENGTH", 3)
+    djvulibre.configure("djvused", ToolBehavior(stdout=b"4\nfirst page\f\f\f\f"))
+
+    extract_djvu(_DJVU)
+
+    expected_empty: list[list[str]] = []
+    assert _tool_calls(djvulibre, "ddjvu") == expected_empty, "a cut page was rendered"
 
 
 def test_rejects_a_text_layer_with_too_many_pages(djvulibre: FakeDjvuLibre) -> None:
@@ -197,22 +274,22 @@ def test_rejects_a_text_layer_with_too_many_pages(djvulibre: FakeDjvuLibre) -> N
     assert message == expected, "the page limit skipped the text layer"
 
 
-def test_stops_a_hung_djvutxt(
+def test_stops_a_hung_djvused(
     djvulibre: FakeDjvuLibre, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(text_layer_module, "SUBPROCESS_TIMEOUT", 0.3)
-    djvulibre.configure("djvutxt", ToolBehavior(delay=10))
+    djvulibre.configure("djvused", ToolBehavior(delay=10))
 
     message = _rejection()
 
     expected = "Превышено время извлечения текста DJVU"
-    assert message == expected, "a hung djvutxt was not stopped"
+    assert message == expected, "a hung djvused was not stopped"
 
 
-def test_reports_the_shared_deadline_during_djvutxt(
+def test_reports_the_shared_deadline_during_djvused(
     djvulibre: FakeDjvuLibre,
 ) -> None:
-    djvulibre.configure("djvutxt", ToolBehavior(delay=10))
+    djvulibre.configure("djvused", ToolBehavior(delay=10))
 
     with pytest.raises(DeadlineExceededError) as caught:
         extract_djvu(_DJVU, deadline=Deadline(0.3))
@@ -227,6 +304,46 @@ def test_recognizes_each_page_of_a_scan() -> None:
 
     expected_text = "--- Страница 1 ---\none\n\n--- Страница 2 ---\ntwo"
     assert text == expected_text, "the pages were not recognized in order"
+
+
+def test_recognizes_a_scanned_page_between_text_pages(
+    djvulibre: FakeDjvuLibre, tesseract: FakeTesseract
+) -> None:
+    djvulibre.configure("djvused", ToolBehavior(stdout=_layer("Пролог", " ", "Эпилог")))
+    tesseract.configure(pages=[b" scanned middle "])
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = (
+        "--- Страница 1 ---\nПролог\n\n--- Страница 2 ---\nscanned middle"
+        "\n\n--- Страница 3 ---\nЭпилог"
+    )
+    assert text == expected_text, "the scanned page between text pages was lost"
+
+
+@pytest.mark.usefixtures("tesseract")
+def test_renders_only_pages_without_a_text_layer(djvulibre: FakeDjvuLibre) -> None:
+    djvulibre.configure("djvused", ToolBehavior(stdout=_layer("один", "", "три", "")))
+
+    extract_djvu(_DJVU)
+
+    pages = [args[1] for args in _tool_calls(djvulibre, "ddjvu")]
+    expected_pages = ["-page=2", "-page=4"]
+    assert pages == expected_pages, "a page with a text layer was rendered"
+
+
+def test_maps_a_page_recognition_timeout_to_a_processing_timeout(
+    scanned: FakeDjvuLibre, tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("audiodoc.document_engine.ocr.recognize.OCR_PAGE_TIMEOUT", 0.3)
+    scanned.configure("djvused", ToolBehavior(stdout=_layer("")))
+    tesseract.configure(delay=10)
+
+    with pytest.raises(ProcessingTimeoutError) as caught:
+        extract_djvu(_DJVU)
+
+    expected = "Превышено время распознавания страницы изображения"
+    assert str(caught.value) == expected, "a hung OCR page did not time out"
 
 
 def test_renders_each_page_at_a_bounded_size(scanned: FakeDjvuLibre) -> None:
@@ -291,24 +408,23 @@ def test_renders_nothing_for_too_many_pages(scanned: FakeDjvuLibre) -> None:
     assert _tool_calls(scanned, "ddjvu") == expected_empty, "a page was rendered"
 
 
-def test_hides_djvused_errors_behind_a_safe_message(scanned: FakeDjvuLibre) -> None:
-    scanned.configure(
-        "djvused", ToolBehavior(exit_code=10, stderr="/srv/private: no such file")
-    )
-
-    message = _rejection()
-
-    expected = "Не удалось определить количество страниц DJVU"
-    assert message == expected, "djvused details reached the client"
-
-
-def test_rejects_an_oversized_page_count_output(scanned: FakeDjvuLibre) -> None:
-    scanned.configure("djvused", ToolBehavior(stdout=b"1" + b" " * 2048))
+def test_rejects_an_oversized_render_output(scanned: FakeDjvuLibre) -> None:
+    scanned.configure("ddjvu", ToolBehavior(stdout=b"warn " * 1000))
 
     message = _rejection()
 
     expected = "Результат программы DjVuLibre слишком большой"
-    assert message == expected, "oversized djvused output was read"
+    assert message == expected, "oversized ddjvu output was read"
+
+
+@pytest.mark.usefixtures("scanned")
+def test_skips_a_scanned_page_without_recognized_text(tesseract: FakeTesseract) -> None:
+    tesseract.configure(pages=[b" \n", b"Seite zwei"])
+
+    text = extract_djvu(_DJVU)
+
+    expected_text = "--- Страница 2 ---\nSeite zwei"
+    assert text == expected_text, "an empty scanned page left a label"
 
 
 def test_rejects_a_failed_render(scanned: FakeDjvuLibre) -> None:
@@ -369,7 +485,7 @@ def test_stops_a_hung_render(
 def _ocr_into(pages: Path, scanned: FakeDjvuLibre) -> str:
     document = pages.parent / "scan.djvu"
     document.write_bytes(_DJVU)
-    return extract_ocr_pages(document, pages, str(scanned.bin_dir / "ddjvu"), 2)
+    return recognize_page(document, pages, str(scanned.bin_dir / "ddjvu"), 2)
 
 
 def test_removes_rendered_pages_after_recognition(
@@ -401,7 +517,7 @@ def test_removes_a_rendered_page_when_recognition_fails(
 def _exact_fit_context(
     scanned: FakeDjvuLibre, tesseract: FakeTesseract, pages: int
 ) -> ExtractContext:
-    scanned.configure("djvused", ToolBehavior(stdout=str(pages).encode()))
+    scanned.configure("djvused", ToolBehavior(stdout=_layer(*[""] * pages)))
     page_text = "Скан №5"
     tesseract.configure(pages=[page_text.encode()])
     budget = TextBudget(len(f"--- Страница 1 ---\n{page_text}"))
