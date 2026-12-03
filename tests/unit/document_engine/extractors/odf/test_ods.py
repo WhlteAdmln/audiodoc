@@ -125,7 +125,8 @@ def test_ods_cuts_a_repeated_row_at_the_row_cap(
     text = extract_odf(data, "ods", context=context)
 
     expected = ("--- Лист: Test sheet ---\nq7\nq7", StopReason.ROW_LIMIT)
-    assert (text, context.budget.stop_reason) == expected, "the row cap was missed"
+    actual = (text, context.budget.stop_reason)
+    assert actual == expected, "the row cap was missed"
 
 
 def test_ods_cuts_a_repeated_cell_at_the_column_cap(
@@ -138,7 +139,8 @@ def test_ods_cuts_a_repeated_cell_at_the_column_cap(
     text = extract_odf(data, "ods", context=context)
 
     expected = ("--- Лист: Test sheet ---\nw | w", StopReason.COLUMN_LIMIT)
-    assert (text, context.budget.stop_reason) == expected, "the column cap was missed"
+    actual = (text, context.budget.stop_reason)
+    assert actual == expected, "the column cap was missed"
 
 
 def test_ods_ignores_huge_empty_padding_without_truncation() -> None:
@@ -150,4 +152,5 @@ def test_ods_ignores_huge_empty_padding_without_truncation() -> None:
     text = extract_odf(data, "ods", context=context)
 
     expected = ("--- Лист: Test sheet ---\nDauer", False)
-    assert (text, context.budget.truncated) == expected, "empty padding was not free"
+    actual = (text, context.budget.truncated)
+    assert actual == expected, "empty padding was not free"
