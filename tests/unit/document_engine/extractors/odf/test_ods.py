@@ -10,7 +10,7 @@ from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.ods import extract_ods
-from tests.support.builders import create_ods, create_repeated_ods
+from tests.support.builders import create_merged_ods, create_ods, create_repeated_ods
 from tests.support.odf_documents import load_document
 
 
@@ -154,3 +154,48 @@ def test_ods_ignores_huge_empty_padding_without_truncation() -> None:
     expected = ("--- Лист: Test sheet ---\nDauer", False)
     actual = (text, context.budget.truncated)
     assert actual == expected, "empty padding was not free"
+
+
+def test_ods_keeps_the_column_of_cells_after_a_merged_cell() -> None:
+    data = create_merged_ods(
+        (
+            (("Name", 2, False), ("", 1, True), ("Value", 1, False)),
+            (("a", 1, False), ("b", 1, False), ("c", 1, False)),
+        )
+    )
+
+    text = extract_odf(data, "ods")
+
+    expected_text = "--- Лист: Test sheet ---\nName |  | Value\na | b | c"
+    assert text == expected_text, "a covered cell shifted the next cell left"
+
+
+def test_ods_expands_repeated_covered_cells() -> None:
+    data = create_merged_ods(((("Region", 4, False), ("", 3, True), ("Σ", 1, False)),))
+
+    text = extract_odf(data, "ods")
+
+    expected_text = "--- Лист: Test sheet ---\nRegion |  |  |  | Σ"
+    assert text == expected_text, "repeated covered cells were not expanded"
+
+
+def test_ods_drops_the_hidden_text_of_a_covered_cell() -> None:
+    data = create_merged_ods(
+        ((("Q3", 2, False), ("skryto", 1, True), ("88", 1, False)),)
+    )
+
+    text = extract_odf(data, "ods")
+
+    expected_text = "--- Лист: Test sheet ---\nQ3 |  | 88"
+    assert text == expected_text, "the hidden text of a covered cell leaked"
+
+
+def test_ods_ignores_huge_covered_padding_without_truncation() -> None:
+    context = ExtractContext(TextBudget(653), Deadline(7))
+    data = create_merged_ods(((("Gesamt", 1, False), ("", 2_000_000_000, True)),))
+
+    text = extract_odf(data, "ods", context=context)
+
+    expected = ("--- Лист: Test sheet ---\nGesamt", False)
+    actual = (text, context.budget.truncated)
+    assert actual == expected, "covered padding was not free"
