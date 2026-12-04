@@ -51,6 +51,13 @@ def _repeat(element: object, name: str) -> int:
     return int(str(odf_attribute(element, name) or 1))
 
 
+def _cell_text(cell: object) -> str:
+    """Return the stripped text of a cell, empty for a cell covered by a merge."""
+    if getattr(cell, "qname", None) != _TABLE_CELL_QNAME:
+        return ""
+    return teletype.extractText(cell).strip()
+
+
 def _row_text(row: object, ctx: ExtractContext) -> str:
     """Join the repeated cells of a row within the column cap up to its last text.
 
@@ -61,11 +68,7 @@ def _row_text(row: object, ctx: ExtractContext) -> str:
     cells: list[str] = []
     position = 0
     for cell in _iter_descendants(row, _TABLE_CELL_QNAMES):
-        text = (
-            teletype.extractText(cell).strip()
-            if getattr(cell, "qname", None) == _TABLE_CELL_QNAME
-            else ""
-        )
+        text = _cell_text(cell)
         count = _repeat(cell, "numbercolumnsrepeated")
         if text:
             if position >= MAX_SHEET_COLUMNS:
