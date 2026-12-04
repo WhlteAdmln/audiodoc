@@ -58,6 +58,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#342](https://github.com/WhlteAdmln/audiodoc/issues/342) ODS extraction keeps the cells covered by a merged cell as empty cells, so the cells after a merged cell stay in their columns.
 - [#339](https://github.com/WhlteAdmln/audiodoc/issues/339) The operations guide, security checklist, architecture, API, format guide and README describe the user unit, lingering, process and egress checks, table and page limits, document deadline and extractor budget helpers as they are.
 - [#338](https://github.com/WhlteAdmln/audiodoc/issues/338) Compose gives `/tmp` room for the uploads in flight and starts no more Whisper threads than its CPU limit, the system unit makes an outside `BACKEND_TEMP_DIR` writable, and `make build` builds the version of `pyproject.toml`.
 - [#337](https://github.com/WhlteAdmln/audiodoc/issues/337) Uvicorn log lines get the service format, request ID, secret redaction and `LOG_LEVEL`, `audiodoc config check` validates the same settings as `audiodoc run`, and the upload limit message shows the exact limit.

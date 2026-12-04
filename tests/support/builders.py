@@ -345,6 +345,37 @@ def create_repeated_ods(
     return output.getvalue()
 
 
+def create_merged_ods(
+    rows: tuple[tuple[tuple[str, int, bool], ...], ...],
+) -> bytes:
+    """Create an ODS sheet whose merged cells cover the cells after them.
+
+    Each cell is its text, its count and whether it is covered: a covered cell
+    repeats by its count, and any other cell spans that many columns.
+    """
+    odf_opendocument = import_module("odf.opendocument")
+    odf_table = import_module("odf.table")
+    odf_text = import_module("odf.text")
+    document = odf_opendocument.OpenDocumentSpreadsheet()
+    table = odf_table.Table(name="Test sheet")
+    for cells in rows:
+        row = odf_table.TableRow()
+        for value, count, covered in cells:
+            cell = (
+                odf_table.CoveredTableCell(numbercolumnsrepeated=count)
+                if covered
+                else odf_table.TableCell(numbercolumnsspanned=count)
+            )
+            if value:
+                cell.addElement(odf_text.P(text=value))
+            row.addElement(cell)
+        table.addElement(row)
+    document.spreadsheet.addElement(table)
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 def create_odp() -> bytes:
     """Create a small ODP presentation."""
     odf_draw = import_module("odf.draw")
