@@ -83,7 +83,7 @@ def test_check_native_tools_reports_available_tools(
     expected = (
         "/usr/bin/tesseract",
         ("eng", "rus"),
-        DjvuTools("/usr/bin/djvutxt", "/usr/bin/djvused", "/usr/bin/ddjvu"),
+        DjvuTools("/usr/bin/djvused", "/usr/bin/ddjvu"),
         True,
     )
     actual = (
@@ -136,7 +136,7 @@ def test_check_native_tools_reports_missing_tesseract(
 
 
 @pytest.mark.usefixtures("tesseract")
-@pytest.mark.parametrize("missing_tool", ["djvutxt", "djvused", "ddjvu"])
+@pytest.mark.parametrize("missing_tool", ["djvused", "ddjvu"])
 def test_check_native_tools_reports_each_missing_djvu_tool(
     monkeypatch: pytest.MonkeyPatch,
     missing_tool: str,
@@ -152,6 +152,17 @@ def test_check_native_tools_reports_each_missing_djvu_tool(
         getattr(status.djvu_tools, missing_tool),
     )
     assert actual == expected, f"missing {missing_tool} is not reported"
+
+
+@pytest.mark.usefixtures("tesseract")
+def test_check_native_tools_reports_djvulibre_without_djvutxt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_native_tool_lookup(monkeypatch, missing="djvutxt")
+
+    status = diagnostics_module.check_native_tools()
+
+    assert status.djvulibre is True, "djvulibre was not reported without djvutxt"
 
 
 def _create_ready_app() -> object:
@@ -172,7 +183,7 @@ def test_ready_is_public_and_reports_native_dependencies(
         lambda: diagnostics_module.NativeToolsStatus(
             "/usr/bin/tesseract",
             ("eng", "rus"),
-            DjvuTools("/usr/bin/djvutxt", "/usr/bin/djvused", "/usr/bin/ddjvu"),
+            DjvuTools("/usr/bin/djvused", "/usr/bin/ddjvu"),
         ),
     )
     application = _create_ready_app()
@@ -204,7 +215,7 @@ def test_ready_reports_missing_programs_without_raising(
         lambda: diagnostics_module.NativeToolsStatus(
             None,
             (),
-            DjvuTools(None, "/usr/bin/djvused", None),
+            DjvuTools("/usr/bin/djvused", None),
         ),
     )
     application = _create_ready_app()

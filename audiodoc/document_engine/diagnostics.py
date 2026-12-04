@@ -25,13 +25,7 @@ class NativeToolsStatus:
     @property
     def djvulibre(self) -> bool:
         """Return whether all required DjVuLibre executables are available."""
-        return all(
-            (
-                self.djvu_tools.djvutxt,
-                self.djvu_tools.djvused,
-                self.djvu_tools.ddjvu,
-            )
-        )
+        return all((self.djvu_tools.djvused, self.djvu_tools.ddjvu))
 
 
 def check_native_tools() -> NativeToolsStatus:

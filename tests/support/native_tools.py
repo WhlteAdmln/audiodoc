@@ -17,7 +17,7 @@ class FakeNativeToolsCheck:
         self.status = NativeToolsStatus(
             "/opt/fake/tesseract",
             languages,
-            DjvuTools("/opt/fake/djvutxt", "/opt/fake/djvused", "/opt/fake/ddjvu"),
+            DjvuTools("/opt/fake/djvused", "/opt/fake/ddjvu"),
         )
         self.release = threading.Event()
         if not held:

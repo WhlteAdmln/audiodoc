@@ -365,7 +365,7 @@ def _mock_djvu(
     return_code: int = 0,
 ) -> None:
     """Replace DjVuLibre discovery and execution with deterministic responses."""
-    tools = DjvuTools("djvutxt", "djvused", "ddjvu")
+    tools = DjvuTools("djvused", "ddjvu")
     monkeypatch.setattr(djvu_module, "find_djvu_tools", lambda: tools)
     monkeypatch.setattr(
         text_layer_module,
