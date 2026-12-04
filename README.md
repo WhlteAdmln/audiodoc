@@ -4,6 +4,8 @@ A standalone HTTP service for Whisper audio transcription and document text extr
 
 A FastAPI service with a versioned HTTP contract. It exposes `/transcribe` for audio and `/process-document` for document text to any client that follows the [HTTP API](docs/api.md).
 
+This documentation describes the `main` branch, which can hold changes listed under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) that no release has yet. The installer installs the latest release, so read the documentation of its tag, for example `https://github.com/WhlteAdmln/audiodoc/tree/v0.3.1`.
+
 ## Features
 
 - Speech recognition with `faster-whisper`.

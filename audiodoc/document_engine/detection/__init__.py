@@ -27,14 +27,12 @@ def detect_format(
     The detection order is preserved: image extension, PDF/DJVU/OLE signatures,
     ZIP, RTF, extension, and text-content detection.
 
-    Standalone images are not processed; they are routed to the separate
-    Vision Engine.
+    Standalone images are not supported, so an image extension gives no format.
     """
     if not data:
         return None
 
     file_extension = Path(filename or "").suffix.lower()
-    # Images are handled by the separate Vision Engine.
     if file_extension in IMAGE_EXTENSIONS:
         return None
 

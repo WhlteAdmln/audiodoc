@@ -13,9 +13,9 @@ Complete this checklist on the actual machines A (client) and B (audiodoc/LLM). 
 | 7 | Each service has a different key | Compare protected `.env` files on A and B without displaying values | Keys differ |
 | 8 | Environment file permissions are restricted | `stat -c '%a %U %n' .env` on A and B | `600` or service-group `640` |
 | 9 | Secrets are absent from command-line arguments | `ps aux \| grep -E 'api-key\|audiodoc\|llama'` | No API key/token values |
-| 10 | Backend runs without root | `ps -o user= -C audiodoc` | Dedicated `audiodoc` account |
+| 10 | Backend runs without root | `ps -o user= -p "$(systemctl show -p MainPID --value audiodoc.service)"` | Dedicated `audiodoc` account |
 | 11 | Service cannot modify backend code | `sudo -u audiodoc sh -c 'touch /opt/audiodoc/.venv/lib/python3.*/site-packages/audiodoc/main.py'` | `Permission denied` |
-| 12 | Backend has no unrestricted internet egress | `sudo -u audiodoc curl -m 3 https://example.org` or inspect `IPAddressDeny` | No connection |
+| 12 | Backend has no unrestricted internet egress | `systemctl show audiodoc.service -p IPAddressDeny -p IPAddressAllow` | `IPAddressDeny` covers every address (`0.0.0.0/0 ::/0`); `IPAddressAllow` lists only the private subnet and loopback |
 | 13 | Whisper loads without network | Disconnect external network on B and restart service | Service starts; `/health` returns `loaded: true` |
 | 14 | Resource limits are active | `systemctl show audiodoc -p MemoryMax -p CPUQuotaPerSecUSec` | Values are set |
 | 15 | systemd sandbox reviewed | `systemd-analyze security audiodoc.service` | Findings reviewed and accepted |
