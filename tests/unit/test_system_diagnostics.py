@@ -102,16 +102,16 @@ def test_reports_python_version_support(
     assert result == expected, "wrong Python version verdict"
 
 
-@pytest.mark.parametrize("permissions", [0o600, 0o400, 0o700])
-def test_accepts_private_env_file(tmp_path: Path, permissions: int) -> None:
+@pytest.mark.parametrize("permissions", [0o600, 0o400, 0o700, 0o640, 0o440, 0o750])
+def test_accepts_restricted_env_file(tmp_path: Path, permissions: int) -> None:
     env_path = _write_env(tmp_path, permissions)
 
     result = diagnostics.check_env_file({"AUDIODOC_HOME": str(tmp_path)})
 
     expected = DiagnosticCheck(
-        "Environment file", "OK", f"Found with private permissions: {env_path}."
+        "Environment file", "OK", f"Found with restricted permissions: {env_path}."
     )
-    assert result == expected, "a private .env file must pass"
+    assert result == expected, "a restricted .env file must pass"
 
 
 def test_accepts_env_file_in_home_with_unusual_name(tmp_path: Path) -> None:
@@ -121,13 +121,13 @@ def test_accepts_env_file_in_home_with_unusual_name(tmp_path: Path) -> None:
     result = diagnostics.check_env_file({"AUDIODOC_HOME": str(home)})
 
     expected = DiagnosticCheck(
-        "Environment file", "OK", f"Found with private permissions: {env_path}."
+        "Environment file", "OK", f"Found with restricted permissions: {env_path}."
     )
     assert result == expected, "an unusual home path must not break the check"
 
 
 @pytest.mark.parametrize(
-    "permissions", [0o644, 0o000, 0o640, 0o604, 0o620, 0o602, 0o610, 0o200, 0o777]
+    "permissions", [0o644, 0o000, 0o604, 0o620, 0o602, 0o660, 0o641, 0o200, 0o777]
 )
 def test_rejects_env_file_with_insecure_permissions(
     tmp_path: Path, permissions: int
@@ -139,12 +139,17 @@ def test_rejects_env_file_with_insecure_permissions(
     expected = DiagnosticCheck(
         "Environment file",
         "FAIL",
-        f"Permissions must be private and owner-readable: {env_path}.",
+        "Permissions must allow the owner to read and deny group write and "
+        f"any access for others: {env_path}.",
     )
     assert result == expected, "a shared or unreadable .env file must fail"
 
 
-def test_rejects_missing_env_file(tmp_path: Path) -> None:
+def test_rejects_missing_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
     result = diagnostics.check_env_file({"AUDIODOC_HOME": str(tmp_path)})
 
     expected = DiagnosticCheck(
@@ -180,9 +185,44 @@ def test_rejects_env_symlink_to_private_file(tmp_path: Path) -> None:
     assert result == expected, "a symlinked .env file must not be followed"
 
 
+def test_checks_env_file_in_working_directory_without_home_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    checkout = tmp_path / "checkout-7q"
+    env_path = _write_env(checkout, 0o600)
+    monkeypatch.chdir(checkout)
+
+    result = diagnostics.check_env_file({"AUDIODOC_HOME": str(tmp_path / "home-3x")})
+
+    expected = DiagnosticCheck(
+        "Environment file", "OK", f"Found with restricted permissions: {env_path}."
+    )
+    assert result == expected, "the working directory .env file was not checked"
+
+
+def test_prefers_home_env_file_over_working_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home_env = _write_env(tmp_path / "home-k2", 0o644)
+    checkout = tmp_path / "checkout-w5"
+    _write_env(checkout, 0o600)
+    monkeypatch.chdir(checkout)
+
+    result = diagnostics.check_env_file({"AUDIODOC_HOME": str(home_env.parent)})
+
+    expected = DiagnosticCheck(
+        "Environment file",
+        "FAIL",
+        "Permissions must allow the owner to read and deny group write and "
+        f"any access for others: {home_env}.",
+    )
+    assert result == expected, "the home .env file did not take precedence"
+
+
 def test_reports_env_file_inspection_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(Path, "lstat", _fail_inspection)
 
     result = diagnostics.check_env_file({"AUDIODOC_HOME": str(tmp_path)})
