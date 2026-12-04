@@ -119,7 +119,7 @@ async def _process_upload(
     },
 )
 async def process_document_endpoint(
-    file: Annotated[UploadFile, File()],
+    file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
     queue: Annotated[WorkQueue, Depends(get_document_queue)],
     max_characters: Annotated[
         int | None, Form(ge=1, le=MAX_EXTRACTED_TEXT_LENGTH)

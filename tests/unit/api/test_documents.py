@@ -190,3 +190,12 @@ def test_busy_queue_asks_client_to_retry_later(busy_response: httpx2.Response) -
     assert busy_response.headers.get("Retry-After") == expected_retry_after, (
         "no Retry-After on a busy queue"
     )
+
+
+def test_publishes_the_document_upload_as_binary() -> None:
+    schema = create_app().openapi()["components"]["schemas"]
+    body = schema["Body_process_document_endpoint_process_document_post"]
+    expected_format = "binary"
+    assert body["properties"]["file"].get("format") == expected_format, (
+        "the document upload is not published as binary"
+    )

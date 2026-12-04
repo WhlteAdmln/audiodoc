@@ -124,7 +124,7 @@ async def _transcribe_upload(
     },
 )
 async def transcribe(
-    file: Annotated[UploadFile, File()],
+    file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
     configured_model_holder: Annotated[ModelHolder, Depends(get_model_holder)],
     queue: Annotated[WorkQueue, Depends(get_transcription_queue)],
     configured_settings: Annotated[Settings, Depends(get_app_settings)],
