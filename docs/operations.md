@@ -238,7 +238,7 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 | Service does not start | Check `.env` syntax and permissions, the selected Python environment, `journalctl`, and whether the port is already occupied. |
 | Startup fails while loading the model | The model loads before the service accepts requests, so the service exits instead of serving without it. Check `journalctl`, model provisioning, `WHISPER_MODEL_PATH`, disk space, network access for the first download, and whether offline mode was enabled before the model was present. |
 | `/ready` reports a missing OCR language | Install the matching Tesseract language package and verify `tesseract --list-langs`. |
-| DJVU extraction fails | Install DjVuLibre and verify `ddjvu`/`djvutxt` are available on `PATH`. |
+| DJVU extraction fails | Install DjVuLibre and verify `djvused` and `ddjvu` are available on `PATH`. |
 | Requests return `401` | Check that the endpoint uses the correct key: audio key for `/transcribe`, document key for `/process-document`. `/health` and `/ready` require no key. |
 | Requests return `413` | Check the endpoint's configured upload limit and the reverse proxy's body-size limit. |
 | Requests return `503` | The bounded work queue is full, or a document needs a system tool (Tesseract or DjVuLibre) that is missing; `/ready` shows missing tools. Inspect logs and retry after the advertised `Retry-After` interval. |

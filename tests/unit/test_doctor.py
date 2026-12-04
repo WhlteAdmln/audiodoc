@@ -93,7 +93,7 @@ def fixture_missing_native_tools_checks(
         NativeToolsStatus(
             "/usr/bin/tesseract",
             ("eng",),
-            DjvuTools(None, "/usr/bin/djvused", "/usr/bin/ddjvu"),
+            DjvuTools("/usr/bin/djvused", None),
         ),
     )
     return list(doctor.collect_doctor_checks({}))
@@ -390,7 +390,7 @@ def test_collect_doctor_checks_reports_native_tool_success(
         NativeToolsStatus(
             "/usr/bin/tesseract",
             ("eng", "rus"),
-            DjvuTools("/usr/bin/djvutxt", "/usr/bin/djvused", "/usr/bin/ddjvu"),
+            DjvuTools("/usr/bin/djvused", "/usr/bin/ddjvu"),
         ),
     )
 
@@ -419,7 +419,7 @@ def test_collect_doctor_checks_reports_missing_djvu_tool(
 ) -> None:
     djvu_check = missing_native_tools_checks[1]
 
-    missing_tool = "djvutxt"
+    missing_tool = "ddjvu"
     expected = ("FAIL", True)
     actual = (djvu_check.status, missing_tool in djvu_check.message)
     assert actual == expected, f"missing DjVuLibre tool was not reported: {djvu_check}"

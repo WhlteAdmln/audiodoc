@@ -216,7 +216,6 @@ def _collect_native_checks() -> tuple[DiagnosticCheck, ...]:
     missing_djvu_tools = [
         name
         for name, path in (
-            ("djvutxt", native_tools.djvu_tools.djvutxt),
             ("djvused", native_tools.djvu_tools.djvused),
             ("ddjvu", native_tools.djvu_tools.ddjvu),
         )
