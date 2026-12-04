@@ -109,8 +109,8 @@ def _check_cached_model(
             WHISPER_MODEL_CHECK_NAME,
             "FAIL",
             f"Model {model_name!r} is not available or is incomplete "
-            "in the local cache while offline mode is enabled."
-            "(WHISPER_OFFLINE or installer --offline).",
+            "in the local cache while offline mode is enabled by "
+            "WHISPER_OFFLINE or audiodoc doctor --offline.",
         )
 
     return DiagnosticCheck(

@@ -65,12 +65,15 @@ def check_python_version() -> DiagnosticCheck:
 
 
 def _env_mode_problem(env_path: Path, mode: int) -> str | None:
-    """Return why the .env file mode is unsafe, or None when it is private."""
+    """Return why the .env file mode is unsafe, or None when it is restricted."""
     if not stat.S_ISREG(mode):
         return f"Not a regular file: {env_path}."
     permissions = stat.S_IMODE(mode)
-    if permissions & 0o077 or permissions & stat.S_IRUSR == 0:
-        return f"Permissions must be private and owner-readable: {env_path}."
+    if permissions & (stat.S_IWGRP | stat.S_IRWXO) or not permissions & stat.S_IRUSR:
+        return (
+            "Permissions must allow the owner to read and deny group write and "
+            f"any access for others: {env_path}."
+        )
     return None
 
 
@@ -85,16 +88,25 @@ def _env_file_problem(env_path: Path) -> str | None:
     return _env_mode_problem(env_path, metadata.st_mode)
 
 
+def _env_file_path(environ: Mapping[str, str]) -> Path:
+    """Return the .env file that audiodoc run loads first."""
+    home_path = get_home_dir(environ) / ".env"
+    local_path = Path.cwd() / ".env"
+    if os.path.lexists(home_path) or not os.path.lexists(local_path):
+        return home_path
+    return local_path
+
+
 def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
-    """Check that the application .env file exists and has private permissions."""
-    env_path = get_home_dir(environ) / ".env"
+    """Check that the application .env file exists and has restricted permissions."""
+    env_path = _env_file_path(environ)
     problem = _env_file_problem(env_path)
     if problem is not None:
         return DiagnosticCheck(ENVIRONMENT_FILE_CHECK_NAME, "FAIL", problem)
     return DiagnosticCheck(
         ENVIRONMENT_FILE_CHECK_NAME,
         "OK",
-        f"Found with private permissions: {env_path}.",
+        f"Found with restricted permissions: {env_path}.",
     )
 
 

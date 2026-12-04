@@ -57,6 +57,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#336](https://github.com/WhlteAdmln/audiodoc/issues/336) `audiodoc doctor` accepts a `.env` file with mode `640`, checks the `.env` file in the working directory when `$AUDIODOC_HOME/.env` does not exist and names `audiodoc doctor --offline` in the offline model failure.
 - [#347](https://github.com/WhlteAdmln/audiodoc/issues/347) The OpenAPI contract marks the `file` upload fields as `format: binary`, so it is the same with the locked FastAPI and with FastAPI 0.165.1 or newer.
 - [#333](https://github.com/WhlteAdmln/audiodoc/issues/333) TXT, Markdown and CSV files that are not valid UTF-8 are read as windows-1251 instead of turning into replacement characters, and such text without a known extension is detected.
 - [#275](https://github.com/WhlteAdmln/audiodoc/issues/275) The API reference says that every HTTP error response of the service carries `detail` and `code`, not only those of the processing endpoints.

@@ -270,6 +270,23 @@ def test_whisper_model_check_rejects_missing_offline_model(
     )
 
 
+def test_whisper_model_check_names_doctor_offline_option(
+    cache_miss_calls: list[tuple[str, bool]],
+) -> None:
+    result = doctor.check_whisper_model(
+        Settings(WHISPER_MODEL_SIZE="medium", WHISPER_OFFLINE=True)
+    )
+
+    expected = (
+        "Model 'medium' is not available or is incomplete in the local cache "
+        "while offline mode is enabled by WHISPER_OFFLINE or "
+        "audiodoc doctor --offline."
+    )
+    assert result.message == expected, (
+        f"offline message does not name the offline switches: {cache_miss_calls}"
+    )
+
+
 def test_whisper_model_check_requires_cached_model_when_forced_offline(
     cache_miss_calls: list[tuple[str, bool]],
 ) -> None:
