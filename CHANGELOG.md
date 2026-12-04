@@ -98,6 +98,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#334](https://github.com/WhlteAdmln/audiodoc/issues/334) An OCR page that exceeds its time limit returns `504 processing_timeout`, as a DjVuLibre command does, instead of `400 document_rejected`.
 - [#335](https://github.com/WhlteAdmln/audiodoc/issues/335) The service loads the model selected by `WHISPER_MODEL_SIZE` at its pinned revision with one worker per `MAX_CONCURRENT_TRANSCRIPTIONS`, and `audiodoc doctor` checks the cache at that revision; an offline installation that cached `main` needs the pinned revision before it upgrades.
 - [#356](https://github.com/WhlteAdmln/audiodoc/issues/356) `make build` runs the `build` module of the project environment instead of the one of the system `python3`.
+- [#362](https://github.com/WhlteAdmln/audiodoc/issues/362) `make test-e2e` downloads the `tiny` Whisper model at its pinned revision instead of the latest one.
 
 ### Removed
 
