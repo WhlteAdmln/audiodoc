@@ -11,6 +11,7 @@ from audiodoc.document_engine.diagnostics import check_native_tools
 from audiodoc.system_diagnostics import DiagnosticCheck, collect_system_checks
 from audiodoc.transcription.model_revisions import (
     MODEL_REVISIONS,
+    InstalledModel,
     read_revision_marker,
 )
 
@@ -30,12 +31,17 @@ def _model_files_present(directory: Path) -> bool:
     )
 
 
-def _describe_revision(directory: Path) -> str:
-    """Describe the recorded name and revision of a model directory."""
-    installed = read_revision_marker(directory)
+def _describe_model(installed: InstalledModel | None) -> str:
+    """Describe the name and revision of a model, or its unknown revision."""
     if installed is None:
         return "unknown revision"
     return f"model {installed.name!r}, revision {installed.revision}"
+
+
+def _pinned_model(model_name: str) -> InstalledModel | None:
+    """Return a model at its pinned revision, or None when it has no pin."""
+    revision = MODEL_REVISIONS.get(model_name)
+    return None if revision is None else InstalledModel(model_name, revision)
 
 
 def _check_configured_model(model_directory: Path) -> DiagnosticCheck:
@@ -45,7 +51,7 @@ def _check_configured_model(model_directory: Path) -> DiagnosticCheck:
             WHISPER_MODEL_CHECK_NAME,
             "OK",
             f"Model files are present: {model_directory} "
-            f"({_describe_revision(model_directory)}).",
+            f"({_describe_model(read_revision_marker(model_directory))}).",
         )
     return DiagnosticCheck(
         WHISPER_MODEL_CHECK_NAME,
@@ -101,7 +107,7 @@ def _check_cached_model(
             WHISPER_MODEL_CHECK_NAME,
             "OK",
             f"Model {model_name!r} is available in the local cache "
-            f"({_describe_revision(cached_path)}).",
+            f"({_describe_model(_pinned_model(model_name))}).",
         )
 
     if offline:

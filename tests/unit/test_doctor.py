@@ -198,10 +198,27 @@ def test_whisper_model_check_accepts_cached_model(
     )
 
 
-def test_whisper_model_check_reports_unknown_revision_of_cached_model(
+def test_whisper_model_check_reports_pinned_revision_of_cached_model(
     cached_model_calls: list[tuple[str, bool]],
 ) -> None:
-    result = doctor.check_whisper_model(Settings(WHISPER_MODEL_SIZE="tiny"))
+    result = doctor.check_whisper_model(Settings(WHISPER_MODEL_SIZE="base.en"))
+
+    revision_detail = (
+        "model 'base.en', revision 3d3d5dee26484f91867d81cb899cfcf72b96be6c"
+    )
+    expected = ("OK", True)
+    assert (result.status, revision_detail in result.message) == expected, (
+        f"cached model was not reported at its pinned revision: {result}, "
+        f"calls {cached_model_calls}"
+    )
+
+
+def test_whisper_model_check_reports_unknown_revision_of_unpinned_cached_model(
+    cached_model_calls: list[tuple[str, bool]],
+) -> None:
+    result = doctor.check_whisper_model(
+        Settings(WHISPER_MODEL_SIZE="Systran/faster-distil-whisper-large-v3")
+    )
 
     unknown_detail = "unknown revision"
     expected = ("OK", True)
