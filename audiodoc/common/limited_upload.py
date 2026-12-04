@@ -16,6 +16,7 @@ CHUNK_SIZE = MEBIBYTE
 
 
 def _size(limit: int) -> str:
+    """Render a byte limit exactly in the largest unit that divides it."""
     if limit % MEBIBYTE == 0:
         return SIZE_UNITS["mebibytes"].format(size=limit // MEBIBYTE)
     if limit % KIBIBYTE == 0:
