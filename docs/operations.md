@@ -191,7 +191,7 @@ systemctl --user restart audiodoc.service
 systemctl --user stop audiodoc.service
 ```
 
-For the system-wide unit installed using the production guide, use `sudo systemctl` instead of `systemctl --user`. Do not run two audiodoc instances against the same temp directory or port. When starting manually for development, run the command from the application environment and bind to loopback unless the network layout explicitly requires a private interface:
+A user unit starts at boot and keeps running after its user logs out only when lingering is enabled for that user: `sudo loginctl enable-linger "$USER"`. For the system-wide unit installed using the production guide, use `sudo systemctl` instead of `systemctl --user`. Do not run two audiodoc instances against the same temp directory or port. When starting manually for development, run the command from the application environment and bind to loopback unless the network layout explicitly requires a private interface:
 
 ```bash
 audiodoc run --host 127.0.0.1 --port 8000
@@ -267,7 +267,7 @@ systemctl --user start audiodoc.service
 
 The installer builds the new virtual environment next to the old one, checks it with `audiodoc doctor --offline`, and only then replaces `.venv`; when a step fails, the old environment stays in place. It keeps `.env`, `models/`, `tmp/`, and the systemd unit, and does not start the service. It deletes the previous environment after a successful switch, so copy `.venv` first (for example `cp -a .venv .venv.backup`) to keep it for a [rollback](#10-safe-rollback). Set `AUDIODOC_HOME` for an installation outside `~/audiodoc`.
 
-The unit keeps pointing at `.venv`, so it needs no change to start the new release. A new release can render a different unit: compare `audiodoc service install --system --print` with the installed unit, replace it with `audiodoc service install --system --force` when it differs, and run `systemctl daemon-reload`. For the [production layout](#production-deployment), check ownership and modes again and regenerate the integrity baseline.
+The unit keeps pointing at `.venv`, so it needs no change to start the new release. A new release can render a different unit: compare `audiodoc service install --print` with the user unit the installer created, replace it with `audiodoc service install --force` when it differs, and run `systemctl --user daemon-reload`. For the [production layout](#production-deployment), check ownership and modes again and regenerate the integrity baseline.
 
 ### Docker and Compose
 

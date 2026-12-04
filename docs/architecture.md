@@ -94,12 +94,12 @@ For an offline deployment, pre-download the model to a local directory and set `
 
 Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages that draw content but have no text layer and DJVU pages without a text layer use Tesseract OCR; a blank PDF page is skipped. Each PDF and DJVU page gets a page label. Standalone images and legacy binary Office formats are unsupported.
 
-Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. Table iterators have independent row/column caps, and content past a cap marks the result truncated. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
+Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. XLSX and ODS sheets have independent row and column caps, and content past a cap marks the result truncated; a DOCX table row wider than `MAX_TABLE_ROW_CELLS` grid cells rejects the document with `400`, and DOCX tables have no row cap and PPTX tables no cap. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
 
 ## 6. Limits and security boundaries
 
 - Audio and document routes use distinct Bearer keys. Startup fails closed unless both are configured or `ALLOW_UNAUTHENTICATED=true` is deliberately enabled for local development.
-- Audio uploads default to 25 MiB and 600 seconds. Document uploads are limited to a fixed 50 MiB and 500 pages, which no setting changes.
+- Audio uploads default to 25 MiB and 600 seconds. Document uploads are limited to a fixed 50 MiB, and PDF and DJVU documents to 500 pages; no setting changes these limits.
 - Document extraction has a fixed 180-second deadline, two concurrent documents, and a 2,000,000-character server budget that no setting changes; only the length of the waiting queue is configurable, through `MAX_WAITING_DOCUMENTS`. A client may further reduce the text budget through `max_characters`.
 - Each document is extracted in a child process forked from a multiprocessing fork server. On Linux its data memory is capped at 2 GiB (`MAX_DOCUMENT_MEMORY`); other platforms do not enforce the cap. The child is killed when the deadline expires, which returns `processing_timeout`; a parser that runs out of memory or a child that dies without a result returns `payload_too_large`. Before the child is killed it is suspended, and every external program it has started (Tesseract, DjVuLibre) is killed with it, so no work of a stopped document outlives its deadline.
 - ZIP member count (10,000), decompressed size (200 MiB), individual member size (50 MiB), and compression ratio (100) are capped. A nested ZIP archive is rejected, except an Office package (`.docx`, `.xlsx`, `.pptx` and their macro variants) in an `embeddings/` folder, where Office keeps native charts; it is checked like any other member and never extracted. XLSX/ODS ranges, PDF/DJVU rendering, OCR images, and external program output are also limited.
@@ -117,7 +117,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
 - `common/`: deadlines, queues, limited uploads/subprocesses, isolated child-process calls, safe logging and request IDs.
-- `config/`: environment-backed settings and project paths.
+- `config/`: environment-backed settings.
 - `document_engine/`: limits, detection, guards, OCR, extractors and pipeline.
 - `errors/`: typed errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
