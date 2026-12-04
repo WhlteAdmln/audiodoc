@@ -164,7 +164,7 @@ release-check:
 	cd dist && sha256sum --check --status SHA256SUMS
 
 build:
-	bash scripts/build_release.sh "$(VERSION)"
+	PATH="$(PYTHON_SCRIPTS_DIR):$$PATH" bash scripts/build_release.sh "$(VERSION)"
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage .coverage.* coverage.xml htmlcov junit.xml dist build

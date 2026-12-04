@@ -371,6 +371,15 @@ def test_build_defaults_to_the_project_version() -> None:
     assert fragment in makefile, "make build must not default to a foreign version"
 
 
+def test_build_runs_the_release_script_from_the_project_environment() -> None:
+    makefile = _read_project_file("Makefile")
+    fragment = (
+        'build:\n\tPATH="$(PYTHON_SCRIPTS_DIR):$$PATH" '
+        'bash scripts/build_release.sh "$(VERSION)"'
+    )
+    assert fragment in makefile, "make build must not use the system build module"
+
+
 def test_sdist_manifest_includes_only_the_safe_environment_template() -> None:
     manifest = _read_project_file("MANIFEST.in").splitlines()
     expected_manifest = ["include .env.example", "exclude .env"]
