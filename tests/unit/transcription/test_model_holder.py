@@ -102,7 +102,9 @@ def test_build_model_uses_supplied_application_settings(
         "device": "cuda",
         "compute_type": "float16",
         "cpu_threads": 3,
+        "num_workers": 1,
         "local_files_only": True,
+        "revision": None,
     }
     assert captured == expected_arguments, (
         "WhisperModel must receive the supplied settings"

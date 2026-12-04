@@ -160,7 +160,7 @@ Keep `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` different, long, and rando
 
 ## 3. Whisper model and offline startup
 
-Without `WHISPER_MODEL_PATH`, a manual start, the user-level unit, and the Docker container download the selected Whisper model on the first start. The hardened system unit cannot reach the internet, so it needs a model provisioned in advance. On such a host, or any host without unrestricted internet access, download or copy the model during a controlled preparation step, set `WHISPER_MODEL_PATH` to the local model directory, and set `WHISPER_OFFLINE=true` after confirming the files are present.
+Without `WHISPER_MODEL_PATH`, a manual start, the user-level unit, and the Docker container download the selected Whisper model at its pinned revision on the first start. The hardened system unit cannot reach the internet, so it needs a model provisioned in advance. On such a host, or any host without unrestricted internet access, download or copy the model during a controlled preparation step, set `WHISPER_MODEL_PATH` to the local model directory, and set `WHISPER_OFFLINE=true` after confirming the files are present.
 
 For example, the relevant `.env` settings may look like:
 

@@ -3,6 +3,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -52,7 +53,7 @@ def fixture_cached_model_calls(
     model_directory = _create_model_directory(tmp_path / "cached-model")
     calls: list[tuple[str, bool]] = []
 
-    def fake_download(name: str, *, local_files_only: bool) -> str:
+    def fake_download(name: str, *, local_files_only: bool, **_kwargs: object) -> str:
         calls.append((name, local_files_only))
         return str(model_directory)
 
@@ -64,6 +65,27 @@ def fixture_cached_model_calls(
     return calls
 
 
+@pytest.fixture(name="cached_model_revisions")
+def fixture_cached_model_revisions(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> list[str | None]:
+    """Serve a cached Whisper model and record each requested revision."""
+    model_directory = _create_model_directory(tmp_path / "pinned-model")
+    revisions: list[str | None] = []
+
+    def fake_download(_name: str, **kwargs: object) -> str:
+        revisions.append(cast("str | None", kwargs.get("revision")))
+        return str(model_directory)
+
+    monkeypatch.setattr(
+        doctor.importlib,
+        "import_module",
+        lambda _name: SimpleNamespace(download_model=fake_download),
+    )
+    return revisions
+
+
 @pytest.fixture(name="cache_miss_calls")
 def fixture_cache_miss_calls(
     monkeypatch: pytest.MonkeyPatch,
@@ -71,7 +93,7 @@ def fixture_cache_miss_calls(
     """Miss the Whisper model cache and record each download request."""
     calls: list[tuple[str, bool]] = []
 
-    def cache_miss(name: str, *, local_files_only: bool) -> str:
+    def cache_miss(name: str, *, local_files_only: bool, **_kwargs: object) -> str:
         calls.append((name, local_files_only))
         raise OSError
 
@@ -197,6 +219,17 @@ def test_whisper_model_check_looks_up_cached_model_locally(
     expected_calls = [("small", True)]
     assert cached_model_calls == expected_calls, (
         "cached model was not looked up once in the local cache only"
+    )
+
+
+def test_whisper_model_check_looks_up_pinned_revision_of_cached_model(
+    cached_model_revisions: list[str | None],
+) -> None:
+    doctor.check_whisper_model(Settings(WHISPER_MODEL_SIZE="medium"))
+
+    expected_revisions = ["08e178d48790749d25932bbc082711ddcfdfbc4f"]
+    assert cached_model_revisions == expected_revisions, (
+        "cached model was not looked up at its pinned revision"
     )
 
 

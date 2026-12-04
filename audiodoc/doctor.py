@@ -9,7 +9,10 @@ from pathlib import Path
 from audiodoc.config import ConfigError, Settings, load_settings
 from audiodoc.document_engine.diagnostics import check_native_tools
 from audiodoc.system_diagnostics import DiagnosticCheck, collect_system_checks
-from audiodoc.transcription.model_revisions import read_revision_marker
+from audiodoc.transcription.model_revisions import (
+    MODEL_REVISIONS,
+    read_revision_marker,
+)
 
 REQUIRED_TESSERACT_LANGUAGES = ("rus", "eng")
 CUDA_DEVICE = "cuda"
@@ -78,7 +81,13 @@ def _cached_model_path(
 ) -> Path | None:
     """Return the locally cached model directory, or None when it is not cached."""
     try:
-        return Path(download_model(model_name, local_files_only=True))
+        return Path(
+            download_model(
+                model_name,
+                local_files_only=True,
+                revision=MODEL_REVISIONS.get(model_name),
+            )
+        )
     except OSError:
         return None
 

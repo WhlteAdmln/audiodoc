@@ -82,7 +82,7 @@ Typed `BackendError` exceptions are mapped to safe public messages and status co
 
 `audiodoc/transcription/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference outside the event loop and uses a bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables.
 
-`model_revisions.py` pins each supported model name to a commit of its Hugging Face repository. `audiodoc model download` downloads that revision and records the name and revision in `.audiodoc-model.json` in the model directory; `audiodoc doctor` reports them, and a model without this file is reported as an unknown revision. Changing a pinned revision is a reviewed code change.
+`model_revisions.py` pins each supported model name to a commit of its Hugging Face repository. `audiodoc model download` downloads that revision and records the name and revision in `.audiodoc-model.json` in the model directory; without `WHISPER_MODEL_PATH`, the service downloads and loads the model selected by `WHISPER_MODEL_SIZE` at its pinned revision, and `audiodoc doctor` looks it up in the cache at that revision. `audiodoc doctor` reports the recorded name and revision, and a model without this file is reported as an unknown revision. Changing a pinned revision is a reviewed code change.
 
 For an offline deployment, pre-download the model to a local directory and set `WHISPER_MODEL_PATH` and `WHISPER_OFFLINE=true`. `local_files_only=true` prevents an implicit model download. The machine must still have all model files and runtime dependencies installed before network egress is blocked.
 

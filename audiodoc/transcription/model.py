@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from audiodoc.config import Settings, get_settings
+from audiodoc.transcription.model_revisions import MODEL_REVISIONS
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,11 @@ def _build_model(configured_settings: Settings | None = None) -> _WhisperModel:
             device=active_settings.WHISPER_DEVICE,
             compute_type=active_settings.WHISPER_COMPUTE_TYPE,
             cpu_threads=active_settings.WHISPER_CPU_THREADS,
+            num_workers=active_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
             local_files_only=active_settings.WHISPER_OFFLINE,
+            revision=None
+            if active_settings.WHISPER_MODEL_PATH
+            else MODEL_REVISIONS.get(active_settings.WHISPER_MODEL_SIZE),
         ),
     )
 
