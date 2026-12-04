@@ -1,7 +1,7 @@
 PYTHON_VERSION ?= 3.13
 PYTHON_BOOTSTRAP ?= python$(PYTHON_VERSION)
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
-VERSION ?= dev
+VERSION ?= $(PROJECT_VERSION)
 PROJECT_VERSION = $(shell $(PYTHON) -c "import tomllib; from pathlib import Path; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])")
 PYTHON_SCRIPTS_DIR = $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_path('scripts'))")
 

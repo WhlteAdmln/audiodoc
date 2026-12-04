@@ -11,6 +11,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+from dotenv import dotenv_values
+
+from audiodoc.env_readers import resolve_temp_dir
+
 ServiceMode = Literal["user", "system"]
 USER_MODE: ServiceMode = "user"
 SYSTEM_MODE: ServiceMode = "system"
@@ -20,6 +24,7 @@ DEFAULT_IP_ADDRESS_ALLOW = ("10.8.0.0/24", "127.0.0.1")
 PROTECTED_HOME_ROOTS = (Path("/home"), Path("/root"), Path("/run/user"))
 SYSTEM_CACHE_DIRECTORY_NAME = "audiodoc"
 SYSTEM_MODEL_CACHE = Path("/var/cache") / SYSTEM_CACHE_DIRECTORY_NAME / "huggingface"
+PRIVATE_TEMP_ROOTS = (Path("/tmp"), Path("/var/tmp"))  # noqa: S108  # PrivateTmp mounts
 
 _UNIT_TEMPLATE = """[Unit]
 Description={description}
@@ -130,6 +135,24 @@ def _home_protection(home: Path, runtime: PythonRuntime) -> list[str]:
     return ["ProtectHome=tmpfs", f"BindReadOnlyPaths={binds}"]
 
 
+def _writable_paths(home: Path) -> str:
+    """Return the ReadWritePaths words for the home temp dir and BACKEND_TEMP_DIR.
+
+    The unit reads BACKEND_TEMP_DIR from the home .env file. PrivateTmp already
+    makes /tmp and /var/tmp writable, so a temp dir under them, or under the home
+    temp dir, needs no entry of its own.
+    """
+    default = home / "tmp"
+    configured = resolve_temp_dir(
+        home, dotenv_values(home / ".env").get("BACKEND_TEMP_DIR") or ""
+    )
+    covered = any(
+        configured.is_relative_to(root) for root in (*PRIVATE_TEMP_ROOTS, default)
+    )
+    paths = (default,) if covered else (default, configured)
+    return " ".join(_word_systemd_path(str(path)) for path in paths)
+
+
 def _validate_unit_arguments(
     home: Path,
     runtime: PythonRuntime,
@@ -224,7 +247,7 @@ def render_service_unit(
                 "PrivateTmp=true",
                 "ProtectSystem=strict",
                 *_home_protection(home, runtime),
-                f"ReadWritePaths={_word_systemd_path(str(home / 'tmp'))}",
+                f"ReadWritePaths={_writable_paths(home)}",
                 f"CacheDirectory={SYSTEM_CACHE_DIRECTORY_NAME}",
                 f"Environment={_quote_systemd_value(f'HF_HOME={SYSTEM_MODEL_CACHE}')}",
                 "ProtectKernelTunables=true",

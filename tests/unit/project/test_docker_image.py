@@ -198,7 +198,7 @@ def test_docker_entrypoint_dispatches_cli_subcommands(snippet: str) -> None:
         "audiodoc_data:/data",
         "tmpfs:",
         "noexec,nosuid,nodev",
-        "size=256m",
+        "size=1g",
         "127.0.0.1",
         "deploy:",
         'cpus: "${AUDIODOC_CPU_LIMIT:-2.0}"',

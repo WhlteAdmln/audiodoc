@@ -365,6 +365,12 @@ def test_venv_requires_configured_python_version(fragment: str) -> None:
     assert fragment in makefile, f"Makefile must contain {fragment!r}"
 
 
+def test_build_defaults_to_the_project_version() -> None:
+    makefile = _read_project_file("Makefile")
+    fragment = "VERSION ?= $(PROJECT_VERSION)"
+    assert fragment in makefile, "make build must not default to a foreign version"
+
+
 def test_sdist_manifest_includes_only_the_safe_environment_template() -> None:
     manifest = _read_project_file("MANIFEST.in").splitlines()
     expected_manifest = ["include .env.example", "exclude .env"]

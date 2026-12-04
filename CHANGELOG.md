@@ -58,6 +58,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#338](https://github.com/WhlteAdmln/audiodoc/issues/338) Compose gives `/tmp` room for the uploads in flight and starts no more Whisper threads than its CPU limit, the system unit makes an outside `BACKEND_TEMP_DIR` writable, and `make build` builds the version of `pyproject.toml`.
 - [#337](https://github.com/WhlteAdmln/audiodoc/issues/337) Uvicorn log lines get the service format, request ID, secret redaction and `LOG_LEVEL`, `audiodoc config check` validates the same settings as `audiodoc run`, and the upload limit message shows the exact limit.
 - [#336](https://github.com/WhlteAdmln/audiodoc/issues/336) `audiodoc doctor` accepts a `.env` file with mode `640`, checks the `.env` file in the working directory when `$AUDIODOC_HOME/.env` does not exist and names `audiodoc doctor --offline` in the offline model failure.
 - [#347](https://github.com/WhlteAdmln/audiodoc/issues/347) The OpenAPI contract marks the `file` upload fields as `format: binary`, so it is the same with the locked FastAPI and with FastAPI 0.165.1 or newer.
