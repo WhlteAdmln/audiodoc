@@ -24,6 +24,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Changed
 
+- [#337](https://github.com/WhlteAdmln/audiodoc/issues/337) `audiodoc run` stops on an invalid `LOG_LEVEL`, `AUDIODOC_HOST` or `AUDIODOC_PORT`, on a missing `--env-file` and on an API key shorter than 16 characters, so an installation that started before can stop starting.
 - [#203](https://github.com/WhlteAdmln/audiodoc/issues/203) `audiodoc model download` downloads each model at a pinned revision, records it in the model directory, `audiodoc doctor` reports it, and faster-whisper 1.2 or newer is required.
 - [#197](https://github.com/WhlteAdmln/audiodoc/issues/197) The release workflow runs the full CI for the released commit before it builds the release assets.
 - [#202](https://github.com/WhlteAdmln/audiodoc/issues/202) The Docker base images are pinned by digest, so the same commit is always built on the same base.
@@ -57,6 +58,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#337](https://github.com/WhlteAdmln/audiodoc/issues/337) Uvicorn log lines get the service format, request ID, secret redaction and `LOG_LEVEL`, `audiodoc config check` validates the same settings as `audiodoc run`, and the upload limit message shows the exact limit.
 - [#336](https://github.com/WhlteAdmln/audiodoc/issues/336) `audiodoc doctor` accepts a `.env` file with mode `640`, checks the `.env` file in the working directory when `$AUDIODOC_HOME/.env` does not exist and names `audiodoc doctor --offline` in the offline model failure.
 - [#347](https://github.com/WhlteAdmln/audiodoc/issues/347) The OpenAPI contract marks the `file` upload fields as `format: binary`, so it is the same with the locked FastAPI and with FastAPI 0.165.1 or newer.
 - [#333](https://github.com/WhlteAdmln/audiodoc/issues/333) TXT, Markdown and CSV files that are not valid UTF-8 are read as windows-1251 instead of turning into replacement characters, and such text without a known extension is detected.

@@ -4,11 +4,10 @@
 import argparse
 from pathlib import Path
 
-from audiodoc.env_readers import DEFAULT_HOST
+from audiodoc.env_readers import DEFAULT_HOST, MAX_PORT
 from audiodoc.service import SYSTEM_MODE, USER_MODE
 from audiodoc.transcription.model_revisions import MODEL_REVISIONS
 
-MAX_PORT = 65_535
 LINE_FEED = "\n"
 CARRIAGE_RETURN = "\r"
 SUPPORTED_MODEL_NAMES = tuple(MODEL_REVISIONS)

@@ -7,6 +7,7 @@ import pytest
 
 from audiodoc.env_readers import (
     DEFAULT_HOST,
+    load_env_file,
     read_host,
     resolve_temp_dir,
     split_keys,
@@ -48,3 +49,12 @@ def test_splits_keys_and_drops_blank_parts() -> None:
     value = " audio-A1 ,, doc-ключ-2 , "
     expected = ("audio-A1", "doc-ключ-2")
     assert split_keys(value) == expected, "keys were not split as a list"
+
+
+def test_rejects_a_missing_explicit_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / "missing-7.env"
+
+    with pytest.raises(FileNotFoundError, match=r".") as caught:
+        load_env_file(env_file)
+
+    assert str(env_file) in str(caught.value), "a missing env file was skipped"

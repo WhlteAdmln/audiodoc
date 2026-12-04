@@ -15,6 +15,8 @@ CHECKED_VARIABLES = (
     "WHISPER_OFFLINE",
     "MAX_AUDIO_SIZE",
     "LOG_LEVEL",
+    "AUDIODOC_HOST",
+    "AUDIODOC_PORT",
 )
 HOSTILE_ENVIRONMENT = {
     "AUDIODOC_AUDIO_KEY": "audio-secret",
@@ -23,6 +25,8 @@ HOSTILE_ENVIRONMENT = {
     "MAX_AUDIO_SIZE": "0",
     "ALLOW_UNAUTHENTICATED": "invalid-secret-value",
     "LOG_LEVEL": "secret-log-level\nConfiguration is valid.",
+    "AUDIODOC_HOST": "secret host",
+    "AUDIODOC_PORT": "0",
 }
 
 
@@ -81,6 +85,8 @@ def test_config_check_fails_on_problems(
         "ALLOW_UNAUTHENTICATED",
         "AUDIODOC_DOCUMENT_KEY",
         "LOG_LEVEL",
+        "AUDIODOC_HOST",
+        "AUDIODOC_PORT",
     ],
 )
 @pytest.mark.usefixtures("home")
@@ -100,6 +106,7 @@ def test_config_check_names_every_problem(
         "invalid-secret-value",
         "secret-log-level",
         "Configuration is valid.",
+        "secret host",
     ],
 )
 @pytest.mark.usefixtures("home")
@@ -127,3 +134,18 @@ def test_config_check_reads_the_env_file_of_the_home(
     observed = (code, name in output, value in output)
     expected = (1, True, False)
     assert observed == expected, "the home .env must be checked without echoing it"
+
+
+@pytest.mark.usefixtures("home")
+def test_config_check_reports_a_short_api_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    environment = {
+        "AUDIODOC_AUDIO_KEY": "audio-Pz4",
+        "AUDIODOC_DOCUMENT_KEY": "document-Hc8-long-key",
+    }
+
+    _code, output = _check(monkeypatch, capsys, environment)
+
+    expected = "- API keys must be at least 16 characters long: AUDIODOC_AUDIO_KEY."
+    assert expected in output, "a short key passed the check"

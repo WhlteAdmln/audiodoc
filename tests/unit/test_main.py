@@ -809,11 +809,15 @@ def test_loads_model_during_startup(
 @pytest.mark.parametrize(
     ("audio_keys", "document_keys", "expected_secrets"),
     [
-        ("audio-secret", "document-secret", ("audio-secret", "document-secret")),
         (
-            " new-audio-7Q , old-audio-2x,,",
-            "doc-K~e/y+9=",
-            ("new-audio-7Q", "old-audio-2x", "doc-K~e/y+9="),
+            "audio-secret-4Hn8",
+            "document-secret-Qv2",
+            ("audio-secret-4Hn8", "document-secret-Qv2"),
+        ),
+        (
+            " new-audio-7Q-rotated , old-audio-2x-retired,,",
+            "doc-K~e/y+9=-long-key",
+            ("new-audio-7Q-rotated", "old-audio-2x-retired", "doc-K~e/y+9=-long-key"),
         ),
     ],
 )

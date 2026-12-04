@@ -155,7 +155,7 @@ def test_reports_payload_too_large_code_for_oversized_document(
     )
 
     expected_body = {
-        "detail": "Файл слишком большой. Максимальный размер: 0 МБ.",
+        "detail": "Файл слишком большой. Максимальный размер: 11 байт.",
         "code": "payload_too_large",
     }
     assert response.json() == expected_body, "an oversized document gave no code"

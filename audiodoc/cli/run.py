@@ -8,9 +8,12 @@ from pathlib import Path
 
 import uvicorn
 
-from audiodoc.cli.parser import parse_port
-from audiodoc.config import ConfigError, load_env_file, load_settings
-from audiodoc.env_readers import read_host
+from audiodoc.config import (
+    ConfigError,
+    load_env_file,
+    load_server_address,
+    load_settings,
+)
 from audiodoc.logging_setup import configure_logging, split_secrets
 from audiodoc.system_diagnostics import binds_all_interfaces
 
@@ -30,17 +33,19 @@ def handle_run_command(
 
 
 def _run_server(host: str | None, port: int | None, env_file: Path | None) -> None:
-    """Load configuration, configure logging, and start Uvicorn."""
-    load_env_file(env_file)
+    """Load configuration, configure logging, and start Uvicorn.
+
+    Uvicorn gets no logging configuration of its own, so its records reach the root
+    handlers with their format, request ID, redaction and level.
+    """
+    try:
+        load_env_file(env_file)
+    except FileNotFoundError as error:
+        raise ConfigError([str(error)]) from error
     configured_settings = load_settings(os.environ)
-    resolved_host = host or read_host(os.environ)
-    if port is None:
-        try:
-            resolved_port = parse_port(os.environ.get("AUDIODOC_PORT", "8000"))
-        except argparse.ArgumentTypeError as error:
-            raise ConfigError([f"Invalid AUDIODOC_PORT: {error}"]) from error
-    else:
-        resolved_port = port
+    configured_host, configured_port = load_server_address(os.environ)
+    resolved_host = host or configured_host
+    resolved_port = configured_port if port is None else port
 
     configured_secrets = split_secrets(
         configured_settings.AUDIODOC_AUDIO_KEY,
@@ -61,4 +66,5 @@ def _run_server(host: str | None, port: int | None, env_file: Path | None) -> No
         host=resolved_host,
         port=resolved_port,
         server_header=False,
+        log_config=None,
     )

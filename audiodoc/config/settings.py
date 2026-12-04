@@ -8,6 +8,10 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from audiodoc.env_readers import (
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    LOG_LEVELS,
+    MAX_PORT,
     get_bool,
     get_home_dir,
     get_int,
@@ -90,6 +94,36 @@ class _EnvironmentReader:
             self.errors.append(str(error))
             return default
 
+    def read_log_level(self, name: str, default: str) -> str:
+        """Return the uppercase logging level, or the default after an error."""
+        value = self.read_str(name, default, strip=True).upper() or default
+        if value in LOG_LEVELS:
+            return value
+        self.errors.append(
+            f"Setting {name} must be one of {', '.join(LOG_LEVELS)}."
+            f" Got: {self.environ.get(name, default)!r}"
+        )
+        return default
+
+    def read_host(self, name: str, default: str) -> str:
+        """Return the bind address, or the default after recording an error."""
+        value = self.read_str(name, default, strip=True) or default
+        if not any(character.isspace() for character in value):
+            return value
+        self.errors.append(
+            f"Setting {name} must be a hostname or IP address without spaces."
+            f" Got: {self.environ.get(name, default)!r}"
+        )
+        return default
+
+    def read_port(self, name: str, default: int) -> int:
+        """Return the TCP port, or the default after recording an error."""
+        value = self.read_int(name, default)
+        if value <= MAX_PORT:
+            return value
+        self.errors.append(f"Setting {name} must be at most {MAX_PORT}. Got: {value}")
+        return default
+
     def read_whisper_language(self, name: str, default: str) -> str:
         """Return a Whisper language code or the automatic detection value."""
         value = self.read_str(name, default, strip=True, lower=True)
@@ -115,6 +149,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     reader = _EnvironmentReader(environ)
     read_str, read_bool, read_int = reader.read_str, reader.read_bool, reader.read_int
     read_whisper_language = reader.read_whisper_language
+    read_log_level = reader.read_log_level
     home = get_home_dir(environ)
     defaults = Settings(TEMP_DIR=str(resolve_temp_dir(home)))
 
@@ -143,7 +178,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         WHISPER_MODEL_PATH=model_path,
         WHISPER_OFFLINE=read_bool("WHISPER_OFFLINE", default=defaults.WHISPER_OFFLINE),
         ENABLE_DOCS=read_bool("ENABLE_DOCS", default=defaults.ENABLE_DOCS),
-        LOG_LEVEL=read_str("LOG_LEVEL", defaults.LOG_LEVEL),
+        LOG_LEVEL=read_log_level("LOG_LEVEL", defaults.LOG_LEVEL),
         TEMP_DIR=temp_dir,
         ALLOW_UNAUTHENTICATED=read_bool(
             "ALLOW_UNAUTHENTICATED", default=defaults.ALLOW_UNAUTHENTICATED
@@ -172,6 +207,18 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         raise ConfigError(reader.errors)
 
     return result
+
+
+def load_server_address(environ: Mapping[str, str]) -> tuple[str, int]:
+    """Read the bind host and port of the server and collect validation errors."""
+    reader = _EnvironmentReader(environ)
+    address = (
+        reader.read_host("AUDIODOC_HOST", DEFAULT_HOST),
+        reader.read_port("AUDIODOC_PORT", DEFAULT_PORT),
+    )
+    if reader.errors:
+        raise ConfigError(reader.errors)
+    return address
 
 
 @lru_cache(maxsize=1)
