@@ -24,6 +24,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Changed
 
+- [#351](https://github.com/WhlteAdmln/audiodoc/issues/351) `audiodoc doctor` reports the pinned name and revision of a Whisper model found in the Hugging Face cache instead of an unknown revision.
 - [#337](https://github.com/WhlteAdmln/audiodoc/issues/337) `audiodoc run` stops on an invalid `LOG_LEVEL`, `AUDIODOC_HOST` or `AUDIODOC_PORT`, on a missing `--env-file` and on an API key shorter than 16 characters, so an installation that started before can stop starting.
 - [#203](https://github.com/WhlteAdmln/audiodoc/issues/203) `audiodoc model download` downloads each model at a pinned revision, records it in the model directory, `audiodoc doctor` reports it, and faster-whisper 1.2 or newer is required.
 - [#197](https://github.com/WhlteAdmln/audiodoc/issues/197) The release workflow runs the full CI for the released commit before it builds the release assets.
