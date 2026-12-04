@@ -5,11 +5,11 @@
 `audiodoc run`, `audiodoc config check` and `audiodoc doctor` read settings from these sources in order of precedence:
 
 1. The process environment.
-2. The file given with `audiodoc run --env-file PATH` (`audiodoc run` only).
+2. The file given with `audiodoc run --env-file PATH` (`audiodoc run` only); the command stops when this file does not exist.
 3. `$AUDIODOC_HOME/.env`.
 4. `.env` in the current working directory.
 
-A source never overrides a value that an earlier source has already set, so the first source that sets a variable wins. A file that does not exist is skipped, and a file that is the same as an earlier one is read only once.
+A source never overrides a value that an earlier source has already set, so the first source that sets a variable wins. Any other file that does not exist is skipped, and a file that is the same as an earlier one is read only once.
 
 Generate independent keys for audio and documents:
 
@@ -17,7 +17,7 @@ Generate independent keys for audio and documents:
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Set the generated values in `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY`. The keys must be different and contain only ASCII characters; the service refuses to start with a non-ASCII key, because HTTP clients cannot send it in the `Authorization` header in a form the service can match. `AUDIODOC_HOME` is read from the process environment before the `.env` file is loaded; it selects the application home containing `.env`, `.venv`, `tmp/`, and `models/`.
+Set the generated values in `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY`. The keys must be different, at least 16 characters long and contain only ASCII characters; the service refuses to start with a shorter key, because the log redaction would miss it, and with a non-ASCII key, because HTTP clients cannot send it in the `Authorization` header in a form the service can match. `audiodoc config check` reports the same problems. `AUDIODOC_HOME` is read from the process environment before the `.env` file is loaded; it selects the application home containing `.env`, `.venv`, `tmp/`, and `models/`.
 
 ## Environment settings
 
@@ -26,8 +26,8 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 | Variable | Default | Purpose | Example |
 | --- | --- | --- | --- |
 | `AUDIODOC_HOME` | `~/audiodoc` | Application home; set in the process environment, not in `.env` | `AUDIODOC_HOME=/opt/audiodoc` |
-| `AUDIODOC_HOST` | `127.0.0.1` | Bind address used by the `audiodoc run` command and the default URL printed by `audiodoc pair` | `AUDIODOC_HOST=10.8.0.1` |
-| `AUDIODOC_PORT` | `8000` | Listen port used by the CLI and the default URL printed by `audiodoc pair` | `AUDIODOC_PORT=8000` |
+| `AUDIODOC_HOST` | `127.0.0.1` | Bind address used by the `audiodoc run` command and the default URL printed by `audiodoc pair`; a value with spaces stops `audiodoc run` | `AUDIODOC_HOST=10.8.0.1` |
+| `AUDIODOC_PORT` | `8000` | Listen port used by the CLI and the default URL printed by `audiodoc pair`; a value outside 1 to 65535 stops `audiodoc run` | `AUDIODOC_PORT=8000` |
 | `AUDIODOC_AUDIO_KEY` | empty | Bearer key for `POST /transcribe`; required unless the local authentication bypass is enabled | `AUDIODOC_AUDIO_KEY=<random-audio-key>` |
 | `AUDIODOC_DOCUMENT_KEY` | empty | Separate Bearer key for `POST /process-document` | `AUDIODOC_DOCUMENT_KEY=<random-document-key>` |
 | `ALLOW_UNAUTHENTICATED` | `false` | Local-development authentication bypass; never enable on a production server | `ALLOW_UNAUTHENTICATED=false` |
@@ -47,7 +47,7 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 | `WHISPER_BEAM_SIZE` | `5` | Whisper beam size | `WHISPER_BEAM_SIZE=5` |
 | `WHISPER_TIMEOUT` | `180` | Timeout in seconds for the Whisper model operation | `WHISPER_TIMEOUT=180` |
 | `ENABLE_DOCS` | `false` | Enables `/docs` and `/openapi.json`; keep disabled on production deployments unless access is restricted | `ENABLE_DOCS=false` |
-| `LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`) | `LOG_LEVEL=INFO` |
+| `LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`) for the service and Uvicorn, access lines included; any other value stops `audiodoc run` | `LOG_LEVEL=INFO` |
 
 Every integer setting must be at least `1`; a smaller value fails at startup.
 

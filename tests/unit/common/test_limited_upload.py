@@ -90,11 +90,13 @@ def test_read_rejects_when_a_later_chunk_crosses_the_limit() -> None:
 @pytest.mark.parametrize(
     ("limit", "expected_detail"),
     [
-        (5, "Файл слишком большой. Максимальный размер: 0 МБ."),
+        (5, "Файл слишком большой. Максимальный размер: 5 байт."),
+        (500_000, "Файл слишком большой. Максимальный размер: 500000 байт."),
+        (1536 * 1024, "Файл слишком большой. Максимальный размер: 1536 КБ."),
         (7 * 1024 * 1024, "Файл слишком большой. Максимальный размер: 7 МБ."),
     ],
 )
-def test_read_reports_limit_in_megabytes(limit: int, expected_detail: str) -> None:
+def test_read_reports_the_exact_limit(limit: int, expected_detail: str) -> None:
     reading = read_upload_limited(_upload(b"q" * (limit + 1)), limit)
 
     with pytest.raises(PayloadTooLargeError) as caught:

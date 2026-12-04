@@ -4,12 +4,17 @@
 import argparse
 import os
 import sys
-import warnings
 from collections.abc import Mapping
 
 from audiodoc.api.auth import check_security_settings
-from audiodoc.config import ConfigError, Settings, load_env_file, load_settings
-from audiodoc.env_readers import get_bool, get_log_level
+from audiodoc.config import (
+    ConfigError,
+    Settings,
+    load_env_file,
+    load_server_address,
+    load_settings,
+)
+from audiodoc.env_readers import get_bool
 
 CONFIG_CHECK_COMMAND = "check"
 
@@ -37,22 +42,25 @@ def _configuration_problems(environ: Mapping[str, str]) -> list[str]:
     try:
         configured_settings = load_settings(environ)
     except ConfigError as error:
-        problems.extend(message.partition(" Got:")[0] for message in error.errors)
+        problems.extend(_without_values(error))
         configured_settings = _settings_for_security_check(environ)
+
+    try:
+        load_server_address(environ)
+    except ConfigError as error:
+        problems.extend(_without_values(error))
 
     try:
         check_security_settings(configured_settings)
     except RuntimeError as error:
         problems.append(str(error))
 
-    with warnings.catch_warnings(record=True) as captured:
-        warnings.simplefilter("always", RuntimeWarning)
-        get_log_level(environ=environ)
-
-    if captured:
-        problems.append("Invalid LOG_LEVEL; falling back to INFO.")
-
     return problems
+
+
+def _without_values(error: ConfigError) -> list[str]:
+    """Return the validation messages without the configured values they quote."""
+    return [message.partition(" Got:")[0] for message in error.errors]
 
 
 def _settings_for_security_check(environ: Mapping[str, str]) -> Settings:

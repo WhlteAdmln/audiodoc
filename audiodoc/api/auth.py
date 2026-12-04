@@ -10,6 +10,7 @@ from audiodoc.config import Settings, get_settings
 from audiodoc.env_readers import split_keys
 
 BEARER_SCHEME = "bearer"
+MIN_KEY_LENGTH = 16
 
 
 class _SharedAPIKeyError(RuntimeError):
@@ -63,7 +64,7 @@ def require_key(
 
 
 def check_security_settings(settings: Settings) -> None:
-    """Fail closed when API keys are absent or shared between APIs."""
+    """Fail closed when API keys are absent, short or shared between APIs."""
     missing: list[str] = []
     non_ascii: list[str] = []
     configured_keys: dict[str, set[str]] = {}
@@ -95,3 +96,15 @@ def check_security_settings(settings: Settings) -> None:
 
     if configured_keys["AUDIODOC_AUDIO_KEY"] & configured_keys["AUDIODOC_DOCUMENT_KEY"]:
         raise _SharedAPIKeyError
+
+    short = [
+        name
+        for name in key_names
+        if any(len(key) < MIN_KEY_LENGTH for key in configured_keys[name])
+    ]
+    if short:
+        raise RuntimeError(
+            f"API keys must be at least {MIN_KEY_LENGTH} characters long: "
+            + ", ".join(short)
+            + ". Replace them with longer random keys."
+        )

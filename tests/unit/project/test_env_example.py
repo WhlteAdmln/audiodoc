@@ -10,7 +10,7 @@ SETTINGS_PATH = PROJECT_ROOT / "audiodoc" / "config" / "settings.py"
 ENV_EXAMPLE_PATH = PROJECT_ROOT / ".env.example"
 _ENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SETTING_READERS = frozenset(
-    {"read_bool", "read_int", "read_str", "read_whisper_language"}
+    {"read_bool", "read_int", "read_log_level", "read_str", "read_whisper_language"}
 )
 
 

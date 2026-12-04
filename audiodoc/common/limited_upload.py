@@ -8,14 +8,24 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from audiodoc.errors.documents import PayloadTooLargeError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.errors.messages import ERROR_MESSAGES, SIZE_UNITS
 
-CHUNK_SIZE = 1024 * 1024
+KIBIBYTE = 1024
+MEBIBYTE = KIBIBYTE * KIBIBYTE
+CHUNK_SIZE = MEBIBYTE
+
+
+def _size(limit: int) -> str:
+    if limit % MEBIBYTE == 0:
+        return SIZE_UNITS["mebibytes"].format(size=limit // MEBIBYTE)
+    if limit % KIBIBYTE == 0:
+        return SIZE_UNITS["kibibytes"].format(size=limit // KIBIBYTE)
+    return SIZE_UNITS["bytes"].format(size=limit)
 
 
 def _too_large(limit: int) -> PayloadTooLargeError:
     return PayloadTooLargeError(
-        ERROR_MESSAGES["upload_too_large"].format(limit=limit // (1024 * 1024))
+        ERROR_MESSAGES["upload_too_large"].format(limit=_size(limit))
     )
 
 

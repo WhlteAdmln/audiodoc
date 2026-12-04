@@ -6,6 +6,7 @@ from audiodoc.config.settings import (
     ConfigError,
     Settings,
     get_settings,
+    load_server_address,
     load_settings,
     reset_settings_cache,
 )
@@ -17,6 +18,7 @@ __all__ = [
     "Settings",
     "get_settings",
     "load_env_file",
+    "load_server_address",
     "load_settings",
     "reset_settings_cache",
 ]

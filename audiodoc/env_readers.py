@@ -2,7 +2,6 @@
 """Environment-variable readers for audiodoc settings and paths."""
 
 import os
-import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -12,6 +11,9 @@ from dotenv import load_dotenv
 _APP_NAME = __name__.partition(".")[0].replace("_", "-")
 HOME_VARIABLE = f"{_APP_NAME.upper().replace('-', '_')}_HOME"
 DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8000
+MAX_PORT = 65_535
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
 def get_home_dir(environ: Mapping[str, str] | None = None) -> Path:
@@ -54,11 +56,18 @@ def split_keys(value: str) -> tuple[str, ...]:
 
 
 def load_env_file(env_file: str | Path | None = None) -> None:
-    """Load environment files in precedence order without overriding existing values."""
+    """Load environment files in precedence order without overriding existing values.
+
+    Raises:
+        FileNotFoundError: The explicitly given file does not exist.
+    """
     loaded_paths: set[Path] = set()
 
     if env_file is not None:
         explicit_path = Path(env_file).expanduser()
+        if not explicit_path.is_file():
+            message = f"Env file {explicit_path} does not exist"
+            raise FileNotFoundError(message)
         load_dotenv(explicit_path, override=False)
         loaded_paths.add(explicit_path.resolve())
 
@@ -114,20 +123,3 @@ def get_int(
         raise ValueError(message)
 
     return result
-
-
-def get_log_level(*, environ: Mapping[str, str] | None = None) -> str:
-    """Return a valid logging level, defaulting to INFO for invalid values."""
-    source = os.environ if environ is None else environ
-    value = source.get("LOG_LEVEL", "INFO").strip().upper()
-
-    allowed_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-    if value not in allowed_levels:
-        warnings.warn(
-            f"Invalid LOG_LEVEL={value!r}. Falling back to INFO.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return "INFO"
-
-    return value

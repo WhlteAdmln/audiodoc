@@ -227,6 +227,34 @@ def test_rejects_keys_with_non_ascii_characters(
     assert message == expected_message, "a non-ASCII key passed startup"
 
 
+@pytest.mark.parametrize(
+    ("audio", "document", "names"),
+    [
+        ("audio-7Kq2", "document-Wq4-long-1", "AUDIODOC_AUDIO_KEY"),
+        ("audio-Rt5-long-key", "old-doc-Lm8-long, new-9", "AUDIODOC_DOCUMENT_KEY"),
+        ("a1", "fifteen-chars-1", "AUDIODOC_AUDIO_KEY, AUDIODOC_DOCUMENT_KEY"),
+    ],
+    ids=["audio", "document-rotation", "both"],
+)
+def test_rejects_keys_shorter_than_sixteen_characters(
+    audio: str, document: str, names: str
+) -> None:
+    message = _security_error(audio, document)
+
+    expected_message = (
+        f"API keys must be at least 16 characters long: {names}. "
+        "Replace them with longer random keys."
+    )
+    assert message == expected_message, "a short key passed startup"
+
+
+def test_accepts_a_key_of_exactly_sixteen_characters() -> None:
+    message = _security_error("audio-16-chars-X", "document-Zp3-key-long")
+
+    expected_message = ""
+    assert message == expected_message, "a sixteen-character key was rejected"
+
+
 def test_does_not_reveal_non_ascii_keys_in_the_error() -> None:
     message = _security_error("pässword-81", "document-Wq4")
 

@@ -9,7 +9,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "malformed_xml_document": "Некорректный XML-документ",
     "unsupported_format": "Формат не поддерживается Document Engine",
     "payload_too_large": "Файл слишком большой",
-    "upload_too_large": "Файл слишком большой. Максимальный размер: {limit} МБ.",
+    "upload_too_large": "Файл слишком большой. Максимальный размер: {limit}.",
     "processing_timeout": "Превышено время обработки",
     "dependency_missing": "\u041d\u0430 сервере не установлена нужная программа",
     "invalid_audio": "\u041d\u0435 удалось прочитать аудиофайл",
@@ -52,6 +52,12 @@ ERROR_MESSAGES: dict[str, str] = {
     "pdf_page_too_large": "Страница PDF слишком велика для безопасного OCR",
     "docx_table_row_too_wide": "Строка таблицы DOCX слишком широкая",
     "pdf_too_many_pages": "\u0412 PDF слишком много страниц",
+}
+
+SIZE_UNITS: dict[str, str] = {
+    "mebibytes": "{size} МБ",
+    "kibibytes": "{size} КБ",
+    "bytes": "{size} байт",
 }
 
 EXTRACTION_MESSAGES: dict[str, str] = {

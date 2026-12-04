@@ -11,13 +11,13 @@ from audiodoc.config import (
     ConfigError,
     Settings,
     get_settings,
+    load_server_address,
     load_settings,
     reset_settings_cache,
 )
 from audiodoc.env_readers import (
     get_bool,
     get_int,
-    get_log_level,
     load_env_file,
 )
 from tests.support.settings_cache import fixture_fresh_settings_cache
@@ -127,23 +127,71 @@ def test_get_int_rejects_a_value_that_is_not_an_integer(raw: str) -> None:
     assert str(caught.value) == expected, "a non-integer was accepted"
 
 
-def test_get_log_level_normalizes_a_valid_value() -> None:
+def test_load_settings_normalizes_a_valid_log_level() -> None:
     environ = {"LOG_LEVEL": " warning "}
     expected = "WARNING"
 
-    value = get_log_level(environ=environ)
+    value = load_settings(environ).LOG_LEVEL
 
     assert value == expected, "a valid log level was not normalized"
 
 
-def test_get_log_level_warns_and_falls_back_for_an_invalid_value() -> None:
-    environ = {"LOG_LEVEL": "trace"}
+def test_load_settings_reads_info_from_a_blank_log_level() -> None:
+    environ = {"LOG_LEVEL": "  "}
     expected = "INFO"
 
-    with pytest.warns(RuntimeWarning, match="Invalid LOG_LEVEL"):
-        value = get_log_level(environ=environ)
+    value = load_settings(environ).LOG_LEVEL
 
-    assert value == expected, "an invalid log level did not fall back to INFO"
+    assert value == expected, "a blank log level did not mean the default"
+
+
+def test_load_settings_rejects_an_invalid_log_level() -> None:
+    environ = {"LOG_LEVEL": "trace"}
+
+    with pytest.raises(ConfigError, match=r"LOG_LEVEL") as caught:
+        load_settings(environ)
+
+    expected = (
+        "Setting LOG_LEVEL must be one of DEBUG, INFO, WARNING, ERROR, CRITICAL."
+        " Got: 'trace'"
+    )
+    assert caught.value.errors == (expected,), "an invalid log level was accepted"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("AUDIODOC_PORT", "0"),
+        ("AUDIODOC_PORT", "70000"),
+        ("AUDIODOC_PORT", "http"),
+        ("AUDIODOC_HOST", "10.8.0.1 10.8.0.2"),
+    ],
+)
+def test_load_server_address_rejects_an_invalid_value(name: str, value: str) -> None:
+    environ = {name: value}
+
+    with pytest.raises(ConfigError, match=r".") as caught:
+        load_server_address(environ)
+
+    assert name in caught.value.errors[0], f"invalid {name} was accepted"
+
+
+def test_load_server_address_reads_the_configured_host_and_port() -> None:
+    environ = {"AUDIODOC_HOST": " 10.8.0.9 ", "AUDIODOC_PORT": "8443"}
+    expected = ("10.8.0.9", 8443)
+
+    address = load_server_address(environ)
+
+    assert address == expected, "the configured bind address was not read"
+
+
+def test_load_server_address_defaults_to_loopback_and_port_8000() -> None:
+    environ = {"AUDIODOC_HOST": ""}
+    expected = ("127.0.0.1", 8000)
+
+    address = load_server_address(environ)
+
+    assert address == expected, "the default bind address changed"
 
 
 def test_load_settings_uses_the_supplied_environment_and_normalizes_values(

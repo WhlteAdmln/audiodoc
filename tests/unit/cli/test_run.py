@@ -106,6 +106,7 @@ def test_run_loads_configuration_and_starts_uvicorn(
                     "host": all_interfaces_host,
                     "port": 8123,
                     "server_header": False,
+                    "log_config": None,
                 },
             ),
         ),
@@ -153,6 +154,7 @@ def test_run_defaults_to_loopback_and_port_8000(
             "host": "127.0.0.1",
             "port": 8000,
             "server_header": False,
+            "log_config": None,
         }
     ]
     assert uvicorn_kwargs == expected_kwargs, "wrong default uvicorn arguments"
@@ -208,6 +210,7 @@ def test_run_loads_environment_before_running_uvicorn(
                 "host": "127.0.0.1",
                 "port": 8000,
                 "server_header": False,
+                "log_config": None,
             },
         ),
     ]
@@ -259,3 +262,47 @@ def test_run_does_not_warn_about_a_specific_address(
 
     expected_empty: list[str] = []
     assert caplog.messages == expected_empty, "specific bind address was warned"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("LOG_LEVEL", "loud"), ("AUDIODOC_PORT", "0"), ("AUDIODOC_HOST", "10.8.0.1 x")],
+)
+@pytest.mark.usefixtures("uvicorn_kwargs")
+def test_run_stops_on_an_invalid_server_setting(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["run"])
+
+    expected_code = 2
+    assert caught.value.code == expected_code, f"run started with invalid {name}"
+
+
+def test_run_stops_on_a_missing_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(uvicorn, "run", lambda _application, **_kwargs: None)
+
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["run", "--env-file", str(tmp_path / "typo.env")])
+
+    expected_code = 2
+    assert caught.value.code == expected_code, "run started without its env file"
+
+
+def test_run_reports_the_missing_env_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(uvicorn, "run", lambda _application, **_kwargs: None)
+    env_file = tmp_path / "prod-typo.env"
+
+    with pytest.raises(SystemExit):
+        cli.main(["run", "--env-file", str(env_file)])
+
+    expected = f"Env file {env_file} does not exist"
+    assert expected in capsys.readouterr().err, "the missing env file was not named"
