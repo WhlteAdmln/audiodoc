@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
     read_only: true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=256m
+      - /tmp:rw,noexec,nosuid,nodev,size=1g
     init: true
     cap_drop:
       - ALL

@@ -236,6 +236,29 @@ def test_system_unit_binds_only_the_needed_home_paths_read_only(
     assert lines == expected, "the unit must see its home and interpreter only"
 
 
+@pytest.mark.parametrize(
+    ("line", "extra"),
+    [
+        ("BACKEND_TEMP_DIR=/srv/audio scratch\n", " /srv/audio\\ scratch"),
+        ("BACKEND_TEMP_DIR=/var/tmp/notes\n", ""),
+        ("BACKEND_TEMP_DIR=/tmp/notes-upload\n", ""),
+        ("BACKEND_TEMP_DIR=tmp/audio\n", ""),
+        ("WHISPER_LANGUAGE=kk\n", ""),
+    ],
+)
+def test_system_unit_makes_the_temp_dir_writable_outside_the_private_tmp(
+    tmp_path: Path, line: str, extra: str
+) -> None:
+    home = tmp_path / "notes"
+    home.mkdir()
+    (home / ".env").write_text(line, encoding="utf-8")
+    runtime = PythonRuntime(Path("/usr/bin/python3"), (Path("/usr"),))
+    unit = render_service_unit(home, mode="system", runtime=runtime)
+    lines = [row for row in unit.splitlines() if row.startswith("ReadWritePaths=")]
+    expected = [f"ReadWritePaths={home / 'tmp'}{extra}"]
+    assert lines == expected, "the unit must not leave the temp dir read-only"
+
+
 def test_render_service_unit_starts_the_interpreter_of_this_process() -> None:
     unit = render_service_unit(Path("/srv/transcriber"), mode="user")
 

@@ -64,6 +64,14 @@ def _read_env_example_names() -> set[str]:
     return names
 
 
+def test_env_example_keeps_whisper_threads_within_the_compose_cpu_limit() -> None:
+    compose = (PROJECT_ROOT / "compose.yaml").read_text(encoding="utf-8")
+    example = ENV_EXAMPLE_PATH.read_text(encoding="utf-8")
+    cpus = float(re.findall(r"AUDIODOC_CPU_LIMIT:-([0-9.]+)", compose)[0])
+    threads = int(re.findall(r"(?m)^WHISPER_CPU_THREADS=([0-9]+)$", example)[0])
+    assert threads <= cpus, "Whisper must not start more threads than Compose CPUs"
+
+
 def test_env_example_lists_every_settings_environment_variable() -> None:
     settings_names = _read_settings_environment_names()
     example_names = _read_env_example_names()
