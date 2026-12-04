@@ -90,7 +90,7 @@ python -m pytest -q -m "not integration and not e2e"
 python -m pytest -q -m integration
 ```
 
-Первая команда запускает contract- и unit-тесты, как `make test`; просто `python -m pytest -q` запускает ещё и интеграционные и сквозные тесты. Интеграционные тесты требуют Tesseract с языками `rus` и `eng`, а также DjVuLibre; они проверяют OCR и извлечение DjVu и не используют Whisper. Сквозной тест (`make test-e2e`) распознаёт речь, синтезированную eSpeak NG, настоящей моделью Whisper `tiny`, которую `make test-e2e` предварительно скачивает.
+Первая команда запускает contract- и unit-тесты, как `make test`; просто `python -m pytest -q` запускает ещё и интеграционные и сквозные тесты. Интеграционные тесты требуют Tesseract с языками `rus` и `eng`, а также DjVuLibre; они проверяют OCR и извлечение DjVu и не используют Whisper. Сквозной тест (`make test-e2e`) распознаёт речь, синтезированную eSpeak NG, настоящей моделью Whisper `tiny`, которую `make test-e2e` предварительно скачивает в закреплённой ревизии.
 
 ## Документация
 
