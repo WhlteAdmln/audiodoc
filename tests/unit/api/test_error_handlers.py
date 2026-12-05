@@ -368,7 +368,7 @@ def _upload_document(
     process_document: Callable[..., Awaitable[object]],
     filename: str,
 ) -> SimpleNamespace:
-    documents = import_module("audiodoc.api.documents")
+    documents = import_module("audiodoc.document_engine.http.router")
     monkeypatch.setattr(documents, "process_document", process_document)
     app = FastAPI()
     app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="")

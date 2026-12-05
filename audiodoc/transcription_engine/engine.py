@@ -2,6 +2,7 @@
 """Transcription engine that owns its model, storage and queues."""
 
 import asyncio
+from pathlib import Path
 
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
@@ -48,3 +49,15 @@ class TranscriptionEngine:
     async def shutdown(self) -> None:
         """Reject new work and wait until the admitted work has finished."""
         await self.queue.shutdown()
+
+    def health(self) -> dict[str, object]:
+        """Return the configured model name and whether the model is loaded."""
+        model = self.config.model
+        return {
+            "model": Path(model.path).name if model.path else model.size,
+            "loaded": self.model_holder.is_loaded,
+        }
+
+    def readiness(self) -> dict[str, object]:
+        """Return whether the model is loaded."""
+        return {"model_loaded": self.model_holder.is_loaded}

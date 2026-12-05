@@ -21,14 +21,12 @@ def register_routes(app: FastAPI) -> None:
     # Import routers only when assembling the application. This keeps helpers
     # such as audiodoc.api.auth independently importable in narrow unit tests.
     documents = cast(
-        "_RouterModule",
-        import_module(".documents", package=__name__),
+        "_RouterModule", import_module("audiodoc.document_engine.http.router")
     )
     health = cast("_RouterModule", import_module(".health", package=__name__))
     ready = cast("_RouterModule", import_module(".ready", package=__name__))
     transcribe = cast(
-        "_RouterModule",
-        import_module(".transcribe", package=__name__),
+        "_RouterModule", import_module("audiodoc.transcription_engine.http.router")
     )
 
     app.include_router(health.router)

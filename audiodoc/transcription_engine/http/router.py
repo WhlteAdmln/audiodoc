@@ -6,14 +6,6 @@ from typing import Annotated
 
 from fastapi import Depends, File, UploadFile
 
-from audiodoc.api.dependencies import (
-    get_app_settings,
-    get_model_holder,
-    get_transcription_queue,
-    get_transcription_uploads,
-)
-from audiodoc.api.schemas import TranscribeResponse
-from audiodoc.config import Settings
 from audiodoc.core.errors import BackendError
 from audiodoc.core.http.admission import admitted_router
 from audiodoc.core.http.limited_upload import save_upload_limited
@@ -21,6 +13,14 @@ from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.errors import ModelNotReadyError
+from audiodoc.transcription_engine.http.dependencies import (
+    get_config,
+    get_engine,
+    get_model_holder,
+    get_queue,
+    get_uploads,
+)
+from audiodoc.transcription_engine.http.schemas import TranscribeResponse
 from audiodoc.transcription_engine.model import ModelHolder
 from audiodoc.transcription_engine.service import TranscriptionResult, transcribe_file
 from audiodoc.transcription_engine.temp_files import temp_audio_file
@@ -30,10 +30,7 @@ logger = logging.getLogger(__name__)
 MODEL_NOT_LOADED_DETAIL = "Whisper model is not loaded"
 TRANSCRIPTION_FAILED_DETAIL = "Transcription failed"
 
-router = admitted_router(
-    lambda request: get_app_settings(request).transcription().key,
-    get_transcription_uploads,
-)
+router = admitted_router(lambda request: get_engine(request).config.key, get_uploads)
 
 
 async def _transcribe_upload(
@@ -124,8 +121,8 @@ async def _transcribe_upload(
 async def transcribe(
     file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
     configured_model_holder: Annotated[ModelHolder, Depends(get_model_holder)],
-    queue: Annotated[WorkQueue, Depends(get_transcription_queue)],
-    configured_settings: Annotated[Settings, Depends(get_app_settings)],
+    queue: Annotated[WorkQueue, Depends(get_queue)],
+    config: Annotated[TranscriptionConfig, Depends(get_config)],
 ) -> TranscriptionResult:
     """Save an audio upload and return its Whisper transcription.
 
@@ -133,7 +130,7 @@ async def transcribe(
         file: Multipart audio file from the client.
         configured_model_holder: Application-owned Whisper model holder.
         queue: Application-owned transcription work queue.
-        configured_settings: Settings the application was created with.
+        config: Config of the transcription engine of the application.
 
     Returns:
         The recognized text, detected language, and audio duration.
@@ -148,9 +145,7 @@ async def transcribe(
         raise ModelNotReadyError(MODEL_NOT_LOADED_DETAIL)
 
     try:
-        return await _transcribe_upload(
-            file, queue, configured_model_holder, configured_settings.transcription()
-        )
+        return await _transcribe_upload(file, queue, configured_model_holder, config)
 
     except BackendError:
         raise

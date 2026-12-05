@@ -38,3 +38,17 @@ class DocumentEngine:
     async def shutdown(self) -> None:
         """Reject new work and wait until the admitted work has finished."""
         await self.queue.shutdown()
+
+    async def readiness(self) -> dict[str, object]:
+        """Return which native tools and Tesseract languages are installed.
+
+        Raises:
+            DiagnosticsTimeoutError: If the native tool check does not finish in time.
+
+        """
+        native_tools = await self.probe.status()
+        return {
+            "tesseract": native_tools.tesseract is not None,
+            "languages": list(native_tools.languages),
+            "djvulibre": native_tools.djvulibre,
+        }

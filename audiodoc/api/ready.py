@@ -5,10 +5,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from audiodoc.api.dependencies import get_model_holder, get_native_tools_probe
 from audiodoc.core.http.schemas import ErrorResponse
-from audiodoc.document_engine.native_tools import NativeToolsProbe
-from audiodoc.transcription_engine.model import ModelHolder
+from audiodoc.document_engine.engine import DocumentEngine
+from audiodoc.document_engine.http.dependencies import (
+    get_engine as get_document_engine,
+)
+from audiodoc.transcription_engine.engine import TranscriptionEngine
+from audiodoc.transcription_engine.http.dependencies import (
+    get_engine as get_transcription_engine,
+)
 
 router = APIRouter()
 
@@ -31,8 +36,8 @@ router = APIRouter()
     },
 )
 async def ready(
-    configured_model_holder: Annotated[ModelHolder, Depends(get_model_holder)],
-    native_tools_probe: Annotated[NativeToolsProbe, Depends(get_native_tools_probe)],
+    transcription: Annotated[TranscriptionEngine, Depends(get_transcription_engine)],
+    document: Annotated[DocumentEngine, Depends(get_document_engine)],
 ) -> dict[str, object]:
     """Report whether optional document-processing dependencies are installed.
 
@@ -44,10 +49,4 @@ async def ready(
         the current Whisper model state. This endpoint requires no API key.
 
     """
-    native_tools = await native_tools_probe.status()
-    return {
-        "tesseract": native_tools.tesseract is not None,
-        "languages": list(native_tools.languages),
-        "djvulibre": native_tools.djvulibre,
-        "model_loaded": configured_model_holder.is_loaded,
-    }
+    return {**await document.readiness(), **transcription.readiness()}

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 
-"""Tests for api documents."""
+"""Tests for the document engine router."""
 
 from importlib import import_module
 from typing import Never
@@ -30,7 +30,7 @@ class _UnexpectedUploadReadError(AssertionError):
 @pytest.fixture(name="busy_response")
 def fixture_busy_response(monkeypatch: pytest.MonkeyPatch) -> httpx2.Response:
     """Post a document to a router whose queue is closed and fail if it is read."""
-    documents = import_module("audiodoc.api.documents")
+    documents = import_module("audiodoc.document_engine.http.router")
 
     def unexpected_read(*_args: object, **_kwargs: object) -> Never:
         raise _UnexpectedUploadReadError
@@ -146,7 +146,7 @@ def test_rejects_unsupported_format(client: TestClient) -> None:
 def test_reports_payload_too_large_code_for_oversized_document(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    documents = import_module("audiodoc.api.documents")
+    documents = import_module("audiodoc.document_engine.http.router")
     monkeypatch.setattr(documents, "MAX_DOCUMENT_SIZE", 11)
 
     response = client.post(
@@ -164,7 +164,7 @@ def test_reports_payload_too_large_code_for_oversized_document(
 def test_hides_unexpected_failure_behind_internal_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    documents = import_module("audiodoc.api.documents")
+    documents = import_module("audiodoc.document_engine.http.router")
 
     def broken_processing(*_args: object, **_kwargs: object) -> Never:
         raise LookupError
