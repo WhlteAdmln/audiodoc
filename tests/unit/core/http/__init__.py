@@ -1,2 +1,2 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Unit tests for common."""
+"""Unit tests for core."""

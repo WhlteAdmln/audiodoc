@@ -1,15 +1,9 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Bearer authentication dependencies and fail-closed startup validation."""
+"""Fail-closed startup validation of the API keys."""
 
-import hmac
-from collections.abc import Awaitable, Callable
-
-from fastapi import Header, HTTPException, Request
-
-from audiodoc.config import Settings, get_settings
+from audiodoc.config import Settings
 from audiodoc.core.keys import split_keys
 
-BEARER_SCHEME = "bearer"
 MIN_KEY_LENGTH = 16
 
 
@@ -22,45 +16,6 @@ class _SharedAPIKeyError(RuntimeError):
             "AUDIODOC_AUDIO_KEY and AUDIODOC_DOCUMENT_KEY "
             "must not share any key values."
         )
-
-
-def require_key(
-    get_expected: Callable[[Settings], str],
-) -> Callable[..., Awaitable[None]]:
-    """Return a FastAPI dependency validating Authorization: Bearer <key>."""
-
-    async def dependency(
-        request: Request,
-        authorization: str | None = Header(default=None),
-    ) -> None:
-        """Validate the request header against the current expected key value."""
-        configured_settings: Settings | None = getattr(
-            request.app.state, "settings", None
-        )
-        if configured_settings is None:
-            # Preserve compatibility for routers mounted without create_app().
-            configured_settings = get_settings()
-        expected = get_expected(configured_settings)
-        if not expected:
-            # Startup validation permits this only for explicit local development.
-            return
-
-        scheme, _, token = (authorization or "").partition(" ")
-        accepted_keys = split_keys(expected)
-        supplied = token.strip()
-        valid = scheme.lower() == BEARER_SCHEME and any(
-            hmac.compare_digest(supplied.encode("utf-8"), key.encode("utf-8"))
-            for key in accepted_keys
-        )
-
-        if not valid:
-            raise HTTPException(
-                status_code=401,
-                detail="Unauthorized",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-    return dependency
 
 
 def check_security_settings(settings: Settings) -> None:

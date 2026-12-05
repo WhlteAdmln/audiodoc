@@ -46,7 +46,7 @@ Russian: *“Дьявол кроется в деталях.”*
 
 Make important contracts and limits explicit. Define input and output shapes, error behavior, timeouts, size limits, concurrency limits, ownership of temporary files, and cleanup responsibilities. Avoid hidden work, unbounded queues, implicit downloads, and assumptions that external programs or model files are always available. A new integration should document what happens when its dependency is unavailable or returns invalid data.
 
-Every HTTP error response of the service has the shape `{"detail": "...", "code": "..."}`, where `code` is a stable machine-readable value. A new error path, such as a middleware, a handler or a framework error, adds its code to `ErrorCode` in `audiodoc/api/schemas.py`, to the responses of its route in the OpenAPI contract `contract/openapi.json` and to the code table of [the API reference](api.md#machine-readable-error-codes) in the same change.
+Every HTTP error response of the service has the shape `{"detail": "...", "code": "..."}`, where `code` is a stable machine-readable value. A new error path, such as a middleware, a handler or a framework error, adds its code to `ErrorCode` in `audiodoc/core/http/schemas.py`, to the responses of its route in the OpenAPI contract `contract/openapi.json` and to the code table of [the API reference](api.md#machine-readable-error-codes) in the same change.
 
 ## 7. Too many cooks spoil the broth
 

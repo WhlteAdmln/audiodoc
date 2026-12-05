@@ -1,19 +1,54 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Admit protected requests before FastAPI reads their multipart bodies."""
 
-from collections.abc import Callable, Coroutine
+import hmac
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.routing import APIRoute
 
-from audiodoc.api.auth import require_key
-from audiodoc.config import Settings
+from audiodoc.core.keys import split_keys
 from audiodoc.core.work_queue import WorkQueue
+
+BEARER_SCHEME = "bearer"
+
+
+def require_key(
+    get_expected: Callable[[Request], str],
+) -> Callable[..., Awaitable[None]]:
+    """Return a FastAPI dependency validating Authorization: Bearer <key>."""
+
+    async def dependency(
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> None:
+        """Validate the request header against the current expected key value."""
+        expected = get_expected(request)
+        if not expected:
+            # Startup validation permits this only for explicit local development.
+            return
+
+        scheme, _, token = (authorization or "").partition(" ")
+        accepted_keys = split_keys(expected)
+        supplied = token.strip()
+        valid = scheme.lower() == BEARER_SCHEME and any(
+            hmac.compare_digest(supplied.encode("utf-8"), key.encode("utf-8"))
+            for key in accepted_keys
+        )
+
+        if not valid:
+            raise HTTPException(
+                status_code=401,
+                detail="Unauthorized",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    return dependency
 
 
 def admitted_router(
-    get_expected: Callable[[Settings], str],
+    get_expected: Callable[[Request], str],
     get_uploads: Callable[[Request], WorkQueue],
 ) -> APIRouter:
     """Create a router that checks the key and reserves an upload slot first.
@@ -25,7 +60,7 @@ def admitted_router(
     dependency stays on the router so OpenAPI still documents the header.
 
     Args:
-        get_expected: Chooses the accepted keys from the application settings.
+        get_expected: Reads the accepted keys for a request.
         get_uploads: Returns the queue that bounds the requests in flight.
 
     Returns:

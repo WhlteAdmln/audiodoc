@@ -4,7 +4,7 @@
 import logging
 from collections.abc import Iterable
 
-from audiodoc.common.request_id import RequestIdFilter
+from audiodoc.api.request_id import RequestIdFilter
 from audiodoc.core.keys import split_keys
 from audiodoc.log_filters import SecretsFilter
 

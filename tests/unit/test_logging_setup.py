@@ -7,7 +7,7 @@ import logging
 
 import pytest
 
-from audiodoc.common.request_id import RequestIdFilter
+from audiodoc.api.request_id import RequestIdFilter
 from audiodoc.log_filters import SecretsFilter
 from audiodoc.logging_setup import configure_logging, split_secrets
 

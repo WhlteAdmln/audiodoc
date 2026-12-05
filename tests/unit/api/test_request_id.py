@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 
-"""Tests for common request id."""
+"""Tests for request id."""
 
 import asyncio
 import logging
@@ -9,7 +9,7 @@ import re
 import pytest
 from starlette.types import Receive, Scope, Send
 
-from audiodoc.common.request_id import (
+from audiodoc.api.request_id import (
     RequestIdFilter,
     RequestIdMiddleware,
     request_id_var,

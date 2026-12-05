@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 
 from audiodoc.api.dependencies import get_model_holder, get_native_tools_probe
 from audiodoc.api.native_tools import NativeToolsProbe
-from audiodoc.api.schemas import ErrorResponse
+from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.transcription_engine.model import ModelHolder
 
 router = APIRouter()

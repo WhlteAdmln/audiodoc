@@ -6,17 +6,18 @@ from typing import Annotated
 
 from fastapi import Depends, File, UploadFile
 
-from audiodoc.api.admission import admitted_router
 from audiodoc.api.dependencies import (
     get_app_settings,
     get_model_holder,
     get_transcription_queue,
     get_transcription_uploads,
 )
-from audiodoc.api.schemas import ErrorResponse, TranscribeResponse
-from audiodoc.common.limited_upload import save_upload_limited
+from audiodoc.api.schemas import TranscribeResponse
 from audiodoc.config import Settings
 from audiodoc.core.errors import BackendError
+from audiodoc.core.http.admission import admitted_router
+from audiodoc.core.http.limited_upload import save_upload_limited
+from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.errors import ModelNotReadyError
@@ -30,7 +31,7 @@ MODEL_NOT_LOADED_DETAIL = "Whisper model is not loaded"
 TRANSCRIPTION_FAILED_DETAIL = "Transcription failed"
 
 router = admitted_router(
-    lambda configured_settings: configured_settings.transcription().key,
+    lambda request: get_app_settings(request).transcription().key,
     get_transcription_uploads,
 )
 

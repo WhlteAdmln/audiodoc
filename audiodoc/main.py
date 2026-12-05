@@ -13,7 +13,7 @@ from audiodoc.api.auth import check_security_settings
 from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.api.native_tools import NativeToolsProbe
-from audiodoc.common.request_id import RequestIdMiddleware
+from audiodoc.api.request_id import RequestIdMiddleware
 from audiodoc.config import Settings, get_settings
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
