@@ -52,6 +52,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#320](https://github.com/WhlteAdmln/audiodoc/issues/320) The writable directory probe, a test rule check and the `API_VERSION` comment no longer use an empty block, redundant parentheses or a trailing comment.
 - [#334](https://github.com/WhlteAdmln/audiodoc/issues/334) Every page of a DjVu text layer gets a page label, as PDF pages do, and DjVu extraction no longer runs `djvutxt`.
 - [#344](https://github.com/WhlteAdmln/audiodoc/issues/344) `audiodoc doctor` and `/ready` no longer require `djvutxt`, which DjVu extraction does not run.
+- [#370](https://github.com/WhlteAdmln/audiodoc/issues/370) The steps of the CI test job no longer check the `deps` matrix key, which is `lock` in every entry.
 
 ### Deprecated
 

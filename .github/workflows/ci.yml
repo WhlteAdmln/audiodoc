@@ -73,17 +73,16 @@ jobs:
             requirements-lock.txt
             requirements-dev.txt
       - name: Install pinned dependencies
-        if: matrix.deps == 'lock'
         run: python -m pip install -r requirements-dev.txt
       - name: Check installed dependencies
         run: python -m pip check
       - name: Run unit tests with coverage (skips are failures)
         run: make test-no-skips
       - name: Write coverage summary
-        if: matrix.deps == 'lock' && matrix.python-version == '3.12'
+        if: matrix.python-version == '3.12'
         run: python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.deps == 'lock' && matrix.python-version == '3.12'
+        if: always() && matrix.python-version == '3.12'
         with:
           name: coverage-report
           path: |
