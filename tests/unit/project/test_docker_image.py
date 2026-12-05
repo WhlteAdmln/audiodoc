@@ -265,7 +265,17 @@ def test_makefile_validates_and_builds_the_container_image(command: str) -> None
     "snippet",
     [
         "path: .cache/whisper",
-        "whisper-tiny-${{ hashFiles('requirements-lock.txt') }}",
+        (
+            "        run: touch .env\n"
+            "      - name: Cache Whisper tiny model\n"
+            "        id: whisper-cache\n"
+            "        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+            " # v6.1.0\n"
+            "        with:\n"
+            "          path: .cache/whisper\n"
+            "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
+            "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+        ),
         ".cache/whisper:/data/models",
         "audiodoc model download --name tiny --dir /data/models/tiny",
         "WHISPER_MODEL_PATH=/data/models/tiny",

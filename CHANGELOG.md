@@ -59,6 +59,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#373](https://github.com/WhlteAdmln/audiodoc/issues/373) The Whisper cache keys of the build and docker CI jobs change when the pinned model revisions change.
 - [#366](https://github.com/WhlteAdmln/audiodoc/issues/366) The Whisper cache key of the e2e CI job changes when the pinned model revisions change.
 - [#364](https://github.com/WhlteAdmln/audiodoc/issues/364) The operations, contributing, format guide, API, configuration, client and architecture documentation describe the retry advice for `503`, `make build VERSION`, ZIP-based formats, text detection, timeouts, application state and the package layout as they are.
 - [#342](https://github.com/WhlteAdmln/audiodoc/issues/342) ODS extraction keeps the cells covered by a merged cell as empty cells, so the cells after a merged cell stay in their columns.
