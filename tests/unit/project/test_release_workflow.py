@@ -255,6 +255,16 @@ def test_ci_runs_the_e2e_job_for_a_manual_run() -> None:
     assert e2e_condition in workflow, "a release run must run the e2e job"
 
 
+def test_ci_e2e_cache_key_follows_the_pinned_model_revisions() -> None:
+    workflow = _read_project_file(".github", "workflows", "ci.yml")
+    cache = (
+        "          path: .cache/huggingface/hub\n"
+        "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
+        "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+    )
+    assert cache in workflow, "the e2e Whisper cache key ignores the pinned revisions"
+
+
 def test_ci_pushes_the_docker_image_only_on_a_push_to_main() -> None:
     workflow = _read_project_file(".github", "workflows", "ci.yml")
     publish_job = (
