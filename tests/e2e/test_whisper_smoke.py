@@ -62,7 +62,7 @@ def test_real_tiny_whisper_transcribes_generated_speech(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
 
-    configured_settings = replace(
+    configured = replace(
         get_settings(),
         WHISPER_MODEL_SIZE="tiny",
         WHISPER_MODEL_PATH="",
@@ -71,16 +71,16 @@ def test_real_tiny_whisper_transcribes_generated_speech(
         WHISPER_COMPUTE_TYPE="int8",
         WHISPER_CPU_THREADS=2,
         WHISPER_OFFLINE=True,
-    )
+    ).transcription()
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
 
-    configured_model_holder = ModelHolder(configured_settings)
+    configured_model_holder = ModelHolder(configured)
     configured_model_holder.load()
     transcription = asyncio.run(
         transcribe_file(
             speech_audio,
             configured_model_holder=configured_model_holder,
-            configured_settings=configured_settings,
+            config=configured,
         )
     )
     recognized_text = " ".join(re.findall(r"[a-z]+", transcription["text"].casefold()))

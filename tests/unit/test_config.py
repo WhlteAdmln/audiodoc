@@ -15,10 +15,16 @@ from audiodoc.config import (
     load_settings,
     reset_settings_cache,
 )
+from audiodoc.document_engine.config import DocumentConfig
 from audiodoc.env_readers import (
     get_bool,
     get_int,
     load_env_file,
+)
+from audiodoc.transcription_engine.config import (
+    ModelConfig,
+    TranscriptionConfig,
+    TranscriptionLimits,
 )
 from tests.support.settings_cache import fixture_fresh_settings_cache
 
@@ -405,6 +411,91 @@ def test_load_settings_defaults_temp_dir_to_home_tmp(
     actual = loaded.TEMP_DIR
 
     assert actual == expected, "the default temp dir is not home/tmp"
+
+
+def test_settings_builds_the_transcription_config(tmp_path: Path) -> None:
+    temp_dir = tmp_path / "аудио 5"
+    configured = Settings(
+        WHISPER_MODEL_SIZE="medium",
+        WHISPER_MODEL_PATH="/srv/models/medium-ct2",
+        WHISPER_DEVICE="cuda",
+        WHISPER_COMPUTE_TYPE="float16",
+        WHISPER_CPU_THREADS=3,
+        WHISPER_OFFLINE=True,
+        WHISPER_LANGUAGE="kk",
+        WHISPER_BEAM_SIZE=2,
+        WHISPER_TIMEOUT=95,
+        TEMP_DIR=str(temp_dir),
+        MAX_AUDIO_SIZE=7340,
+        MAX_AUDIO_DURATION=125,
+        MAX_CONCURRENT_TRANSCRIPTIONS=2,
+        MAX_WAITING_TRANSCRIPTIONS=9,
+        AUDIODOC_AUDIO_KEY="aud-Q7,aud-R8",
+    )
+    expected = TranscriptionConfig(
+        model=ModelConfig(
+            size="medium",
+            path="/srv/models/medium-ct2",
+            device="cuda",
+            compute_type="float16",
+            cpu_threads=3,
+            offline=True,
+        ),
+        limits=TranscriptionLimits(
+            max_size=7340,
+            max_duration=125,
+            timeout=95,
+            max_concurrent=2,
+            max_waiting=9,
+        ),
+        language="kk",
+        beam_size=2,
+        temp_dir=temp_dir,
+        key="aud-Q7,aud-R8",
+    )
+    assert configured.transcription() == expected, (
+        "the transcription config does not match the settings"
+    )
+
+
+def test_settings_builds_the_document_config() -> None:
+    configured = Settings(MAX_WAITING_DOCUMENTS=11, AUDIODOC_DOCUMENT_KEY="doc-Zx3")
+    expected = DocumentConfig(max_waiting=11, key="doc-Zx3")
+    assert configured.document() == expected, (
+        "the document config does not match the settings"
+    )
+
+
+def test_transcription_config_uses_home_tmp_for_a_blank_temp_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "дом аудио"
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+    configured = Settings(TEMP_DIR="  \t ")
+    expected = home / "tmp"
+    assert configured.transcription().temp_dir == expected, (
+        "a blank temp dir did not fall back to the default"
+    )
+
+
+def test_transcription_config_resolves_a_relative_temp_dir_under_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home-7"
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+    configured = Settings(TEMP_DIR="cache/../audio tmp")
+    expected = home / "cache/../audio tmp"
+    assert configured.transcription().temp_dir == expected, (
+        "a relative temp dir did not sit under home"
+    )
+
+
+def test_transcription_config_expands_a_temp_dir_in_the_user_home() -> None:
+    configured = Settings(TEMP_DIR="~/audiodoc-private")
+    expected = Path("~/audiodoc-private").expanduser()
+    assert configured.transcription().temp_dir == expected, (
+        "a leading tilde was not expanded"
+    )
 
 
 def test_settings_is_a_slotted_dataclass() -> None:

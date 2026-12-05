@@ -274,9 +274,9 @@ name = "API may import all lower-level packages"
 type = "layers"
 layers = [
     "audiodoc.api",
+    "audiodoc.config",
     "audiodoc.document_engine : audiodoc.transcription_engine",
     "audiodoc.common",
-    "audiodoc.config",
 ]
 
 [[tool.importlinter.contracts]]
@@ -287,6 +287,7 @@ forbidden_modules = [
     "audiodoc.api",
     "audiodoc.transcription_engine",
     "audiodoc.config",
+    "audiodoc.env_readers",
     "audiodoc.common",
 ]
 
@@ -294,7 +295,7 @@ forbidden_modules = [
 name = "Transcription engine has no forbidden dependencies"
 type = "forbidden"
 source_modules = ["audiodoc.transcription_engine"]
-forbidden_modules = ["audiodoc.common"]
+forbidden_modules = ["audiodoc.common", "audiodoc.config", "audiodoc.env_readers"]
 
 [[tool.importlinter.contracts]]
 name = "Common imports only the kernel from the application"
@@ -330,7 +331,7 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Config is independent of application packages"
+name = "Config imports only the engine configs from application packages"
 type = "forbidden"
 source_modules = ["audiodoc.config"]
 forbidden_modules = [
@@ -339,4 +340,8 @@ forbidden_modules = [
     "audiodoc.document_engine",
     "audiodoc.transcription_engine",
     "audiodoc.common",
+]
+ignore_imports = [
+    "audiodoc.config.settings -> audiodoc.document_engine.config",
+    "audiodoc.config.settings -> audiodoc.transcription_engine.config",
 ]
