@@ -59,6 +59,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Fixed
 
+- [#364](https://github.com/WhlteAdmln/audiodoc/issues/364) The operations, contributing, format guide, API, configuration, client and architecture documentation describe the retry advice for `503`, `make build VERSION`, ZIP-based formats, text detection, timeouts, application state and the package layout as they are.
 - [#342](https://github.com/WhlteAdmln/audiodoc/issues/342) ODS extraction keeps the cells covered by a merged cell as empty cells, so the cells after a merged cell stay in their columns.
 - [#339](https://github.com/WhlteAdmln/audiodoc/issues/339) The operations guide, security checklist, architecture, API, format guide and README describe the user unit, lingering, process and egress checks, table and page limits, document deadline and extractor budget helpers as they are.
 - [#338](https://github.com/WhlteAdmln/audiodoc/issues/338) Compose gives `/tmp` room for the uploads in flight and starts no more Whisper threads than its CPU limit, the system unit makes an outside `BACKEND_TEMP_DIR` writable, and `make build` builds the version of `pyproject.toml`.

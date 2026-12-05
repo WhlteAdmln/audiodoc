@@ -16,7 +16,7 @@ Clients should use `code` for programmatic handling and may continue to display 
 
 | Code | Status | Endpoint | Meaning |
 | --- | ---: | --- | --- |
-| `internal_error` | 500 | Both processing endpoints | Unexpected internal failure |
+| `internal_error` | 500 | Any endpoint, `/health` and `/ready` included | Unexpected internal failure |
 | `server_busy` | 503 | Both processing endpoints | The bounded work queue is full, or as many requests as it holds are already in flight; `Retry-After: 30` is returned |
 | `document_rejected` | 400 | `/process-document` | The document cannot be processed |
 | `unsupported_format` | 400 | `/process-document` | The format is not supported |
@@ -60,7 +60,7 @@ Example response (actual booleans/languages depend on the host):
 
 An absent tool or language is reported as a diagnostic value; the endpoint does not install packages. The response reveals the installed OCR languages and native tools on purpose, so keep the endpoint on the private network like the rest of the API.
 
-The native tool check runs in its own thread, at most one at a time, and its result is reused for 30 seconds, so frequent `/ready` requests do not start `tesseract --list-langs` again and do not take threads from transcription and document work. A request waits for the check at most 10 seconds; after that it gets `503` with the code `diagnostics_timeout` and `Retry-After: 30`, and the next request reuses the same check when it finishes.
+The native tool check runs in its own thread, at most one at a time, and its result is reused until 30 seconds have passed since the check started, so frequent `/ready` requests do not start `tesseract --list-langs` again and do not take threads from transcription and document work. A request waits for the check at most 10 seconds; after that it gets `503` with the code `diagnostics_timeout` and `Retry-After: 30`, and the next request reuses the same check when it finishes.
 
 ## `POST /transcribe`
 
@@ -138,7 +138,7 @@ Response `200`:
 
 PDF (OCR for pages without a text layer), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (OCR for pages without a text layer), TXT, MD, RTF, HTML, XML, CSV.
 
-TXT, MD and CSV are read as UTF-8 with or without a BOM; a file that is not valid UTF-8 is read as windows-1251. Other encodings are not detected. A file without a known extension is treated as text when its first 4096 bytes are UTF-8, or have no NUL byte and no control character other than tab, line feed, form feed and carriage return.
+TXT, MD and CSV are read as UTF-8 with or without a BOM; a file that is not valid UTF-8 is read as windows-1251. Other encodings are not detected. A file without a known extension is treated as text when its first 4096 bytes have no NUL byte and are UTF-8, or, when they are not UTF-8, have no control character other than tab, line feed, form feed and carriage return.
 
 Unsupported: legacy Office binary formats `.doc`, `.xls`, `.ppt`, and standalone image files. Image, animation, and video processing are outside this service.
 
