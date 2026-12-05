@@ -47,26 +47,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - python-version: "3.11"
             deps: lock
-            experimental: false
           - python-version: "3.12"
             deps: lock
-            experimental: false
           - python-version: "3.13"
             deps: lock
-            experimental: false
           - python-version: "3.14"
             deps: lock
-            experimental: false
-          - python-version: "3.13"
-            deps: latest
-            experimental: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,9 +75,6 @@ jobs:
       - name: Install pinned dependencies
         if: matrix.deps == 'lock'
         run: python -m pip install -r requirements-dev.txt
-      - name: Install the package with its test extra at the latest allowed versions
-        if: matrix.deps == 'latest'
-        run: python -m pip install ".[test]"
       - name: Check installed dependencies
         run: python -m pip check
       - name: Run unit tests with coverage (skips are failures)

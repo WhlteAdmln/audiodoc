@@ -15,7 +15,7 @@
 
 ## Checks and CI
 
-`make check` runs every CI gate that needs only Python and network access: lint and documentation checks, mypy, pylint, deptry, vulture, import contracts, `pip check`, unit tests with coverage that fail when a test is skipped (`make test-no-skips`), `pip-audit` of the lock (`make audit`) and a release build with verified checksums (`make release-check`). The test dependencies are the `test` extra of `pyproject.toml`; the `dev` extra includes it, and the `latest` CI job installs the package with it at the latest versions that `pyproject.toml` allows, without the lock.
+`make check` runs every CI gate that needs only Python and network access: lint and documentation checks, mypy, pylint, deptry, vulture, import contracts, `pip check`, unit tests with coverage that fail when a test is skipped (`make test-no-skips`), `pip-audit` of the lock (`make audit`) and a release build with verified checksums (`make release-check`). The test dependencies are the `test` extra of `pyproject.toml`; the `dev` extra includes it.
 
 `make build` builds the release assets in `dist/` (source distribution, wheel, `constraints.txt` and `SHA256SUMS`) with `scripts/build_release.sh`. It always builds the version of `pyproject.toml`; `VERSION` only names the root folder that the script expects in the source distribution, so `make build VERSION=<version>` with any other version fails with `Source distribution is missing .env.example`. Like `make release-check`, it puts the scripts directory of the project interpreter (`.venv` when it exists) first on `PATH`, so the script runs the `build` module of the project environment, not that of the system `python3`.
 
