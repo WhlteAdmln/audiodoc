@@ -45,7 +45,7 @@ The defaults below match `.env.example` and the CLI defaults. `AUDIODOC_HOST` an
 | `WHISPER_CPU_THREADS` | `6` | CPU threads used by Whisper; keep it at most the CPUs available to audiodoc (`.env.example` sets `2` for the Compose limit `AUDIODOC_CPU_LIMIT=2.0`) | `WHISPER_CPU_THREADS=2` |
 | `WHISPER_LANGUAGE` | `ru` | Language of the audio as a code that Whisper supports, such as `ru` or `en`, or `auto` to detect the language from the first 30 seconds; the value is trimmed and lowercased, and any other value fails at startup | `WHISPER_LANGUAGE=auto` |
 | `WHISPER_BEAM_SIZE` | `5` | Whisper beam size | `WHISPER_BEAM_SIZE=5` |
-| `WHISPER_TIMEOUT` | `180` | Timeout in seconds for the Whisper model operation | `WHISPER_TIMEOUT=180` |
+| `WHISPER_TIMEOUT` | `180` | Deadline in seconds for one transcription; it starts before the audio is decoded and covers decoding, inference and the collection of segments | `WHISPER_TIMEOUT=180` |
 | `ENABLE_DOCS` | `false` | Enables `/docs` and `/openapi.json`; keep disabled on production deployments unless access is restricted | `ENABLE_DOCS=false` |
 | `LOG_LEVEL` | `INFO` | Python logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`) for the service and Uvicorn, access lines included; any other value stops `audiodoc run` | `LOG_LEVEL=INFO` |
 

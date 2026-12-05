@@ -16,8 +16,8 @@ Document flow:
 
 Audio flow:
 
-1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read; `api/transcribe.py` checks the model state.
-2. FastAPI reads the multipart body the same way; inside a slot of the bounded transcription queue, `api/transcribe.py` copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
+1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read.
+2. FastAPI reads the multipart body the same way; then `api/transcribe.py` checks the model state and, inside a slot of the bounded transcription queue, copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
 3. `transcription/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
 
@@ -33,7 +33,7 @@ During lifespan startup the service sets `umask(077)`, verifies that the API key
 
 `audiodoc run` loads its env file, builds validated settings, configures logging, and starts Uvicorn. Other CLI commands are `version`, `doctor`, `init`, `pair`, `model download`, `config check`, and `service install`.
 
-`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings`, `transcription_queue`, and `document_queue` on `app.state`; lifespan creates `model_holder`, loads Whisper, then starts both queues. Shutdown stops both queues. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
+`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings`, `native_tools_probe`, `transcription_queue`, `document_queue`, `transcription_uploads`, and `document_uploads` on `app.state`; the last two bound the requests in flight; lifespan creates `model_holder`, loads Whisper, then starts both queues. Shutdown stops both queues. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
 
 ### Request flow
 
@@ -80,7 +80,7 @@ Typed `BackendError` exceptions are mapped to safe public messages and status co
 
 ## 4. Whisper
 
-`audiodoc/transcription/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference outside the event loop and uses a bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables.
+`audiodoc/transcription/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference in a worker thread outside the event loop and awaits it; `api/transcribe.py` takes the slot of the bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables.
 
 `model_revisions.py` pins each supported model name to a commit of its Hugging Face repository. `audiodoc model download` downloads that revision and records the name and revision in `.audiodoc-model.json` in the model directory; without `WHISPER_MODEL_PATH`, the service downloads and loads the model selected by `WHISPER_MODEL_SIZE` at its pinned revision, and `audiodoc doctor` looks it up in the cache at that revision. `audiodoc doctor` reports the recorded name and revision of a configured model directory and the pinned name and revision of a model found in the cache; a configured directory without this file is reported as an unknown revision. Changing a pinned revision is a reviewed code change.
 
@@ -106,7 +106,7 @@ Extractors receive an `ExtractContext` with a shared character budget, monotonic
 - External programs (Tesseract, DjVuLibre) receive only `PATH`, the locale variables, `TMPDIR`, `TESSDATA_PREFIX` and `OMP_THREAD_LIMIT` from the environment, so they never see the API keys; their stderr is read through a pipe, and only its first 4096 bytes are kept for the logs.
 - Audio is decoded only from a local file and only by the FFmpeg demuxers for common audio and video containers (AAC, AIFF, AMR, ASF, AVI, FLAC, Matroska/WebM, MP4/MOV, MP3, MPEG, MPEG-TS, Ogg, WAV, W64, WavPack); playlists, concat lists and network protocols are rejected as `invalid_audio`.
 - The code does not configure a public network bind. Bind Uvicorn to a private/VPN address or loopback behind a TLS proxy; apply the `deploy/` examples only after adapting them to the actual network and host.
-- The systemd example runs the process as an unprivileged account, makes application files read-only, grants write access only to the temp directory, sets resource quotas, and blocks service egress except explicit private addresses.
+- The systemd example runs the process as an unprivileged account, makes application files read-only, grants write access only to the temp directory and, in the system unit, to its cache directory (`CacheDirectory=audiodoc`), where `HF_HOME` points and the model is downloaded, sets resource quotas, and blocks service egress except explicit private addresses.
 
 ## 7. Logging and request correlation
 
@@ -116,9 +116,9 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 - `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
-- `common/`: deadlines, queues, limited uploads/subprocesses, isolated child-process calls, safe logging and request IDs.
+- `common/`: deadlines, queues, text budget, limited uploads/subprocesses, isolated child-process calls, safe logging, request IDs, ASGI names and type validation.
 - `config/`: environment-backed settings.
-- `document_engine/`: limits, detection, guards, OCR, extractors and pipeline.
+- `document_engine/`: limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics and text decoding.
 - `errors/`: typed errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
@@ -136,9 +136,12 @@ audiodoc/
 │   │   ├── extractors/
 │   │   ├── guards/
 │   │   ├── ocr/
+│   │   ├── diagnostics.py
+│   │   ├── limits.py
 │   │   ├── pipeline.py
 │   │   ├── result.py
-│   │   └── runner.py
+│   │   ├── runner.py
+│   │   └── text_encoding.py
 │   ├── errors/
 │   ├── transcription/
 │   ├── __main__.py

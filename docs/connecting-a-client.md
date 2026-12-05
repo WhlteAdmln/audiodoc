@@ -156,7 +156,7 @@ Do not combine the Whisper and document keys; they protect different endpoints.
 | HTTP `503` | A bounded work queue is full, or a system tool that the document needs (Tesseract or DjVuLibre) is missing | For a full queue, check `Retry-After` and service logs, then reduce load or tune queue limits carefully; for a missing tool, check `/ready` on machine B and install the tool |
 | HTTP `413` | Upload exceeds the server limit | Check audiodoc's 25/50 MiB endpoint limits |
 | HTTP `400` for audio | Audio is invalid or longer than the configured server limit | audiodoc defaults to 600 seconds (`MAX_AUDIO_DURATION`) |
-| HTTP `504` or client timeout | Document deadline or client timeout elapsed; queue wait may contribute | Inspect backend logs and load before increasing timeouts |
+| HTTP `504` or client timeout | Document deadline (`processing_timeout`), transcription deadline (`transcription_timeout`, set by `WHISPER_TIMEOUT`) or client timeout elapsed; queue wait may contribute | Inspect backend logs and load before increasing timeouts |
 | First startup appears slow | Whisper model is being downloaded or loaded | Pre-download a model, set `WHISPER_MODEL_PATH`, and use `WHISPER_OFFLINE=true` when ready |
 
 For endpoint details and status codes, see [the API reference](api.md). For host hardening and network setup, see [Production deployment](operations.md#production-deployment).

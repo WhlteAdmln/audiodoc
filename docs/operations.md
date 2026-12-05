@@ -241,7 +241,7 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 | DJVU extraction fails | Install DjVuLibre and verify `djvused` and `ddjvu` are available on `PATH`. |
 | Requests return `401` | Check that the endpoint uses the correct key: audio key for `/transcribe`, document key for `/process-document`. `/health` and `/ready` require no key. |
 | Requests return `413` | Check the endpoint's configured upload limit and the reverse proxy's body-size limit. |
-| Requests return `503` | The bounded work queue is full, or a document needs a system tool (Tesseract or DjVuLibre) that is missing; `/ready` shows missing tools. Inspect logs and retry after the advertised `Retry-After` interval. |
+| Requests return `503` | The bounded work queue is full (`server_busy`), or a document needs a system tool (Tesseract or DjVuLibre) that is missing (`dependency_missing`); `/ready` shows missing tools. For `server_busy`, inspect logs and retry after the advertised `Retry-After` interval; `dependency_missing` has no `Retry-After`, and a retry fails until the tool is installed. |
 | Requests time out | Check CPU/GPU contention, queue wait, OCR input size, and client/proxy deadlines before increasing limits. |
 
 ## 8. Dependency maintenance
