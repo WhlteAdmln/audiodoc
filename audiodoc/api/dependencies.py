@@ -19,10 +19,12 @@ def get_app_settings(request: Request) -> Settings:
 
 
 def _transcription_engine(request: Request) -> TranscriptionEngine:
+    """Return the transcription engine owned by the request application."""
     return cast("TranscriptionEngine", request.app.state.transcription_engine)
 
 
 def _document_engine(request: Request) -> DocumentEngine:
+    """Return the document engine owned by the request application."""
     return cast("DocumentEngine", request.app.state.document_engine)
 
 
