@@ -7,8 +7,8 @@ from pathlib import Path
 
 from fastapi import UploadFile
 
-from audiodoc.errors.documents import PayloadTooLargeError
-from audiodoc.errors.messages import ERROR_MESSAGES, SIZE_UNITS
+from audiodoc.core.errors import PayloadTooLargeError
+from audiodoc.core.messages import ERROR_MESSAGES, SIZE_UNITS
 
 KIBIBYTE = 1024
 MEBIBYTE = KIBIBYTE * KIBIBYTE

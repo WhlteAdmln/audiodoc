@@ -50,11 +50,6 @@ def read_host(environ: Mapping[str, str]) -> str:
     return environ.get("AUDIODOC_HOST", "").strip() or DEFAULT_HOST
 
 
-def split_keys(value: str) -> tuple[str, ...]:
-    """Split a comma-separated list of API keys into stripped non-empty keys."""
-    return tuple(key.strip() for key in value.split(",") if key.strip())
-
-
 def load_env_file(env_file: str | Path | None = None) -> None:
     """Load environment files in precedence order without overriding existing values.
 

@@ -2,8 +2,8 @@
 
 """Tests for extractors plain."""
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.plain import extract_plain
 

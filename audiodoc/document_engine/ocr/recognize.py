@@ -3,8 +3,8 @@
 
 from PIL import Image
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.subprocess_runner import SubprocessTimeoutError
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_PAGES,
     MAX_EXTRACTED_TEXT_LENGTH,

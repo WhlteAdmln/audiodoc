@@ -10,7 +10,6 @@ from audiodoc.env_readers import (
     load_env_file,
     read_host,
     resolve_temp_dir,
-    split_keys,
 )
 
 
@@ -43,12 +42,6 @@ def test_reads_the_configured_host_without_spaces() -> None:
     environ = {"AUDIODOC_HOST": " 10.8.0.4 "}
     expected = "10.8.0.4"
     assert read_host(environ) == expected, "the configured host was not stripped"
-
-
-def test_splits_keys_and_drops_blank_parts() -> None:
-    value = " audio-A1 ,, doc-ключ-2 , "
-    expected = ("audio-A1", "doc-ключ-2")
-    assert split_keys(value) == expected, "keys were not split as a list"
 
 
 def test_rejects_a_missing_explicit_env_file(tmp_path: Path) -> None:

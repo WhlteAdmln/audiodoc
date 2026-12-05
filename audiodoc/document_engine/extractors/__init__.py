@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 
-from audiodoc.common.deadline import Deadline
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
 from audiodoc.document_engine.extractors.djvu import extract_djvu

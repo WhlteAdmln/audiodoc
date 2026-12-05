@@ -116,10 +116,11 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 - `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
-- `common/`: deadlines, queues, text budget, limited uploads/subprocesses, isolated child-process calls, safe logging, request IDs, ASGI names and type validation.
+- `common/`: text budget, limited uploads/subprocesses, isolated child-process calls, safe logging, request IDs and ASGI names.
 - `config/`: environment-backed settings.
+- `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting. It imports no other `audiodoc` module; an import-linter contract enforces this.
 - `document_engine/`: limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics and text decoding.
-- `errors/`: typed errors with safe public messages.
+- `errors/`: typed transcription and document errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
@@ -131,6 +132,7 @@ audiodoc/
 │   ├── cli/
 │   ├── common/
 │   ├── config/
+│   ├── core/
 │   ├── document_engine/
 │   │   ├── detection/
 │   │   ├── extractors/

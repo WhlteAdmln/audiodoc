@@ -15,9 +15,9 @@ from audiodoc.api.dependencies import (
 )
 from audiodoc.api.schemas import ErrorResponse, TranscribeResponse
 from audiodoc.common.limited_upload import save_upload_limited
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
-from audiodoc.errors.base import BackendError
+from audiodoc.core.errors import BackendError
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.errors.transcription import ModelNotReadyError
 from audiodoc.transcription.model import ModelHolder
 from audiodoc.transcription.service import TranscriptionResult, transcribe_file

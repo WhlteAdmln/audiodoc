@@ -7,7 +7,7 @@ import logging
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
 
-from audiodoc.common.deadline import Deadline
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.ocr.preprocessing import SUPPORTED_IMAGE_FORMATS
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import DEFAULT_OCR_LANGUAGES, ensure_ready

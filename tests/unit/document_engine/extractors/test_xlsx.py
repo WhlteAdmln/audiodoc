@@ -8,8 +8,8 @@ import pytest
 from defusedxml.common import EntitiesForbidden
 
 import audiodoc.document_engine.extractors.xlsx as xlsx_module
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import StopReason, TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xlsx import extract_xlsx
 from tests.support.builders import create_xlsx

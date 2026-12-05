@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.document_engine.ocr import recognize as recognize_module
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import ensure_ready

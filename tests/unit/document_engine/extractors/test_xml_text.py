@@ -4,9 +4,9 @@
 
 import pytest
 
-from audiodoc.common import deadline as deadline_module
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core import deadline as deadline_module
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xml_text import extract_xml_text
 from audiodoc.errors.documents import DocumentRejectedError

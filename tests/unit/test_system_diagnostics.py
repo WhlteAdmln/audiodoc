@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from audiodoc import system_diagnostics as diagnostics
-from audiodoc.system_diagnostics import DiagnosticCheck
+from audiodoc.core.diagnostics import DiagnosticCheck
 from tests.support.http_connections import FakeHealthServer
 from tests.support.sockets import FakeSocket
 

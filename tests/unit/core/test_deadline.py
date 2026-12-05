@@ -5,8 +5,8 @@ import math
 
 import pytest
 
-from audiodoc.common import deadline as deadline_module
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
+from audiodoc.core import deadline as deadline_module
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from tests.support.clock import FakeMonotonicClock
 
 

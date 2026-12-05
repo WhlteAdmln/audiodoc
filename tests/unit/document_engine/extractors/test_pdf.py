@@ -8,8 +8,8 @@ import pymupdf
 import pytest
 
 import audiodoc.document_engine.extractors.pdf as pdf_module
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import StopReason, TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.pdf import extract_pdf
 from audiodoc.document_engine.limits import MAX_DOCUMENT_PAGES

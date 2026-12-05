@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import Header, HTTPException, Request
 
 from audiodoc.config import Settings, get_settings
-from audiodoc.env_readers import split_keys
+from audiodoc.core.keys import split_keys
 
 BEARER_SCHEME = "bearer"
 MIN_KEY_LENGTH = 16

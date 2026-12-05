@@ -18,7 +18,7 @@ class _InvalidDeadlineDurationError(ValueError):
 
 
 class DeadlineExceededError(TimeoutError):
-    """Neutral common-layer signal that an operation exhausted its deadline."""
+    """Neutral kernel signal that an operation exhausted its deadline."""
 
     def __init__(self, message: str = "processing deadline exceeded") -> None:
         """Initialize the deadline error with its default message."""

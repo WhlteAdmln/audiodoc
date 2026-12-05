@@ -6,8 +6,8 @@ from typing import cast
 from fastapi import Request
 
 from audiodoc.api.native_tools import NativeToolsProbe
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription.model import ModelHolder
 
 

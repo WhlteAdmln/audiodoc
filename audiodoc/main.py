@@ -14,13 +14,13 @@ from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.common.request_id import RequestIdMiddleware
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings, get_settings
+from audiodoc.core.errors import ServerBusyError
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine.limits import (
     MAX_CONCURRENT_DOCUMENTS,
     MAX_DOCUMENT_SIZE,
 )
-from audiodoc.errors.base import ServerBusyError
 from audiodoc.logging_setup import configure_logging, split_secrets
 from audiodoc.transcription.model import ModelHolder
 from audiodoc.transcription.temp_files import cleanup_stale_files, ensure_temp_dir

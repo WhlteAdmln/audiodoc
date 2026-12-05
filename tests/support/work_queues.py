@@ -4,7 +4,7 @@
 import asyncio
 from dataclasses import dataclass
 
-from audiodoc.common.work_queue import WorkQueue
+from audiodoc.core.work_queue import WorkQueue
 
 
 @dataclass(frozen=True)

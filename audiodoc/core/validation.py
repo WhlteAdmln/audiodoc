@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Type checks shared by the validated constructors of the common layer."""
+"""Type checks shared by the validated constructors of the kernel and the engines."""
 
 
 def is_integer(value: object) -> bool:

@@ -3,7 +3,7 @@
 
 from typing import ClassVar
 
-from audiodoc.errors.base import AppError
+from audiodoc.core.errors import AppError
 from audiodoc.errors.messages import ERROR_MESSAGES
 
 

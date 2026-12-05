@@ -6,7 +6,8 @@ import sys
 
 from dotenv import dotenv_values
 
-from audiodoc.env_readers import DEFAULT_HOST, get_home_dir, split_keys
+from audiodoc.core.keys import split_keys
+from audiodoc.env_readers import DEFAULT_HOST, get_home_dir
 from audiodoc.system_diagnostics import IPV6_HOST_MARKER, binds_all_interfaces
 
 

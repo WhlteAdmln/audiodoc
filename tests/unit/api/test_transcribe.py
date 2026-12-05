@@ -12,8 +12,8 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from audiodoc.common import deadline as deadline_module
 from audiodoc.config import Settings, get_settings
+from audiodoc.core import deadline as deadline_module
 from audiodoc.main import create_app
 from audiodoc.transcription.model import ModelHolder
 from tests.support.api_app import app_with_router, closed_queue

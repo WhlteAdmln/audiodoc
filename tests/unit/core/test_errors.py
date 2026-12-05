@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 
-"""Tests for errors base."""
+"""Tests for the kernel errors."""
 
 import importlib
 import pkgutil
@@ -12,7 +12,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 import audiodoc
-from audiodoc.errors.base import AppError, BackendError, ServerBusyError
+from audiodoc.core.errors import AppError, BackendError, ServerBusyError
 from tests.support.api_app import app_with_router
 
 

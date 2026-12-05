@@ -3,9 +3,10 @@
 
 import logging
 
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.text_budget import TextBudget
-from audiodoc.common.validation import is_integer
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
+from audiodoc.core.errors import BackendError, PayloadTooLargeError
+from audiodoc.core.validation import is_integer
 from audiodoc.document_engine.detection import detect_format
 from audiodoc.document_engine.extractors import REGISTRY
 from audiodoc.document_engine.extractors.base import ExtractContext
@@ -20,10 +21,8 @@ from audiodoc.document_engine.result import (
     ExtractionOutcome,
     build_result,
 )
-from audiodoc.errors.base import BackendError
 from audiodoc.errors.documents import (
     DocumentRejectedError,
-    PayloadTooLargeError,
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )

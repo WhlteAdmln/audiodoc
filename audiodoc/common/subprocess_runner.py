@@ -9,7 +9,7 @@ import threading
 from contextlib import suppress
 from typing import IO, cast
 
-from audiodoc.common.validation import is_integer
+from audiodoc.core.validation import is_integer
 
 MAX_SUBPROCESS_OUTPUT = 20 * 1024 * 1024
 MAX_STDERR_PREVIEW = 4096
