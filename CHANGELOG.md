@@ -6,6 +6,8 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Added
 
 - [#204](https://github.com/WhlteAdmln/audiodoc/issues/204) The CI build job starts the service from the installed wheel outside the checkout and checks that `/health` and `/ready` answer.

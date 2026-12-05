@@ -418,10 +418,10 @@ def test_sdist_manifest_includes_only_the_safe_environment_template() -> None:
     assert manifest == expected_manifest, "MANIFEST.in must ship only .env.example"
 
 
-def test_declares_project_version_031() -> None:
+def test_declares_project_version_040() -> None:
     pyproject = _read_project_file("pyproject.toml")
-    version_line = 'version = "0.3.1"'
-    assert version_line in pyproject, "pyproject.toml must declare version 0.3.1"
+    version_line = 'version = "0.4.0"'
+    assert version_line in pyproject, "pyproject.toml must declare version 0.4.0"
 
 
 @pytest.mark.parametrize(
