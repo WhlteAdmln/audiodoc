@@ -116,11 +116,11 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 - `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
-- `common/`: text budget, limited uploads/subprocesses, isolated child-process calls, safe logging, request IDs and ASGI names.
+- `common/`: limited uploads, request IDs and ASGI names.
 - `config/`: environment-backed settings.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting. It imports no other `audiodoc` module; an import-linter contract enforces this.
-- `document_engine/`: limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics and text decoding.
-- `errors/`: typed transcription and document errors with safe public messages.
+- `document_engine/`: limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
+- `errors/`: typed transcription errors with safe public messages.
 - `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
@@ -135,14 +135,20 @@ audiodoc/
 │   ├── core/
 │   ├── document_engine/
 │   │   ├── detection/
+│   │   ├── errors/
 │   │   ├── extractors/
 │   │   ├── guards/
 │   │   ├── ocr/
 │   │   ├── diagnostics.py
+│   │   ├── isolated_call.py
 │   │   ├── limits.py
+│   │   ├── messages.py
 │   │   ├── pipeline.py
 │   │   ├── result.py
 │   │   ├── runner.py
+│   │   ├── safe_log.py
+│   │   ├── subprocess_runner.py
+│   │   ├── text_budget.py
 │   │   └── text_encoding.py
 │   ├── errors/
 │   ├── transcription/
@@ -176,12 +182,12 @@ Each rule below must hold for every request; the test file named after it checks
 - An upload is never read or saved past its file-size limit: `tests/unit/common/test_limited_upload.py`.
 - A document one byte over the size limit is rejected with status 413: `tests/unit/document_engine/test_pipeline.py`.
 - ZIP member count, member size, total size and compression ratio are capped: `tests/unit/document_engine/guards/test_zip_archive.py`.
-- Extracted text never exceeds the character budget, and a cut text is marked as truncated: `tests/unit/common/test_text_budget.py`.
+- Extracted text never exceeds the character budget, and a cut text is marked as truncated: `tests/unit/document_engine/test_text_budget.py`.
 - A client `max_characters` can only lower the server budget; an invalid value is rejected: `tests/unit/document_engine/test_pipeline.py`.
 - Table extraction never adds more rows than its cap: `tests/unit/document_engine/extractors/test_base.py`.
 - XLSX extraction reads at most one row and one column past the fixed caps: `tests/unit/document_engine/extractors/test_xlsx.py`.
 - An expired deadline raises `ProcessingTimeoutError` with the code `processing_timeout`, never a partial result: `tests/unit/document_engine/test_pipeline.py`.
-- A child process that outlives its deadline is killed together with the external programs it has started, and one that runs out of memory is reported as such: `tests/unit/common/test_isolated_call.py`.
+- A child process that outlives its deadline is killed together with the external programs it has started, and one that runs out of memory is reported as such: `tests/unit/document_engine/test_isolated_call.py`.
 - Every typed error returns its status, its public message and its code: `tests/unit/api/test_error_handlers.py`.
 - An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.
 - `/ready` needs no API key: `tests/unit/api/test_ready.py`.

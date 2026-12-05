@@ -5,7 +5,6 @@ from io import BytesIO
 
 from openpyxl import Workbook, load_workbook
 
-from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
@@ -15,7 +14,8 @@ from audiodoc.document_engine.extractors.base import (
     make_context,
 )
 from audiodoc.document_engine.limits import MAX_SHEET_COLUMNS, MAX_SHEET_ROWS
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.text_budget import StopReason
 
 
 def _cell_text(value: object) -> str:

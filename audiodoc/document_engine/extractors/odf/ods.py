@@ -7,7 +7,6 @@ from itertools import repeat
 from odf import teletype
 from odf.table import Table
 
-from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
@@ -18,7 +17,8 @@ from audiodoc.document_engine.extractors.base import (
     odf_elements,
 )
 from audiodoc.document_engine.limits import MAX_SHEET_COLUMNS, MAX_SHEET_ROWS
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.text_budget import StopReason
 
 _TABLE_NAMESPACE = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
 _TABLE_ROW_QNAMES = frozenset({(_TABLE_NAMESPACE, "table-row")})

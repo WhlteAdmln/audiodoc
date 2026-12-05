@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from audiodoc.common.isolated_call import (
+from audiodoc.document_engine.isolated_call import (
     MAX_FORWARDED_RECORDS,
     IsolatedMemoryError,
     IsolatedTimeoutError,

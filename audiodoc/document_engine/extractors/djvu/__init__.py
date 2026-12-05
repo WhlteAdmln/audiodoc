@@ -5,8 +5,8 @@ import logging
 import tempfile
 from pathlib import Path
 
-from audiodoc.common.text_budget import StopReason
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.errors.documents import DependencyMissingError
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
@@ -15,8 +15,8 @@ from audiodoc.document_engine.extractors.base import (
 from audiodoc.document_engine.extractors.djvu.ocr_pages import recognize_page
 from audiodoc.document_engine.extractors.djvu.text_layer import read_pages
 from audiodoc.document_engine.extractors.djvu.tools import find_djvu_tools
-from audiodoc.errors.documents import DependencyMissingError
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.text_budget import StopReason
 
 logger = logging.getLogger(__name__)
 

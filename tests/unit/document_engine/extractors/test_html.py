@@ -4,10 +4,10 @@
 
 import pytest
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.html import extract_html
+from audiodoc.document_engine.text_budget import TextBudget
 
 
 @pytest.fixture(name="extracted_text")

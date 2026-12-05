@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 from docx import Document
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.docx import extract_docx
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
-from audiodoc.errors.documents import DocumentRejectedError
+from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.builders import create_docx
 from tests.support.hostile_documents import with_external_entity
 

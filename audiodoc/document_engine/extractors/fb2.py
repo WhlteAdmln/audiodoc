@@ -4,14 +4,14 @@
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     make_context,
 )
 from audiodoc.document_engine.guards.xml_safe import parse_xml
-from audiodoc.errors.documents import DocumentRejectedError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 BODY_TAG = "body"
 BLOCK_TAGS = {"title", "subtitle", "p", "v", "text-author", "date"}

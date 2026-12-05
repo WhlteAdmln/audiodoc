@@ -19,7 +19,7 @@ from audiodoc.document_engine.extractors.base import (
     add_chunk,
     make_context,
 )
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
 
 
 def extract_pptx(data: bytes, *, context: ExtractContext | None = None) -> str:

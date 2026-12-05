@@ -4,10 +4,10 @@
 
 from importlib import import_module
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.rtf import extract_rtf
+from audiodoc.document_engine.text_budget import TextBudget
 
 
 def test_rtf_extractor_preserves_plain_text() -> None:

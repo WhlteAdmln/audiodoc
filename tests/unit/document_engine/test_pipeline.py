@@ -23,14 +23,14 @@ from audiodoc.document_engine import pipeline as pipeline_module
 from audiodoc.document_engine import (
     process_document_sync,
 )
-from audiodoc.document_engine.extractors import pdf as pdf_module
-from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
-from audiodoc.document_engine.guards import zip_archive as zip_guard
-from audiodoc.errors.documents import (
+from audiodoc.document_engine.errors.documents import (
     DocumentRejectedError,
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )
+from audiodoc.document_engine.extractors import pdf as pdf_module
+from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
+from audiodoc.document_engine.guards import zip_archive as zip_guard
 from tests.support.builders import (
     create_docx,
     create_docx_with_embedded_workbook,

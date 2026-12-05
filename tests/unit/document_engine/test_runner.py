@@ -6,10 +6,10 @@ from typing import Never
 
 import pytest
 
-from audiodoc.common.isolated_call import IsolatedMemoryError
 from audiodoc.core.errors import PayloadTooLargeError
 from audiodoc.document_engine import runner
-from audiodoc.errors.documents import ProcessingTimeoutError
+from audiodoc.document_engine.errors.documents import ProcessingTimeoutError
+from audiodoc.document_engine.isolated_call import IsolatedMemoryError
 
 
 def test_extracts_a_document_in_a_child_process() -> None:

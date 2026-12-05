@@ -4,10 +4,11 @@
 import logging
 from pathlib import Path
 
-from audiodoc.common.subprocess_runner import (
-    SubprocessOutputLimitError,
-    SubprocessTimeoutError,
-    run_limited,
+from audiodoc.document_engine.errors.djvu import (
+    DjvuOutputTooLargeError,
+    DjvuPageRenderError,
+    DjvuPageTooLargeError,
+    DjvuProcessingTimeoutError,
 )
 from audiodoc.document_engine.extractors.base import ExtractContext, make_context
 from audiodoc.document_engine.limits import (
@@ -16,11 +17,10 @@ from audiodoc.document_engine.limits import (
     SUBPROCESS_TIMEOUT,
 )
 from audiodoc.document_engine.ocr import extract_image_text
-from audiodoc.errors.djvu import (
-    DjvuOutputTooLargeError,
-    DjvuPageRenderError,
-    DjvuPageTooLargeError,
-    DjvuProcessingTimeoutError,
+from audiodoc.document_engine.subprocess_runner import (
+    SubprocessOutputLimitError,
+    SubprocessTimeoutError,
+    run_limited,
 )
 
 logger = logging.getLogger(__name__)

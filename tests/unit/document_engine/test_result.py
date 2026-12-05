@@ -7,12 +7,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import audiodoc.document_engine.result as result_module
-from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.result import (
     ExtractionOutcome,
     build_result,
     limit_text,
 )
+from audiodoc.document_engine.text_budget import StopReason
 
 
 def test_limit_text_cuts_text_to_the_maximum_length(

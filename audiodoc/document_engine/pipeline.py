@@ -3,11 +3,15 @@
 
 import logging
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.errors import BackendError, PayloadTooLargeError
 from audiodoc.core.validation import is_integer
 from audiodoc.document_engine.detection import detect_format
+from audiodoc.document_engine.errors.documents import (
+    DocumentRejectedError,
+    ProcessingTimeoutError,
+    UnsupportedFormatError,
+)
 from audiodoc.document_engine.extractors import REGISTRY
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
@@ -16,17 +20,13 @@ from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_SIZE,
     MAX_EXTRACTED_TEXT_LENGTH,
 )
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 from audiodoc.document_engine.result import (
     DocumentResult,
     ExtractionOutcome,
     build_result,
 )
-from audiodoc.errors.documents import (
-    DocumentRejectedError,
-    ProcessingTimeoutError,
-    UnsupportedFormatError,
-)
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.text_budget import TextBudget
 
 logger = logging.getLogger(__name__)
 

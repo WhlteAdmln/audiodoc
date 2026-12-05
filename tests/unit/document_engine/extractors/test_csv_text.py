@@ -6,12 +6,12 @@ import csv
 
 import pytest
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core import deadline as deadline_module
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
+from audiodoc.document_engine.errors.documents import CsvFieldTooLargeError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
-from audiodoc.errors.documents import CsvFieldTooLargeError
+from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.clock import FakeMonotonicClock
 
 

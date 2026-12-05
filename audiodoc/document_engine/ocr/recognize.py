@@ -3,23 +3,23 @@
 
 from PIL import Image
 
-from audiodoc.common.subprocess_runner import SubprocessTimeoutError
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.errors.images import (
+    ImageRecognitionFailedError,
+    ImageRecognitionTimeoutError,
+    ImageTooLargeError,
+    TooManyImageFramesError,
+)
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_PAGES,
     MAX_EXTRACTED_TEXT_LENGTH,
     MAX_IMAGE_PIXELS,
     OCR_PAGE_TIMEOUT,
 )
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
 from audiodoc.document_engine.ocr.preprocessing import _prepare_image
 from audiodoc.document_engine.ocr.tesseract import pytesseract
-from audiodoc.errors.images import (
-    ImageRecognitionFailedError,
-    ImageRecognitionTimeoutError,
-    ImageTooLargeError,
-    TooManyImageFramesError,
-)
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.subprocess_runner import SubprocessTimeoutError
 
 
 def recognize_pages(

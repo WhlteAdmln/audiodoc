@@ -6,8 +6,8 @@ import math
 
 import pymupdf
 
-from audiodoc.common.text_budget import StopReason
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
@@ -19,9 +19,9 @@ from audiodoc.document_engine.limits import (
     PDF_OCR_DPI,
     PDF_OCR_MIN_DPI,
 )
+from audiodoc.document_engine.messages import ERROR_MESSAGES, EXTRACTION_MESSAGES
 from audiodoc.document_engine.ocr import extract_image_text
-from audiodoc.errors.documents import DocumentRejectedError
-from audiodoc.errors.messages import ERROR_MESSAGES, EXTRACTION_MESSAGES
+from audiodoc.document_engine.text_budget import StopReason
 
 logger = logging.getLogger(__name__)
 

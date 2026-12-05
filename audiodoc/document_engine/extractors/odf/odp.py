@@ -12,7 +12,7 @@ from audiodoc.document_engine.extractors.base import (
     odf_elements,
     odf_text_blocks,
 )
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
 
 
 def extract_odp(document: object, *, context: ExtractContext | None = None) -> str:

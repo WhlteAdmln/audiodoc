@@ -5,8 +5,8 @@ from collections.abc import Callable
 
 import pytest
 
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.guards.xml_safe import check_namespaced_xml, parse_xml
-from audiodoc.errors.documents import DocumentRejectedError
 
 
 def _rejection(data: bytes) -> str:

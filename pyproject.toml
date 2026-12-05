@@ -288,6 +288,8 @@ forbidden_modules = [
     "audiodoc.api",
     "audiodoc.transcription",
     "audiodoc.config",
+    "audiodoc.common",
+    "audiodoc.errors",
 ]
 
 [[tool.importlinter.contracts]]

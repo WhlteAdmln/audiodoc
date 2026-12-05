@@ -4,7 +4,7 @@
 from typing import ClassVar
 
 from audiodoc.core.errors import AppError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 
 class DocumentRejectedError(AppError):

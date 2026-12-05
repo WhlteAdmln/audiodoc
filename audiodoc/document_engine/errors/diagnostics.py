@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Readiness check error that stays here until the document engine owns it."""
+"""Readiness check error of the document engine's native tools."""
 
 from typing import ClassVar
 
 from audiodoc.core.errors import AppError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 
 class DiagnosticsTimeoutError(AppError):
