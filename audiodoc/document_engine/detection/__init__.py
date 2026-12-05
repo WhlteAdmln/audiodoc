@@ -5,7 +5,6 @@ from pathlib import Path
 
 from audiodoc.document_engine.detection.formats import (
     IMAGE_EXTENSIONS,
-    SUPPORTED_FORMATS,
     extension_map,
 )
 from audiodoc.document_engine.detection.signatures import (
@@ -67,6 +66,5 @@ def _detect_text_format(data: bytes, file_extension: str) -> str | None:
 
 __all__ = [
     "IMAGE_EXTENSIONS",
-    "SUPPORTED_FORMATS",
     "detect_format",
 ]

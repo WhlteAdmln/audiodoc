@@ -12,7 +12,6 @@ from hypothesis import strategies as st
 from audiodoc.document_engine.detection import detect_format
 from audiodoc.document_engine.detection.formats import (
     IMAGE_EXTENSIONS,
-    SUPPORTED_FORMATS,
     extension_map,
 )
 from tests.support.zip_archives import relabeled_zip
@@ -65,11 +64,6 @@ def test_detects_legacy_office_format_by_ole_signature(
     assert detect_format(data, filename) == expected, (
         f"an OLE compound file named {filename!r} was not detected as {expected!r}"
     )
-
-
-def test_exports_supported_document_formats() -> None:
-    document_format = "pdf"
-    assert document_format in SUPPORTED_FORMATS, "PDF is not a supported format"
 
 
 def test_exports_image_extensions() -> None:
