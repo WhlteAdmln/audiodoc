@@ -265,6 +265,22 @@ def test_ci_e2e_cache_key_follows_the_pinned_model_revisions() -> None:
     assert cache in workflow, "the e2e Whisper cache key ignores the pinned revisions"
 
 
+def test_ci_build_cache_key_follows_the_pinned_model_revisions() -> None:
+    workflow = _read_project_file(".github", "workflows", "ci.yml")
+    cache = (
+        "          (cd dist && sha256sum --check --status SHA256SUMS)\n"
+        "      - name: Cache Whisper tiny model\n"
+        "        id: whisper-cache\n"
+        "        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+        " # v6.1.0\n"
+        "        with:\n"
+        "          path: .cache/whisper\n"
+        "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
+        "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+    )
+    assert cache in workflow, "the build Whisper cache key ignores the pinned revisions"
+
+
 def test_ci_pushes_the_docker_image_only_on_a_push_to_main() -> None:
     workflow = _read_project_file(".github", "workflows", "ci.yml")
     publish_job = (
