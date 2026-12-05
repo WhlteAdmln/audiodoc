@@ -34,7 +34,7 @@ fastapi==0.162.5
     # via audiodoc (pyproject.toml)
 faster-whisper==1.2.1
     # via audiodoc (pyproject.toml)
-filelock==4.2.10
+filelock==4.3.0
     # via huggingface-hub
 flatbuffers==25.12.19
     # via onnxruntime
