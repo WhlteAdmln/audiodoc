@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 from typing import NoReturn
 
-from audiodoc.common.subprocess_runner import run_limited
+from audiodoc.document_engine.subprocess_runner import run_limited
 
 PROGRAM_SECONDS = 120.0
 

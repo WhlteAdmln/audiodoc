@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.errors import AppError
+from audiodoc.document_engine.errors.documents import ProcessingTimeoutError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.djvu import extract_djvu
 from audiodoc.document_engine.extractors.djvu import ocr_pages as ocr_pages_module
@@ -15,7 +15,7 @@ from audiodoc.document_engine.extractors.djvu import text_layer as text_layer_mo
 from audiodoc.document_engine.extractors.djvu.ocr_pages import recognize_page
 from audiodoc.document_engine.limits import DJVU_RENDER_MAX_SIZE, MAX_DOCUMENT_PAGES
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from audiodoc.errors.documents import ProcessingTimeoutError
+from audiodoc.document_engine.text_budget import StopReason, TextBudget
 from tests.support.djvulibre import FakeDjvuLibre, ToolBehavior
 from tests.support.tesseract import FakeTesseract
 

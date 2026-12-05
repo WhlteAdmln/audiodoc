@@ -3,8 +3,8 @@
 
 from PIL import Image, ImageOps
 
+from audiodoc.document_engine.errors.images import ImageTooLargeError
 from audiodoc.document_engine.limits import MAX_IMAGE_PIXELS
-from audiodoc.errors.images import ImageTooLargeError
 
 SUPPORTED_IMAGE_FORMATS = {
     "PNG",

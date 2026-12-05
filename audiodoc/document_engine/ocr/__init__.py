@@ -8,15 +8,15 @@ from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.ocr.preprocessing import SUPPORTED_IMAGE_FORMATS
-from audiodoc.document_engine.ocr.recognize import recognize_pages
-from audiodoc.document_engine.ocr.tesseract import DEFAULT_OCR_LANGUAGES, ensure_ready
-from audiodoc.errors.images import (
+from audiodoc.document_engine.errors.images import (
     EmptyImageError,
     ImageTooLargeError,
     UnknownImageFormatError,
     UnsupportedOcrImageFormatError,
 )
+from audiodoc.document_engine.ocr.preprocessing import SUPPORTED_IMAGE_FORMATS
+from audiodoc.document_engine.ocr.recognize import recognize_pages
+from audiodoc.document_engine.ocr.tesseract import DEFAULT_OCR_LANGUAGES, ensure_ready
 
 logger = logging.getLogger(__name__)
 

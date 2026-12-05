@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING, Protocol, cast
 if TYPE_CHECKING:
     from PIL import Image
 
-from audiodoc.common.subprocess_runner import run_limited
+from audiodoc.document_engine.errors.documents import DependencyMissingError
 from audiodoc.document_engine.limits import SUBPROCESS_TIMEOUT
-from audiodoc.errors.documents import DependencyMissingError
+from audiodoc.document_engine.subprocess_runner import run_limited
 
 
 class _Pytesseract(Protocol):

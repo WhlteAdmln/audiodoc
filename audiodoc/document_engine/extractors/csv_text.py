@@ -5,13 +5,13 @@ import csv
 import io
 from collections.abc import Iterator
 
+from audiodoc.document_engine.errors.documents import CsvFieldTooLargeError
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     make_context,
 )
 from audiodoc.document_engine.text_encoding import decode_text
-from audiodoc.errors.documents import CsvFieldTooLargeError
 
 _FIELD_LIMIT_ERROR_PREFIX = "field larger than field limit"
 

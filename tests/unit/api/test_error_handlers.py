@@ -17,7 +17,7 @@ from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.common.request_id import RequestIdFilter, RequestIdMiddleware
 from audiodoc.core.errors import AppError, PayloadTooLargeError, ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.errors.documents import (
+from audiodoc.document_engine.errors.documents import (
     DependencyMissingError,
     DocumentRejectedError,
     ProcessingTimeoutError,

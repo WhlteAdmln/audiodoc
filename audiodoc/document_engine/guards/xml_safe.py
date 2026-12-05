@@ -12,8 +12,8 @@ from defusedxml import ElementTree as SafeElementTree
 from defusedxml import sax as safe_sax
 from defusedxml.common import DefusedXmlException
 
-from audiodoc.errors.documents import DocumentRejectedError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element

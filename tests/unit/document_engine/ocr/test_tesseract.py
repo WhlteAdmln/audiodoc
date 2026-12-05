@@ -8,9 +8,9 @@ import pytest
 from PIL import Image
 from pytesseract import TesseractError
 
-from audiodoc.common.subprocess_runner import SubprocessTimeoutError
+from audiodoc.document_engine.errors.documents import DependencyMissingError
 from audiodoc.document_engine.ocr.tesseract import ensure_ready, pytesseract
-from audiodoc.errors.documents import DependencyMissingError
+from audiodoc.document_engine.subprocess_runner import SubprocessTimeoutError
 from tests.support.tesseract import FakeTesseract
 
 

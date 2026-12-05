@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pytest
 
-from audiodoc.common.subprocess_runner import (
+from audiodoc.document_engine.subprocess_runner import (
     MAX_STDERR_PREVIEW,
     SubprocessOutputLimitError,
     SubprocessTimeoutError,

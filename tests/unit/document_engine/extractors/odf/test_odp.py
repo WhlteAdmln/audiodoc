@@ -10,11 +10,11 @@ from odf.opendocument import OpenDocument
 from odf.opendocument import load as load_odf
 from odf.text import H
 
-from audiodoc.common.text_budget import TextBudget
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odp import extract_odp
+from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.builders import (
     create_odp,
     create_odp_blocks,

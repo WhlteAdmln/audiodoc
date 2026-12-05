@@ -7,7 +7,7 @@ import pytest
 
 from audiodoc.api import native_tools as native_tools_module
 from audiodoc.api.native_tools import NativeToolsProbe
-from audiodoc.errors.base import DiagnosticsTimeoutError
+from audiodoc.document_engine.errors.diagnostics import DiagnosticsTimeoutError
 from tests.support.clock import FakeMonotonicClock
 from tests.support.native_tools import FakeNativeToolsCheck
 

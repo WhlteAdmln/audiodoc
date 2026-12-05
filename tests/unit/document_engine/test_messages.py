@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Tests for the client-facing message catalogs."""
 
-from audiodoc.errors.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
 
 
 def test_ocr_page_label_keeps_its_layout() -> None:

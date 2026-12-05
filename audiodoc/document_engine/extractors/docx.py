@@ -10,14 +10,14 @@ from docx.oxml.simpletypes import ST_Merge
 from docx.oxml.table import CT_Row, CT_Tbl, CT_Tc
 from docx.oxml.text.paragraph import CT_P
 
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     make_context,
 )
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
-from audiodoc.errors.documents import DocumentRejectedError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 _RowStarts: TypeAlias = dict[int, tuple[str, int]]
 

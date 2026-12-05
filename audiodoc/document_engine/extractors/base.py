@@ -7,12 +7,12 @@ from operator import attrgetter
 from typing import TypeVar, cast
 from xml.dom import Node
 
-from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
     MAX_EXTRACTED_TEXT_LENGTH,
 )
+from audiodoc.document_engine.text_budget import StopReason, TextBudget
 
 _Row = TypeVar("_Row")
 _ODF_TEXT_BLOCKS = frozenset(

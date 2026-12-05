@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.ocr import preprocessing as preprocessing_module
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from audiodoc.errors.documents import DocumentRejectedError
 from tests.support.tesseract import FakeTesseract
 
 _EXIF_ORIENTATION = 0x0112

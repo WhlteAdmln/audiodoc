@@ -4,8 +4,8 @@
 from dataclasses import dataclass
 from typing import TypedDict
 
-from audiodoc.common.text_budget import StopReason
 from audiodoc.document_engine.limits import MAX_EXTRACTED_TEXT_LENGTH
+from audiodoc.document_engine.text_budget import StopReason
 
 
 @dataclass(frozen=True)

@@ -5,13 +5,13 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from audiodoc.common.text_budget import StopReason, TextBudget
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,
     add_rows,
 )
+from audiodoc.document_engine.text_budget import StopReason, TextBudget
 
 
 @given(

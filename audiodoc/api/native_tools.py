@@ -8,7 +8,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from audiodoc.document_engine.diagnostics import NativeToolsStatus, check_native_tools
-from audiodoc.errors.base import DiagnosticsTimeoutError
+from audiodoc.document_engine.errors.diagnostics import DiagnosticsTimeoutError
 
 NATIVE_TOOLS_CACHE_SECONDS = 30.0
 NATIVE_TOOLS_CHECK_TIMEOUT = 10.0

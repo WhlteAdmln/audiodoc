@@ -3,7 +3,7 @@
 
 import pytest
 
-from audiodoc.errors.images import (
+from audiodoc.document_engine.errors.images import (
     EmptyImageError,
     ImageRecognitionFailedError,
     ImageRecognitionTimeoutError,

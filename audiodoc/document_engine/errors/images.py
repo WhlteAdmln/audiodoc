@@ -1,8 +1,11 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Client-safe exceptions raised while recognizing images with OCR."""
 
-from audiodoc.errors.documents import DocumentRejectedError, ProcessingTimeoutError
-from audiodoc.errors.messages import ERROR_MESSAGES
+from audiodoc.document_engine.errors.documents import (
+    DocumentRejectedError,
+    ProcessingTimeoutError,
+)
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 
 class EmptyImageError(DocumentRejectedError):

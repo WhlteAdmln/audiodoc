@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Tests for log-safe rendering of untrusted values."""
 
-from audiodoc.common.safe_log import log_safe
+from audiodoc.document_engine.safe_log import log_safe
 
 
 def test_log_safe_removes_line_breaks_and_non_printable_characters() -> None:

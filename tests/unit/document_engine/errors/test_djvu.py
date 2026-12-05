@@ -3,7 +3,7 @@
 
 import pytest
 
-from audiodoc.errors.djvu import (
+from audiodoc.document_engine.errors.djvu import (
     DjvuNoPagesError,
     DjvuOutputTooLargeError,
     DjvuPageRenderError,

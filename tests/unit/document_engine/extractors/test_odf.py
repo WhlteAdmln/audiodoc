@@ -10,8 +10,8 @@ from defusedxml.common import EntitiesForbidden
 from odf.opendocument import OpenDocumentText
 from odf.text import P
 
+from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.odf import extract_odf
-from audiodoc.errors.documents import DocumentRejectedError
 from tests.support.builders import create_ocr_image, create_odt
 from tests.support.hostile_documents import with_external_entity
 from tests.support.odf_documents import replace_member

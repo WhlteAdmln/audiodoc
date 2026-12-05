@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from audiodoc.common.text_budget import StopReason, TextBudget
+from audiodoc.document_engine.text_budget import StopReason, TextBudget
 
 
 @given(
