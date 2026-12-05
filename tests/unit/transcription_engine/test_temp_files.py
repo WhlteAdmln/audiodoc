@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import audiodoc.transcription.temp_files as temp_audio
+import audiodoc.transcription_engine.temp_files as temp_audio
 from audiodoc.config import Settings
 
 

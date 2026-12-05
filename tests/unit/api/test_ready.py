@@ -15,7 +15,7 @@ from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import Settings
 from audiodoc.document_engine import diagnostics as diagnostics_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.api_app import app_with_router
 from tests.support.native_tools import FakeNativeToolsCheck
 from tests.support.tesseract import FakeTesseract

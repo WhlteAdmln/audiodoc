@@ -22,8 +22,11 @@ from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_SIZE,
 )
 from audiodoc.logging_setup import configure_logging, split_secrets
-from audiodoc.transcription.model import ModelHolder
-from audiodoc.transcription.temp_files import cleanup_stale_files, ensure_temp_dir
+from audiodoc.transcription_engine.model import ModelHolder
+from audiodoc.transcription_engine.temp_files import (
+    cleanup_stale_files,
+    ensure_temp_dir,
+)
 
 # Increment this on every breaking API change.
 API_VERSION = "1"

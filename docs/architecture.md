@@ -18,7 +18,7 @@ Audio flow:
 
 1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read.
 2. FastAPI reads the multipart body the same way; then `api/transcribe.py` checks the model state and, inside a slot of the bounded transcription queue, copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
-3. `transcription/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
+3. `transcription_engine/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
 
 ## 2. Application startup and shutdown
@@ -47,7 +47,7 @@ flowchart TD
     D -->|/transcribe| T1[Audio Bearer authentication]
     T1 --> T2[Check model; acquire transcription slot]
     T2 --> T3[Save bounded upload to private temp file]
-    T3 --> T4[transcription/service.py: worker-thread inference]
+    T3 --> T4[transcription_engine/service.py: worker-thread inference]
     T4 --> T5[TranscribeResponse: text, language, duration]
     D -->|/process-document| F1[Document Bearer authentication]
     F1 --> F2[Acquire document slot; read bounded upload]
@@ -80,7 +80,7 @@ Typed `BackendError` exceptions are mapped to safe public messages and status co
 
 ## 4. Whisper
 
-`audiodoc/transcription/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference in a worker thread outside the event loop and awaits it; `api/transcribe.py` takes the slot of the bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables.
+`audiodoc/transcription_engine/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference in a worker thread outside the event loop and awaits it; `api/transcribe.py` takes the slot of the bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables.
 
 `model_revisions.py` pins each supported model name to a commit of its Hugging Face repository. `audiodoc model download` downloads that revision and records the name and revision in `.audiodoc-model.json` in the model directory; without `WHISPER_MODEL_PATH`, the service downloads and loads the model selected by `WHISPER_MODEL_SIZE` at its pinned revision, and `audiodoc doctor` looks it up in the cache at that revision. `audiodoc doctor` reports the recorded name and revision of a configured model directory and the pinned name and revision of a model found in the cache; a configured directory without this file is reported as an unknown revision. Changing a pinned revision is a reviewed code change.
 
@@ -120,8 +120,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `config/`: environment-backed settings.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting. It imports no other `audiodoc` module; an import-linter contract enforces this.
 - `document_engine/`: limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
-- `errors/`: typed transcription errors with safe public messages.
-- `transcription/`: Whisper model, pinned model revisions, threaded recognition and temporary files.
+- `transcription_engine/`: Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
@@ -150,8 +149,13 @@ audiodoc/
 │   │   ├── subprocess_runner.py
 │   │   ├── text_budget.py
 │   │   └── text_encoding.py
-│   ├── errors/
-│   ├── transcription/
+│   ├── transcription_engine/
+│   │   ├── errors.py
+│   │   ├── messages.py
+│   │   ├── model.py
+│   │   ├── model_revisions.py
+│   │   ├── service.py
+│   │   └── temp_files.py
 │   ├── __main__.py
 │   ├── doctor.py
 │   ├── env_readers.py

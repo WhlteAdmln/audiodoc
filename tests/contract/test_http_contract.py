@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from jsonschema.validators import validator_for
 
 from audiodoc.main import create_app
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from scripts.export_openapi import render_openapi
 from tests.support.whisper import FakeWhisperModel, loaded_model_holder
 

@@ -260,7 +260,8 @@ def test_ci_e2e_cache_key_follows_the_pinned_model_revisions() -> None:
     cache = (
         "          path: .cache/huggingface/hub\n"
         "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
-        "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+        "'requirements-lock.txt', "
+        "'audiodoc/transcription_engine/model_revisions.py') }}\n"
     )
     assert cache in workflow, "the e2e Whisper cache key ignores the pinned revisions"
 
@@ -276,7 +277,8 @@ def test_ci_build_cache_key_follows_the_pinned_model_revisions() -> None:
         "        with:\n"
         "          path: .cache/whisper\n"
         "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
-        "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+        "'requirements-lock.txt', "
+        "'audiodoc/transcription_engine/model_revisions.py') }}\n"
     )
     assert cache in workflow, "the build Whisper cache key ignores the pinned revisions"
 

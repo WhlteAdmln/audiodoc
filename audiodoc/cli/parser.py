@@ -6,7 +6,7 @@ from pathlib import Path
 
 from audiodoc.env_readers import DEFAULT_HOST, MAX_PORT
 from audiodoc.service import SYSTEM_MODE, USER_MODE
-from audiodoc.transcription.model_revisions import MODEL_REVISIONS
+from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS
 
 LINE_FEED = "\n"
 CARRIAGE_RETURN = "\r"

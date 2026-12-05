@@ -274,7 +274,8 @@ def test_makefile_validates_and_builds_the_container_image(command: str) -> None
             "        with:\n"
             "          path: .cache/whisper\n"
             "          key: ${{ runner.os }}-whisper-tiny-${{ hashFiles("
-            "'requirements-lock.txt', 'audiodoc/transcription/model_revisions.py') }}\n"
+            "'requirements-lock.txt', "
+            "'audiodoc/transcription_engine/model_revisions.py') }}\n"
         ),
         ".cache/whisper:/data/models",
         "audiodoc model download --name tiny --dir /data/models/tiny",

@@ -8,7 +8,7 @@ from fastapi import Request
 from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import Settings
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 
 
 def get_app_settings(request: Request) -> Settings:

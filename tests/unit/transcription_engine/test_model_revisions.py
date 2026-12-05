@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from audiodoc.transcription.model_revisions import (
+from audiodoc.transcription_engine.model_revisions import (
     MODEL_REVISIONS,
     REVISION_MARKER_NAME,
     InstalledModel,

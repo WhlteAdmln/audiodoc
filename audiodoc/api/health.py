@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 
 from audiodoc.api.dependencies import get_model_holder
 from audiodoc.config import Settings, get_settings
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 
 router = APIRouter()
 

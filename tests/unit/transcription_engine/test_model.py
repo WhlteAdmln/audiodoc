@@ -7,7 +7,7 @@ from types import ModuleType
 
 import pytest
 
-import audiodoc.transcription.model as model_module
+import audiodoc.transcription_engine.model as model_module
 from audiodoc.config import Settings
 
 

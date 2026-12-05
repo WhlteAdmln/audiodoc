@@ -14,17 +14,17 @@ from typing import cast
 
 import pytest
 
-import audiodoc.transcription.service as transcription_service
+import audiodoc.transcription_engine.service as transcription_service
 from audiodoc.config import Settings
 from audiodoc.core import deadline as deadline_module
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.errors.transcription import (
+from audiodoc.transcription_engine.errors import (
     AudioTooLongError,
     InvalidAudioError,
     ModelNotReadyError,
     TranscriptionTimeoutError,
 )
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.builders import (
     create_ocr_image,
     create_ogg_opus,

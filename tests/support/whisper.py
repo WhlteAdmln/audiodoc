@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from audiodoc.transcription import model as model_module
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine import model as model_module
+from audiodoc.transcription_engine.model import ModelHolder
 
 
 class FakeWhisperModel:

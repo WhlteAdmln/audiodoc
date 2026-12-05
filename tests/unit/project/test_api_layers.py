@@ -34,7 +34,7 @@ def _audiodoc_packages(path: Path) -> set[str]:
 
 @pytest.mark.parametrize(
     ("handler", "service"),
-    [("documents.py", "document_engine"), ("transcribe.py", "transcription")],
+    [("documents.py", "document_engine"), ("transcribe.py", "transcription_engine")],
 )
 def test_api_handlers_depend_on_the_application_services(
     handler: str, service: str

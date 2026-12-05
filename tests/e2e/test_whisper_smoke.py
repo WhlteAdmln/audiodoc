@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from audiodoc.config import get_settings
-from audiodoc.transcription.model import ModelHolder
-from audiodoc.transcription.service import transcribe_file
+from audiodoc.transcription_engine.model import ModelHolder
+from audiodoc.transcription_engine.service import transcribe_file
 
 _EXPECTED_PHRASE = "this is"
 
