@@ -11,7 +11,10 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 AUDIODOC_ROOT = PROJECT_ROOT / "audiodoc"
 TESTS_ROOT = PROJECT_ROOT / "tests"
-RUSSIAN_MESSAGES_PATH = Path("audiodoc/errors/messages.py")
+RUSSIAN_MESSAGES_PATHS = (
+    Path("audiodoc/core/messages.py"),
+    Path("audiodoc/errors/messages.py"),
+)
 
 
 def _contains_cyrillic(value: str) -> bool:
@@ -43,7 +46,7 @@ def _find_violations(path: Path) -> set[str]:
         expected_parts = "audiodoc"
         if (
             relative_path.parts[0] == expected_parts
-            and relative_path != RUSSIAN_MESSAGES_PATH
+            and relative_path not in RUSSIAN_MESSAGES_PATHS
             and isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and _contains_cyrillic(node.value)

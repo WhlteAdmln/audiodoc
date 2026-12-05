@@ -7,8 +7,9 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from audiodoc.config import ConfigError, Settings, load_settings
+from audiodoc.core.diagnostics import DiagnosticCheck
 from audiodoc.document_engine.diagnostics import check_native_tools
-from audiodoc.system_diagnostics import DiagnosticCheck, collect_system_checks
+from audiodoc.system_diagnostics import collect_system_checks
 from audiodoc.transcription.model_revisions import (
     MODEL_REVISIONS,
     InstalledModel,

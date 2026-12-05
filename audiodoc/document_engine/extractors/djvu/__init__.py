@@ -5,8 +5,8 @@ import logging
 import tempfile
 from pathlib import Path
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import StopReason
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import (
     ExtractContext,
     add_chunk,

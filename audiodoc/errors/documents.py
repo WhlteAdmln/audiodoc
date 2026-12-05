@@ -3,7 +3,7 @@
 
 from typing import ClassVar
 
-from audiodoc.errors.base import AppError
+from audiodoc.core.errors import AppError
 from audiodoc.errors.messages import ERROR_MESSAGES
 
 
@@ -26,14 +26,6 @@ class CsvFieldTooLargeError(DocumentRejectedError):
     """A CSV cell exceeds the field size limit of the csv module (HTTP 400)."""
 
     public_message = ERROR_MESSAGES["csv_field_too_large"]
-
-
-class PayloadTooLargeError(AppError):
-    """The uploaded payload exceeds the configured byte limit (HTTP 413)."""
-
-    code: ClassVar[str] = "payload_too_large"
-    status_code = 413
-    public_message = ERROR_MESSAGES["payload_too_large"]
 
 
 class ProcessingTimeoutError(AppError):

@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.routing import APIRoute
 
 from audiodoc.api.auth import require_key
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
+from audiodoc.core.work_queue import WorkQueue
 
 
 def admitted_router(

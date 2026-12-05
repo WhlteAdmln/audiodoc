@@ -16,7 +16,7 @@ from starlette.datastructures import UploadFile
 
 import audiodoc.common.limited_upload as upload_limits
 from audiodoc.common.limited_upload import read_upload_limited, save_upload_limited
-from audiodoc.errors.documents import PayloadTooLargeError
+from audiodoc.core.errors import PayloadTooLargeError
 
 
 def _upload(data: bytes, filename: str = "договор.pdf") -> UploadFile:

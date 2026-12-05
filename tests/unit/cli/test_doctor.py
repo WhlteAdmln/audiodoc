@@ -5,7 +5,7 @@ import pytest
 
 from audiodoc import cli
 from audiodoc.cli import doctor as doctor_command
-from audiodoc.system_diagnostics import DiagnosticCheck
+from audiodoc.core.diagnostics import DiagnosticCheck
 
 
 @pytest.fixture(name="env_loads")

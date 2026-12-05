@@ -15,9 +15,9 @@ from typing import cast
 import pytest
 
 import audiodoc.transcription.service as transcription_service
-from audiodoc.common import deadline as deadline_module
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
+from audiodoc.core import deadline as deadline_module
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.errors.transcription import (
     AudioTooLongError,
     InvalidAudioError,

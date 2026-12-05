@@ -9,9 +9,9 @@ import pytest
 
 from audiodoc import doctor
 from audiodoc.config import Settings
+from audiodoc.core.diagnostics import DiagnosticCheck
 from audiodoc.document_engine.diagnostics import NativeToolsStatus
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
-from audiodoc.system_diagnostics import DiagnosticCheck
 from audiodoc.transcription.model_revisions import (
     InstalledModel,
     write_revision_marker,

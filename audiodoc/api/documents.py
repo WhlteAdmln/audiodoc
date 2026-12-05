@@ -12,14 +12,14 @@ from audiodoc.api.dependencies import get_document_queue, get_document_uploads
 from audiodoc.api.schemas import DocumentResponse, ErrorResponse
 from audiodoc.common.limited_upload import read_upload_limited
 from audiodoc.common.safe_log import log_safe
-from audiodoc.common.work_queue import WorkQueue
+from audiodoc.core.errors import BackendError
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine import process_document
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_SIZE,
     MAX_EXTRACTED_TEXT_LENGTH,
 )
 from audiodoc.document_engine.result import DocumentResult
-from audiodoc.errors.base import BackendError
 
 logger = logging.getLogger(__name__)
 

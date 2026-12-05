@@ -7,9 +7,9 @@ from fastapi import APIRouter, FastAPI
 
 from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.native_tools import NativeToolsProbe
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import get_settings
-from audiodoc.errors.base import ServerBusyError
+from audiodoc.core.errors import ServerBusyError
+from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription.model import ModelHolder
 
 

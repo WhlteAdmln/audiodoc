@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from audiodoc.common import deadline as deadline_module
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
+from audiodoc.core import deadline as deadline_module
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
+from audiodoc.core.errors import AppError
 from audiodoc.document_engine.ocr import extract_image_text
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from audiodoc.errors.base import AppError
 from tests.support.clock import FakeMonotonicClock
 from tests.support.pil_images import encoded_image, png_header
 from tests.support.tesseract import FakeTesseract

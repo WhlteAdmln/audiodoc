@@ -3,7 +3,7 @@
 
 import pytest
 
-from audiodoc.common.validation import is_integer
+from audiodoc.core.validation import is_integer
 
 
 @pytest.mark.parametrize("value", [0, -17, 2**70])

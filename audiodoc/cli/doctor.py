@@ -7,12 +7,12 @@ import sys
 from collections.abc import Sequence
 
 from audiodoc.config import load_env_file
+from audiodoc.core.diagnostics import FAIL_STATUS, DiagnosticCheck
 from audiodoc.doctor import (
     DJVULIBRE_CHECK_NAME,
     TESSERACT_CHECK_NAME,
     collect_doctor_checks,
 )
-from audiodoc.system_diagnostics import FAIL_STATUS, DiagnosticCheck
 
 
 def handle_doctor_command(

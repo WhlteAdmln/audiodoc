@@ -6,9 +6,9 @@ import csv
 
 import pytest
 
-from audiodoc.common import deadline as deadline_module
-from audiodoc.common.deadline import Deadline, DeadlineExceededError
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core import deadline as deadline_module
+from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
 from audiodoc.errors.documents import CsvFieldTooLargeError

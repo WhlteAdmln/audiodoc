@@ -304,7 +304,7 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Common imports only errors from the application"
+name = "Common imports only the kernel and errors from the application"
 type = "forbidden"
 source_modules = ["audiodoc.common"]
 forbidden_modules = [
@@ -313,6 +313,28 @@ forbidden_modules = [
     "audiodoc.document_engine",
     "audiodoc.transcription",
     "audiodoc.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core is independent of every other audiodoc module"
+type = "forbidden"
+source_modules = ["audiodoc.core"]
+forbidden_modules = [
+    "audiodoc.__main__",
+    "audiodoc.api",
+    "audiodoc.cli",
+    "audiodoc.common",
+    "audiodoc.config",
+    "audiodoc.document_engine",
+    "audiodoc.doctor",
+    "audiodoc.env_readers",
+    "audiodoc.errors",
+    "audiodoc.log_filters",
+    "audiodoc.logging_setup",
+    "audiodoc.main",
+    "audiodoc.service",
+    "audiodoc.system_diagnostics",
+    "audiodoc.transcription",
 ]
 
 [[tool.importlinter.contracts]]

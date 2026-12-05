@@ -5,7 +5,7 @@ import logging
 from collections.abc import Iterable
 
 from audiodoc.common.request_id import RequestIdFilter
-from audiodoc.env_readers import split_keys
+from audiodoc.core.keys import split_keys
 from audiodoc.log_filters import SecretsFilter
 
 LOG_FORMAT = "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s"

@@ -6,6 +6,10 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ## [Unreleased]
 
+### Changed
+
+- [#381](https://github.com/WhlteAdmln/audiodoc/issues/381) The deadline, the work queue, the base errors, the generic messages, the diagnostic check type and API key splitting move into the engine-neutral kernel `audiodoc.core`.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added

@@ -17,7 +17,8 @@ import starlette.formparsers
 
 import audiodoc.document_engine.extractors.djvu as djvu_module
 import audiodoc.document_engine.extractors.djvu.text_layer as text_layer_module
-from audiodoc.common.deadline import DeadlineExceededError
+from audiodoc.core.deadline import DeadlineExceededError
+from audiodoc.core.errors import BackendError, PayloadTooLargeError
 from audiodoc.document_engine import pipeline as pipeline_module
 from audiodoc.document_engine import (
     process_document_sync,
@@ -25,10 +26,8 @@ from audiodoc.document_engine import (
 from audiodoc.document_engine.extractors import pdf as pdf_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.document_engine.guards import zip_archive as zip_guard
-from audiodoc.errors.base import BackendError
 from audiodoc.errors.documents import (
     DocumentRejectedError,
-    PayloadTooLargeError,
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )

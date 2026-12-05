@@ -7,8 +7,9 @@ from typing import Never
 import pytest
 
 from audiodoc.common.isolated_call import IsolatedMemoryError
+from audiodoc.core.errors import PayloadTooLargeError
 from audiodoc.document_engine import runner
-from audiodoc.errors.documents import PayloadTooLargeError, ProcessingTimeoutError
+from audiodoc.errors.documents import ProcessingTimeoutError
 
 
 def test_extracts_a_document_in_a_child_process() -> None:

@@ -7,7 +7,7 @@ import zipfile
 from odf.odfmanifest import manifestlist
 from odf.opendocument import load as load_odf
 
-from audiodoc.common.deadline import Deadline
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext, make_context
 from audiodoc.document_engine.extractors.odf.odp import extract_odp
 from audiodoc.document_engine.extractors.odf.ods import extract_ods

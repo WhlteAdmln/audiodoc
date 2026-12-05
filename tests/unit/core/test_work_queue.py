@@ -5,8 +5,8 @@ import asyncio
 
 import pytest
 
-from audiodoc.common.work_queue import QueueFullError, WorkQueue
-from audiodoc.errors.base import ServerBusyError
+from audiodoc.core.errors import ServerBusyError
+from audiodoc.core.work_queue import QueueFullError, WorkQueue
 from tests.support.work_queues import QueueCapacity, measure_capacity
 
 

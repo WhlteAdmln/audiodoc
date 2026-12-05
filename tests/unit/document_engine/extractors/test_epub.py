@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.epub import extract_epub
 from tests.support.builders import (

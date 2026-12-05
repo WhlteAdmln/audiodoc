@@ -11,18 +11,17 @@ import stat
 import sys
 import tempfile
 from collections.abc import Mapping
-from dataclasses import dataclass
 from http import HTTPStatus
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
-from typing import Literal
 
+from audiodoc.core.diagnostics import DiagnosticCheck
+from audiodoc.core.keys import split_keys
 from audiodoc.env_readers import (
     get_bool,
     get_home_dir,
     read_host,
     resolve_temp_dir,
-    split_keys,
 )
 
 MAX_PORT = 65_535
@@ -30,22 +29,11 @@ HEALTH_PROBE_TIMEOUT_SECONDS = 2.0
 HEALTHY_STATUS = "ok"
 HEALTH_LOADED_FIELD = "loaded"
 
-CheckStatus = Literal["OK", "WARN", "FAIL"]
-FAIL_STATUS: CheckStatus = "FAIL"
 IPV6_HOST_MARKER = ":"
 ENVIRONMENT_FILE_CHECK_NAME = "Environment file"
 API_KEYS_CHECK_NAME = "API keys"
 UNAUTHENTICATED_ACCESS_CHECK_NAME = "Unauthenticated access"
 API_PORT_CHECK_NAME = "API port"
-
-
-@dataclass(frozen=True, slots=True)
-class DiagnosticCheck:
-    """Describe the result of one system diagnostic check."""
-
-    name: str
-    status: CheckStatus
-    message: str
 
 
 def check_python_version() -> DiagnosticCheck:

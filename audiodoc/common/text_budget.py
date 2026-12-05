@@ -8,7 +8,7 @@ It records the first reason that stopped the extraction.
 
 from enum import StrEnum
 
-from audiodoc.common.validation import is_integer
+from audiodoc.core.validation import is_integer
 
 
 class StopReason(StrEnum):

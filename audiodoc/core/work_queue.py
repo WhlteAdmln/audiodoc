@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from enum import Enum, auto
 from typing import TypeVar
 
-from audiodoc.common.validation import is_integer
+from audiodoc.core.validation import is_integer
 
 _Result = TypeVar("_Result")
 
@@ -53,7 +53,7 @@ class _Lifecycle(Enum):
 
 
 class QueueFullError(RuntimeError):
-    """Neutral common-layer signal that no active or waiting slot is available."""
+    """Neutral kernel signal that no active or waiting slot is available."""
 
 
 class WorkQueue:
@@ -62,7 +62,7 @@ class WorkQueue:
     Admission is reserved before the first await in ``slot``. A caller that
     cannot enter the bounded waiting room is rejected immediately. An
     application-specific exception factory can map saturation to HTTP 503
-    without making this common utility depend on the application error package.
+    without making this kernel utility depend on the application error package.
     """
 
     def __init__(

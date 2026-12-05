@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 
 from audiodoc.api.admission import admitted_router
 from audiodoc.api.error_handlers import register_error_handlers
-from audiodoc.common.work_queue import WorkQueue
 from audiodoc.config import Settings
+from audiodoc.core.work_queue import WorkQueue
 from tests.support.api_app import closed_queue, open_queue
 from tests.support.asgi import RecordingSend, ScriptedReceive, body_messages, http_scope
 

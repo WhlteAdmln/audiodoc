@@ -4,8 +4,8 @@
 
 from importlib import import_module
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.rtf import extract_rtf
 

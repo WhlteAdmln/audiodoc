@@ -5,8 +5,8 @@
 import pytest
 
 import audiodoc.document_engine.extractors.odf.ods as ods_module
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import StopReason, TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.ods import extract_ods

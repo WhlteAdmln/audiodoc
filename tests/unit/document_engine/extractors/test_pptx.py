@@ -8,8 +8,8 @@ from pathlib import Path
 from pptx import Presentation
 from pptx.util import Emu
 
-from audiodoc.common.deadline import Deadline
 from audiodoc.common.text_budget import TextBudget
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine import process_document_sync
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.pptx import extract_pptx
