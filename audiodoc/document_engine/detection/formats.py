@@ -1,27 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Supported Document Engine formats and extensions."""
-
-SUPPORTED_FORMATS = {
-    "pdf",
-    "doc",
-    "docx",
-    "xls",
-    "xlsx",
-    "ppt",
-    "pptx",
-    "odt",
-    "ods",
-    "odp",
-    "epub",
-    "fb2",
-    "djvu",
-    "txt",
-    "md",
-    "rtf",
-    "html",
-    "xml",
-    "csv",
-}
+"""Extension tables of Document Engine format detection."""
 
 IMAGE_EXTENSIONS = {
     ".jpg",
