@@ -7,11 +7,16 @@ from typing import Annotated
 
 from fastapi import Depends, File, Form, UploadFile
 
-from audiodoc.api.admission import admitted_router
-from audiodoc.api.dependencies import get_document_queue, get_document_uploads
-from audiodoc.api.schemas import DocumentResponse, ErrorResponse
-from audiodoc.common.limited_upload import read_upload_limited
+from audiodoc.api.dependencies import (
+    get_app_settings,
+    get_document_queue,
+    get_document_uploads,
+)
+from audiodoc.api.schemas import DocumentResponse
 from audiodoc.core.errors import BackendError
+from audiodoc.core.http.admission import admitted_router
+from audiodoc.core.http.limited_upload import read_upload_limited
+from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine import process_document
 from audiodoc.document_engine.limits import (
@@ -26,7 +31,7 @@ logger = logging.getLogger(__name__)
 PROCESSING_FAILED_DETAIL = "Document processing failed"
 
 router = admitted_router(
-    lambda configured_settings: configured_settings.document().key,
+    lambda request: get_app_settings(request).document().key,
     get_document_uploads,
 )
 

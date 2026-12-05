@@ -8,7 +8,7 @@ Document flow:
 
 1. `RequestIdMiddleware` validates or generates `X-Request-ID` and makes it available through a `contextvars.ContextVar`.
 2. `BodySizeLimitMiddleware` limits the whole request body before multipart parsing.
-3. `api/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
+3. `core/http/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
 4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `api/documents.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
 5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
 6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
@@ -16,7 +16,7 @@ Document flow:
 
 Audio flow:
 
-1. `api/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read.
+1. `core/http/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read.
 2. FastAPI reads the multipart body the same way; then `api/transcribe.py` checks the model state and, inside a slot of the bounded transcription queue, copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
 3. `transcription_engine/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
@@ -114,11 +114,10 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 ## 8. Dependencies and package layout
 
-- `api/`: HTTP routers, response schemas, authentication, middleware and error handling.
+- `api/`: HTTP routers, response schemas, the startup check of the API keys, request IDs, ASGI names, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
-- `common/`: limited uploads, request IDs and ASGI names.
 - `config/`: environment-backed settings and the engine configs built from them.
-- `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting. It imports no other `audiodoc` module; an import-linter contract enforces this.
+- `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads and the error response schema. It imports no other `audiodoc` module; an import-linter contract enforces this.
 - `document_engine/`: config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
 - `transcription_engine/`: config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
@@ -129,7 +128,6 @@ audiodoc/
 ├── audiodoc/
 │   ├── api/
 │   ├── cli/
-│   ├── common/
 │   ├── config/
 │   ├── core/
 │   ├── document_engine/
@@ -185,7 +183,7 @@ Each rule below must hold for every request; the test file named after it checks
 
 - The document pipeline validates the input, detects the format, checks ZIP containers and only then calls the extractor and builds the result: `tests/unit/document_engine/test_pipeline.py`.
 - The whole request body is limited before multipart parsing: `tests/unit/api/test_middleware.py`.
-- An upload is never read or saved past its file-size limit: `tests/unit/common/test_limited_upload.py`.
+- An upload is never read or saved past its file-size limit: `tests/unit/core/http/test_limited_upload.py`.
 - A document one byte over the size limit is rejected with status 413: `tests/unit/document_engine/test_pipeline.py`.
 - ZIP member count, member size, total size and compression ratio are capped: `tests/unit/document_engine/guards/test_zip_archive.py`.
 - Extracted text never exceeds the character budget, and a cut text is marked as truncated: `tests/unit/document_engine/test_text_budget.py`.
@@ -198,4 +196,4 @@ Each rule below must hold for every request; the test file named after it checks
 - An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.
 - `/ready` needs no API key: `tests/unit/api/test_ready.py`.
 - Each POST route accepts only its own Bearer key, and startup fails closed without keys: `tests/unit/api/test_auth.py`.
-- A POST route rejects a missing key before it reads the body and bounds the requests in flight: `tests/unit/api/test_admission.py`.
+- A POST route rejects a missing key before it reads the body and bounds the requests in flight: `tests/unit/core/http/test_admission.py`.

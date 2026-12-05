@@ -14,7 +14,8 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from audiodoc.api.error_handlers import register_error_handlers
-from audiodoc.common.request_id import RequestIdFilter, RequestIdMiddleware
+from audiodoc.api.request_id import RequestIdFilter, RequestIdMiddleware
+from audiodoc.config import Settings
 from audiodoc.core.errors import AppError, PayloadTooLargeError, ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine.errors.documents import (
@@ -370,6 +371,7 @@ def _upload_document(
     documents = import_module("audiodoc.api.documents")
     monkeypatch.setattr(documents, "process_document", process_document)
     app = FastAPI()
+    app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="")
     app.state.document_queue = WorkQueue(1, 4, error_factory=ServerBusyError)
     app.state.document_uploads = WorkQueue(5, 0, error_factory=ServerBusyError)
     register_error_handlers(app)

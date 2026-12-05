@@ -12,6 +12,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#382](https://github.com/WhlteAdmln/audiodoc/issues/382) The text budget, the isolated call, the limited subprocess runner, safe logging and the document errors and messages move into `audiodoc.document_engine`.
 - [#383](https://github.com/WhlteAdmln/audiodoc/issues/383) The transcription package becomes `audiodoc.transcription_engine` with its own errors and messages, and `audiodoc.errors` is removed.
 - [#384](https://github.com/WhlteAdmln/audiodoc/issues/384) `Settings` builds a typed config for each engine, and the engines no longer import `audiodoc.config` or `audiodoc.env_readers`.
+- [#385](https://github.com/WhlteAdmln/audiodoc/issues/385) Request admission, the key check, limited uploads and the error response schema move into `audiodoc.core.http`, and `audiodoc.common` is removed.
 
 ## [0.4.0] - 2026-12-05
 

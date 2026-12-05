@@ -2,38 +2,19 @@
 
 """Tests for API key authentication."""
 
-import asyncio
 import re
 
 import pytest
-from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
-from audiodoc.api.auth import check_security_settings, require_key
+from audiodoc.api.auth import check_security_settings
 from audiodoc.config import Settings
 from audiodoc.main import create_app
-from tests.support.settings_cache import fixture_fresh_settings_cache
-
-__all__ = ["fixture_fresh_settings_cache"]
 
 AUDIO_KEY = "audio-K3y_~-2026"
 DOCUMENT_KEY = "doc-9f!Q-key=="
 NOTE = {"file": ("note.txt", b"short test", "text/plain")}
 VOICE = {"file": ("voice.ogg", b"fake audio", "audio/ogg")}
-
-
-def _check(
-    authorization: str | None, expected_keys: str = "expected-secret"
-) -> int | None:
-    dependency = require_key(lambda configured: configured.AUDIODOC_AUDIO_KEY)
-    application = FastAPI()
-    application.state.settings = Settings(AUDIODOC_AUDIO_KEY=expected_keys)
-    request = Request({"type": "http", "app": application})
-    try:
-        asyncio.run(dependency(request, authorization))
-    except HTTPException as error:
-        return error.status_code
-    return None
 
 
 def _security_error(audio: str, document: str, *, allow: bool = False) -> str:
@@ -57,107 +38,6 @@ def fixture_client() -> TestClient:
             Settings(AUDIODOC_DOCUMENT_KEY=DOCUMENT_KEY, AUDIODOC_AUDIO_KEY=AUDIO_KEY)
         )
     )
-
-
-@pytest.mark.parametrize(
-    "authorization",
-    [
-        None,
-        "",
-        "Bearer",
-        "Bearer ",
-        "Bearer wrong-secret",
-        "Basic expected-secret",
-        "expected-secret",
-        "Bearerexpected-secret",
-        "Bearer expected-secre",
-        "Bearer expected-secret-and-more",
-        "Bearer EXPECTED-SECRET",
-        "Bearer expected-secret\x00",
-        "Bearer expected\N{HYPHEN}secret",
-        "Bearer секрет",
-        "Bearer expected-secret, other",
-        "Bearer " + "x" * 100_000,
-    ],
-    ids=[
-        "missing",
-        "empty",
-        "scheme-only",
-        "empty-token",
-        "wrong",
-        "basic",
-        "no-scheme",
-        "no-space",
-        "prefix",
-        "suffix",
-        "upper-case",
-        "nul",
-        "unicode-hyphen",
-        "cyrillic",
-        "list",
-        "huge",
-    ],
-)
-def test_rejects_missing_or_wrong_credentials(authorization: str | None) -> None:
-    status = _check(authorization)
-
-    expected_status = 401
-    assert status == expected_status, "a bad credential was accepted"
-
-
-def test_asks_for_bearer_credentials_on_rejection() -> None:
-    dependency = require_key(lambda configured: configured.AUDIODOC_AUDIO_KEY)
-    application = FastAPI()
-    application.state.settings = Settings(AUDIODOC_AUDIO_KEY="expected-secret")
-    request = Request({"type": "http", "app": application})
-
-    checking = dependency(request, "Bearer nope")
-
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(checking)
-
-    expected_headers = {"WWW-Authenticate": "Bearer"}
-    assert caught.value.headers == expected_headers, "no Bearer challenge was sent"
-
-
-@pytest.mark.parametrize(
-    "authorization",
-    ["Bearer expected-secret", "bearer expected-secret", "BEARER  expected-secret "],
-)
-def test_accepts_the_key_with_any_scheme_case(authorization: str) -> None:
-    status = _check(authorization)
-
-    assert status is None, "a valid credential was rejected"
-
-
-@pytest.mark.parametrize("token", ["new-secret", "old-secret"])
-def test_accepts_every_rotation_key(token: str) -> None:
-    status = _check(f"Bearer {token}", " new-secret , old-secret ,")
-
-    assert status is None, "a rotation key was rejected"
-
-
-def test_skips_the_check_when_no_key_is_configured() -> None:
-    status = _check(None, "")
-
-    assert status is None, "an unconfigured key blocked the request"
-
-
-@pytest.mark.usefixtures("fresh_settings_cache")
-def test_reads_process_settings_without_app_settings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("AUDIODOC_AUDIO_KEY", "process-wide-secret")
-    dependency = require_key(lambda configured: configured.AUDIODOC_AUDIO_KEY)
-    request = Request({"type": "http", "app": FastAPI()})
-
-    checking = dependency(request, "Bearer anything-else")
-
-    with pytest.raises(HTTPException) as caught:
-        asyncio.run(checking)
-
-    expected_status = 401
-    assert caught.value.status_code == expected_status, "process settings ignored"
 
 
 @pytest.mark.parametrize(

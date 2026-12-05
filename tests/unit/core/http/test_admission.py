@@ -6,12 +6,12 @@ import asyncio
 from typing import Annotated
 
 import httpx2
-from fastapi import FastAPI, File, UploadFile
+import pytest
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.testclient import TestClient
 
-from audiodoc.api.admission import admitted_router
 from audiodoc.api.error_handlers import register_error_handlers
-from audiodoc.config import Settings
+from audiodoc.core.http.admission import admitted_router, require_key
 from audiodoc.core.work_queue import WorkQueue
 from tests.support.api_app import closed_queue, open_queue
 from tests.support.asgi import RecordingSend, ScriptedReceive, body_messages, http_scope
@@ -19,7 +19,7 @@ from tests.support.asgi import RecordingSend, ScriptedReceive, body_messages, ht
 
 def _app(key: str, uploads: WorkQueue) -> FastAPI:
     router = admitted_router(
-        lambda configured: configured.AUDIODOC_DOCUMENT_KEY,
+        lambda _request: key,
         lambda _request: uploads,
     )
 
@@ -28,10 +28,21 @@ def _app(key: str, uploads: WorkQueue) -> FastAPI:
         return {"size": len(await file.read())}
 
     app = FastAPI()
-    app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY=key)
     register_error_handlers(app)
     app.include_router(router)
     return app
+
+
+def _check(
+    authorization: str | None, expected_keys: str = "expected-secret"
+) -> int | None:
+    dependency = require_key(lambda _request: expected_keys)
+    request = Request({"type": "http"})
+    try:
+        asyncio.run(dependency(request, authorization))
+    except HTTPException as error:
+        return error.status_code
+    return None
 
 
 def _post(app: FastAPI, token: str | None, content: bytes) -> httpx2.Response:
@@ -118,3 +129,85 @@ def test_documents_the_authorization_header() -> None:
     names = [parameter["name"] for parameter in operation["parameters"]]
     expected_names = ["authorization"]
     assert names == expected_names, "OpenAPI lost the authorization header"
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        None,
+        "",
+        "Bearer",
+        "Bearer ",
+        "Bearer wrong-secret",
+        "Basic expected-secret",
+        "expected-secret",
+        "Bearerexpected-secret",
+        "Bearer expected-secre",
+        "Bearer expected-secret-and-more",
+        "Bearer EXPECTED-SECRET",
+        "Bearer expected-secret\x00",
+        "Bearer expected\N{HYPHEN}secret",
+        "Bearer секрет",
+        "Bearer expected-secret, other",
+        "Bearer " + "x" * 100_000,
+    ],
+    ids=[
+        "missing",
+        "empty",
+        "scheme-only",
+        "empty-token",
+        "wrong",
+        "basic",
+        "no-scheme",
+        "no-space",
+        "prefix",
+        "suffix",
+        "upper-case",
+        "nul",
+        "unicode-hyphen",
+        "cyrillic",
+        "list",
+        "huge",
+    ],
+)
+def test_rejects_missing_or_wrong_credentials(authorization: str | None) -> None:
+    status = _check(authorization)
+
+    expected_status = 401
+    assert status == expected_status, "a bad credential was accepted"
+
+
+def test_asks_for_bearer_credentials_on_rejection() -> None:
+    dependency = require_key(lambda _request: "expected-secret")
+    request = Request({"type": "http"})
+
+    checking = dependency(request, "Bearer nope")
+
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(checking)
+
+    expected_headers = {"WWW-Authenticate": "Bearer"}
+    assert caught.value.headers == expected_headers, "no Bearer challenge was sent"
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    ["Bearer expected-secret", "bearer expected-secret", "BEARER  expected-secret "],
+)
+def test_accepts_the_key_with_any_scheme_case(authorization: str) -> None:
+    status = _check(authorization)
+
+    assert status is None, "a valid credential was rejected"
+
+
+@pytest.mark.parametrize("token", ["new-secret", "old-secret"])
+def test_accepts_every_rotation_key(token: str) -> None:
+    status = _check(f"Bearer {token}", " new-secret , old-secret ,")
+
+    assert status is None, "a rotation key was rejected"
+
+
+def test_skips_the_check_when_no_key_is_configured() -> None:
+    status = _check(None, "")
+
+    assert status is None, "an unconfigured key blocked the request"
