@@ -34,10 +34,13 @@ def _audiodoc_packages(path: Path) -> set[str]:
 
 @pytest.mark.parametrize(
     ("handler", "service"),
-    [("documents.py", "document_engine"), ("transcribe.py", "transcription_engine")],
+    [
+        ("document_engine/http/router.py", "document_engine"),
+        ("transcription_engine/http/router.py", "transcription_engine"),
+    ],
 )
 def test_api_handlers_depend_on_the_application_services(
     handler: str, service: str
 ) -> None:
-    packages = _audiodoc_packages(AUDIODOC_ROOT / "api" / handler)
-    assert service in packages, f"api/{handler} must use the {service} service"
+    packages = _audiodoc_packages(AUDIODOC_ROOT / handler)
+    assert service in packages, f"{handler} must use the {service} service"

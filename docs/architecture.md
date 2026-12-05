@@ -9,7 +9,7 @@ Document flow:
 1. `RequestIdMiddleware` validates or generates `X-Request-ID` and makes it available through a `contextvars.ContextVar`.
 2. `BodySizeLimitMiddleware` limits the whole request body before multipart parsing.
 3. `core/http/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
-4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `api/documents.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
+4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `document_engine/http/router.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
 5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
 6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
 7. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
@@ -17,7 +17,7 @@ Document flow:
 Audio flow:
 
 1. `core/http/admission.py` validates the separate Whisper key and bounds the transcription requests in flight by the queue size before the body is read.
-2. FastAPI reads the multipart body the same way; then `api/transcribe.py` checks the model state and, inside a slot of the bounded transcription queue, copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
+2. FastAPI reads the multipart body the same way; then `transcription_engine/http/router.py` checks the model state and, inside a slot of the bounded transcription queue, copies the upload to a private temporary file in `BACKEND_TEMP_DIR` with the `MAX_AUDIO_SIZE` limit.
 3. `transcription_engine/service.py` runs inference in a worker thread, checks the decoded duration, and returns `text`, `language`, and `duration`.
 4. The temporary audio file is deleted by `temp_audio_file()` even when processing fails.
 
@@ -33,7 +33,7 @@ During lifespan startup the service sets `umask(077)`, verifies that the API key
 
 `audiodoc run` loads its env file, builds validated settings, configures logging, and starts Uvicorn. Other CLI commands are `version`, `doctor`, `init`, `pair`, `model download`, `config check`, and `service install`.
 
-`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings` and the two engine objects on `app.state`: `transcription_engine` (`transcription_engine/engine.py`) holds its config, the `ModelHolder`, the work queue and the upload queue; `document_engine` (`document_engine/engine.py`) holds its config, the work queue, the upload queue and the `NativeToolsProbe`. Each upload queue bounds the requests in flight, and `api/dependencies.py` hands the resources of the engines to the routes. Lifespan starts the transcription engine, which prepares the temporary directory, removes stale files, loads Whisper in a worker thread and starts its queue, then the document engine, which starts its queue. Shutdown stops both engines together. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
+`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings` and the two engine objects on `app.state`: `transcription_engine` (`transcription_engine/engine.py`) holds its config, the `ModelHolder`, the work queue and the upload queue; `document_engine` (`document_engine/engine.py`) holds its config, the work queue, the upload queue and the `NativeToolsProbe`. Each upload queue bounds the requests in flight. The `http/dependencies.py` module of each engine hands the resources of the engine to its routes, and `/health` and `/ready` in `api/` build their answers from `health()` and `readiness()` of the engines. Lifespan starts the transcription engine, which prepares the temporary directory, removes stale files, loads Whisper in a worker thread and starts its queue, then the document engine, which starts its queue. Shutdown stops both engines together. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
 
 ### Request flow
 
@@ -80,7 +80,7 @@ Typed `BackendError` exceptions are mapped to safe public messages and status co
 
 ## 4. Whisper
 
-`audiodoc/transcription_engine/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference in a worker thread outside the event loop and awaits it; `api/transcribe.py` takes the slot of the bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables and reach the engine as `TranscriptionConfig` from `transcription_engine/config.py`, which also lists the Whisper language codes.
+`audiodoc/transcription_engine/model.py` provides `ModelHolder`, which loads one `faster-whisper` model. `service.py` executes model inference in a worker thread outside the event loop and awaits it; `transcription_engine/http/router.py` takes the slot of the bounded `WorkQueue`. Model selection, device, compute type, thread count, language, beam size, and offline mode are configured through environment variables and reach the engine as `TranscriptionConfig` from `transcription_engine/config.py`, which also lists the Whisper language codes.
 
 `model_revisions.py` pins each supported model name to a commit of its Hugging Face repository. `audiodoc model download` downloads that revision and records the name and revision in `.audiodoc-model.json` in the model directory; without `WHISPER_MODEL_PATH`, the service downloads and loads the model selected by `WHISPER_MODEL_SIZE` at its pinned revision, and `audiodoc doctor` looks it up in the cache at that revision. `audiodoc doctor` reports the recorded name and revision of a configured model directory and the pinned name and revision of a model found in the cache; a configured directory without this file is reported as an unknown revision. Changing a pinned revision is a reviewed code change.
 
@@ -114,12 +114,12 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 ## 8. Dependencies and package layout
 
-- `api/`: HTTP routers, response schemas, the startup check of the API keys, request IDs, ASGI names, middleware and error handling.
+- `api/`: the `/health` and `/ready` routes that combine the data of the engines, the startup check of the API keys, request IDs, ASGI names, middleware and error handling.
 - `cli/`: the `audiodoc` command-line parser and one module per command.
 - `config/`: environment-backed settings and the engine configs built from them.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads and the error response schema. It imports no other `audiodoc` module; an import-linter contract enforces this.
-- `document_engine/`: the engine object that owns the document queues and the cached native tool check, config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
-- `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues, config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
+- `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
+- `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues and reports its health and readiness, the HTTP router with its response schema (`http/`), config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
@@ -135,6 +135,7 @@ audiodoc/
 │   │   ├── errors/
 │   │   ├── extractors/
 │   │   ├── guards/
+│   │   ├── http/
 │   │   ├── ocr/
 │   │   ├── config.py
 │   │   ├── diagnostics.py
@@ -151,6 +152,7 @@ audiodoc/
 │   │   ├── text_budget.py
 │   │   └── text_encoding.py
 │   ├── transcription_engine/
+│   │   ├── http/
 │   │   ├── config.py
 │   │   ├── engine.py
 │   │   ├── errors.py

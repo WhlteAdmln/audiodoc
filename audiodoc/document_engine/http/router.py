@@ -7,18 +7,18 @@ from typing import Annotated
 
 from fastapi import Depends, File, Form, UploadFile
 
-from audiodoc.api.dependencies import (
-    get_app_settings,
-    get_document_queue,
-    get_document_uploads,
-)
-from audiodoc.api.schemas import DocumentResponse
 from audiodoc.core.errors import BackendError
 from audiodoc.core.http.admission import admitted_router
 from audiodoc.core.http.limited_upload import read_upload_limited
 from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine import process_document
+from audiodoc.document_engine.http.dependencies import (
+    get_engine,
+    get_queue,
+    get_uploads,
+)
+from audiodoc.document_engine.http.schemas import DocumentResponse
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_SIZE,
     MAX_EXTRACTED_TEXT_LENGTH,
@@ -30,10 +30,7 @@ logger = logging.getLogger(__name__)
 
 PROCESSING_FAILED_DETAIL = "Document processing failed"
 
-router = admitted_router(
-    lambda request: get_app_settings(request).document().key,
-    get_document_uploads,
-)
+router = admitted_router(lambda request: get_engine(request).config.key, get_uploads)
 
 
 async def _process_upload(
@@ -125,7 +122,7 @@ async def _process_upload(
 )
 async def process_document_endpoint(
     file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
-    queue: Annotated[WorkQueue, Depends(get_document_queue)],
+    queue: Annotated[WorkQueue, Depends(get_queue)],
     max_characters: Annotated[
         int | None, Form(ge=1, le=MAX_EXTRACTED_TEXT_LENGTH)
     ] = None,

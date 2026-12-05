@@ -284,6 +284,7 @@ type = "forbidden"
 source_modules = ["audiodoc.document_engine"]
 forbidden_modules = [
     "audiodoc.api",
+    "audiodoc.main",
     "audiodoc.transcription_engine",
     "audiodoc.config",
     "audiodoc.env_readers",
@@ -293,7 +294,12 @@ forbidden_modules = [
 name = "Transcription engine has no forbidden dependencies"
 type = "forbidden"
 source_modules = ["audiodoc.transcription_engine"]
-forbidden_modules = ["audiodoc.config", "audiodoc.env_readers"]
+forbidden_modules = [
+    "audiodoc.api",
+    "audiodoc.main",
+    "audiodoc.config",
+    "audiodoc.env_readers",
+]
 
 [[tool.importlinter.contracts]]
 name = "Core is independent of every other audiodoc module"

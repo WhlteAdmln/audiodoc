@@ -85,3 +85,32 @@ def test_admits_work_again_after_a_new_startup(
     actual = measure_capacity(engine.queue)
     expected = QueueCapacity(active=1, waiting=4)
     assert actual == expected, "a restarted engine rejected work"
+
+
+def test_names_the_model_folder_in_health(tmp_path: Path) -> None:
+    config = transcription_config(tmp_path)
+    folder = "/srv/модели/whisper-large-v3-q5"
+    engine = TranscriptionEngine(
+        replace(config, model=replace(config.model, path=folder))
+    )
+    expected = {"model": "whisper-large-v3-q5", "loaded": False}
+    assert engine.health() == expected, "health did not name the model folder"
+
+
+def test_names_the_model_size_in_health_without_a_model_path(tmp_path: Path) -> None:
+    config = transcription_config(tmp_path)
+    engine = TranscriptionEngine(
+        replace(config, model=replace(config.model, size="distil-medium.en"))
+    )
+    expected = {"model": "distil-medium.en", "loaded": False}
+    assert engine.health() == expected, "health did not name the model size"
+
+
+def test_reports_the_loaded_model_in_readiness(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
+    engine = TranscriptionEngine(transcription_config(tmp_path / "ready spool"))
+    asyncio.run(engine.startup())
+    expected = {"model_loaded": True}
+    assert engine.readiness() == expected, "readiness missed the loaded model"

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 
-"""Tests for api transcribe."""
+"""Tests for the transcription engine router."""
 
 from dataclasses import replace
 from importlib import import_module
@@ -88,7 +88,7 @@ def fixture_slow_response(
 @pytest.fixture(name="busy_response")
 def fixture_busy_response(monkeypatch: pytest.MonkeyPatch) -> httpx2.Response:
     """Post audio to a router whose queue is closed and fail if it is copied."""
-    transcribe = import_module("audiodoc.api.transcribe")
+    transcribe = import_module("audiodoc.transcription_engine.http.router")
 
     def unexpected_write(*_args: object, **_kwargs: object) -> Never:
         raise _UnexpectedAudioWriteError
@@ -308,7 +308,7 @@ def test_reports_payload_too_large_code_for_oversized_audio(
 def test_hides_unexpected_failure_behind_internal_error(
     monkeypatch: pytest.MonkeyPatch, audio_settings: Settings
 ) -> None:
-    transcribe = import_module("audiodoc.api.transcribe")
+    transcribe = import_module("audiodoc.transcription_engine.http.router")
 
     def broken_transcription(*_args: object, **_kwargs: object) -> Never:
         raise RuntimeError

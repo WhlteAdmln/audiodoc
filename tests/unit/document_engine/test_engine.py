@@ -3,9 +3,13 @@
 
 import asyncio
 
+import pytest
+
+from audiodoc.document_engine import native_tools as native_tools_module
 from audiodoc.document_engine.config import DocumentConfig
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
+from tests.support.native_tools import FakeNativeToolsCheck
 from tests.support.work_queues import QueueCapacity, measure_capacity
 
 
@@ -38,3 +42,14 @@ def test_admits_work_again_after_a_new_startup() -> None:
     actual = measure_capacity(engine.queue)
     expected = QueueCapacity(active=MAX_CONCURRENT_DOCUMENTS, waiting=5)
     assert actual == expected, "a restarted engine rejected work"
+
+
+def test_reports_the_native_tools_in_readiness(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check = FakeNativeToolsCheck(("ukr", "kat"))
+    monkeypatch.setattr(native_tools_module, "check_native_tools", check)
+    engine = DocumentEngine(DocumentConfig(max_waiting=1, key="ready-key-9"))
+    actual = asyncio.run(engine.readiness())
+    expected = {"tesseract": True, "languages": ["ukr", "kat"], "djvulibre": True}
+    assert actual == expected, "readiness misreported the native tools"

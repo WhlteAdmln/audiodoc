@@ -64,7 +64,10 @@ def fixture_transcribe_response(
         )
         return dict(CONTRACT["transcribe"])
 
-    monkeypatch.setattr("audiodoc.api.transcribe.transcribe_file", fake_transcribe_file)
+    monkeypatch.setattr(
+        "audiodoc.transcription_engine.http.router.transcribe_file",
+        fake_transcribe_file,
+    )
 
     return client.post(
         "/transcribe",
