@@ -215,6 +215,12 @@ def test_ci_runs_the_required_make_command(command: str) -> None:
     assert command in workflow, f"ci.yml must run {command!r}"
 
 
+def test_ci_installs_the_test_dependencies_only_from_the_lock() -> None:
+    workflow = _read_project_file(".github", "workflows", "ci.yml")
+    unlocked_install = 'python -m pip install ".[test]"'
+    assert unlocked_install not in workflow, "ci.yml must not test unlocked versions"
+
+
 def test_ci_docker_job_waits_for_the_healthy_service() -> None:
     workflow = (ROOT_DIR / ".github" / "workflows" / "ci.yml").read_text(
         encoding="utf-8"

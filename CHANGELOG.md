@@ -103,6 +103,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Removed
 
+- [#369](https://github.com/WhlteAdmln/audiodoc/issues/369) The `Tests (py3.13, latest)` CI job, which tested dependencies without the lock, is removed, so a release outside the project no longer fails unrelated pull requests.
 - [#233](https://github.com/WhlteAdmln/audiodoc/issues/233) `scripts/check_vendored.py` and the rules that kept development files identical with another repository are removed, so this repository changes them on its own.
 - [#222](https://github.com/WhlteAdmln/audiodoc/issues/222) `audiodoc model download`, `audiodoc init` and the installer no longer offer the third-party `turbo` and `large-v3-turbo` models; only the Systran models are supported.
 - [#253](https://github.com/WhlteAdmln/audiodoc/issues/253) The unused `get_float`, `get_optional_int` and `parse_ids` readers are removed from `audiodoc/env_readers.py`.
