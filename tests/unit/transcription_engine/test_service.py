@@ -7,6 +7,7 @@ import threading
 import wave
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +16,6 @@ from typing import cast
 import pytest
 
 import audiodoc.transcription_engine.service as transcription_service
-from audiodoc.config import Settings
 from audiodoc.core import deadline as deadline_module
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription_engine.errors import (
@@ -32,6 +32,7 @@ from tests.support.builders import (
     create_wav,
 )
 from tests.support.clock import FakeMonotonicClock
+from tests.support.transcription_config import transcription_config
 from tests.support.whisper import FakeWhisperModel, loaded_model_holder
 
 
@@ -73,7 +74,7 @@ def test_transcribe_file_runs_model_in_worker_thread(tmp_path: Path) -> None:
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
-            configured_settings=Settings(),
+            config=transcription_config(tmp_path),
         )
     )
 
@@ -98,14 +99,15 @@ def test_transcribe_file_rejects_audio_over_duration_before_iterating_segments(
     too_long_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(too_long_model)
-    configured_settings = Settings(MAX_AUDIO_DURATION=450)
+    config = transcription_config(tmp_path)
+    configured = replace(config, limits=replace(config.limits, max_duration=450))
 
     with pytest.raises(AudioTooLongError) as error:
         asyncio.run(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=configured_settings,
+                config=configured,
             )
         )
 
@@ -120,14 +122,14 @@ def test_transcribe_file_rejects_audio_over_duration_before_iterating_segments(
 def test_transcribe_file_reports_model_not_ready(tmp_path: Path) -> None:
     path = tmp_path / "audio.ogg"
     path.write_bytes(b"audio")
-    configured_model_holder = ModelHolder()
+    configured_model_holder = ModelHolder(transcription_config(tmp_path))
 
     with pytest.raises(ModelNotReadyError) as error:
         asyncio.run(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=Settings(),
+                config=transcription_config(tmp_path),
             )
         )
 
@@ -140,7 +142,7 @@ def test_transcribe_file_requires_model_holder(tmp_path: Path) -> None:
         # pylint: disable-next=missing-kwoa  # the call omits it on purpose
         transcription_service.transcribe_file(
             tmp_path / "audio.ogg",
-            configured_settings=Settings(),
+            config=transcription_config(tmp_path),
         )
 
     missing_argument = "configured_model_holder"
@@ -181,15 +183,15 @@ def fixture_decoded_run(
     recording_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(recording_model)
-    configured_settings = Settings(
-        WHISPER_LANGUAGE=language, WHISPER_BEAM_SIZE=beam_size
+    configured = replace(
+        transcription_config(tmp_path), language=language, beam_size=beam_size
     )
 
     captured.result = asyncio.run(
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
-            configured_settings=configured_settings,
+            config=configured,
         )
     )
     return captured
@@ -237,13 +239,13 @@ def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
     configured_model_holder = loaded_model_holder(
         SimpleNamespace(transcribe=transcribe)
     )
-    configured_settings = Settings(WHISPER_LANGUAGE="auto")
+    configured = replace(transcription_config(tmp_path), language="auto")
 
     asyncio.run(
         transcription_service.transcribe_file(
             path,
             configured_model_holder=configured_model_holder,
-            configured_settings=configured_settings,
+            config=configured,
         )
     )
 
@@ -273,7 +275,7 @@ def test_transcribe_file_rejects_invalid_audio(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=Settings(),
+                config=transcription_config(tmp_path),
             )
         )
 
@@ -290,7 +292,7 @@ def test_transcribe_file_rejects_a_list_that_points_to_other_files(
     transcription = transcription_service.transcribe_file(
         path,
         configured_model_holder=loaded_model_holder(FakeWhisperModel()),
-        configured_settings=Settings(),
+        config=transcription_config(tmp_path),
     )
 
     with pytest.raises(InvalidAudioError) as error:
@@ -304,14 +306,15 @@ def test_transcribe_file_rejects_audio_over_decoded_duration(tmp_path: Path) -> 
     path = tmp_path / "long.wav"
     path.write_bytes(create_wav())
     configured_model_holder = loaded_model_holder(FakeWhisperModel())
-    configured_settings = Settings(MAX_AUDIO_DURATION=0.1)
+    config = transcription_config(tmp_path)
+    configured = replace(config, limits=replace(config.limits, max_duration=0.1))
 
     with pytest.raises(AudioTooLongError) as error:
         asyncio.run(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=configured_settings,
+                config=configured,
             )
         )
 
@@ -339,7 +342,8 @@ def test_transcribe_file_reports_deadline_exceeded_for_slow_model(
     slow_model = SimpleNamespace(transcribe=transcribe)
 
     configured_model_holder = loaded_model_holder(slow_model)
-    configured_settings = Settings(WHISPER_TIMEOUT=0.1)
+    config = transcription_config(tmp_path)
+    configured = replace(config, limits=replace(config.limits, timeout=0.1))
     monkeypatch.setattr(deadline_module, "time", clock)
 
     with pytest.raises(TranscriptionTimeoutError):
@@ -347,7 +351,7 @@ def test_transcribe_file_reports_deadline_exceeded_for_slow_model(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=configured_settings,
+                config=configured,
             )
         )
 
@@ -378,7 +382,7 @@ def test_transcriptions_respect_the_concurrency_semaphore(tmp_path: Path) -> Non
             return await transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=Settings(),
+                config=transcription_config(tmp_path),
             )
 
     async def run_both() -> bool:
@@ -419,7 +423,7 @@ def test_cancelled_transcription_waits_for_worker_even_when_cancelled_twice(
             transcription_service.transcribe_file(
                 path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=Settings(),
+                config=transcription_config(tmp_path),
             )
         )
         started_in_time = await asyncio.to_thread(started.wait, 2)

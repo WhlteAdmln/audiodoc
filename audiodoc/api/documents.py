@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 PROCESSING_FAILED_DETAIL = "Document processing failed"
 
 router = admitted_router(
-    lambda configured_settings: configured_settings.AUDIODOC_DOCUMENT_KEY,
+    lambda configured_settings: configured_settings.document().key,
     get_document_uploads,
 )
 

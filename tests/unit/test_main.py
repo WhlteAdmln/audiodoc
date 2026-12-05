@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from audiodoc.core.work_queue import WorkQueue
+    from audiodoc.transcription_engine.config import TranscriptionConfig
 
 __all__ = ["fixture_live_server"]
 
@@ -213,9 +214,7 @@ def _patch_startup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     )
     monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
     monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
-    monkeypatch.setattr(
-        model_module, "_build_model", lambda _configured_settings: silent_model()
-    )
+    monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
 
 
 def _run_two_lifespans(
@@ -223,10 +222,10 @@ def _run_two_lifespans(
 ) -> dict[str, object]:
     first_settings = Settings(WHISPER_MODEL_SIZE="tiny")
     second_settings = Settings(WHISPER_MODEL_SIZE="base")
-    received_settings: list[Settings] = []
+    received: list[TranscriptionConfig] = []
 
-    def build_model(configured_settings: Settings) -> object:
-        received_settings.append(configured_settings)
+    def build_model(config: TranscriptionConfig) -> object:
+        received.append(config)
         return silent_model()
 
     _patch_startup(monkeypatch, tmp_path)
@@ -265,7 +264,8 @@ def _run_two_lifespans(
             application.state.model_holder is holder
             for application, holder in zip(applications, holders, strict=True)
         ],
-        "received": received_settings == [first_settings, second_settings],
+        "received": received
+        == [first_settings.transcription(), second_settings.transcription()],
     }
 
 
@@ -274,7 +274,7 @@ def _record_startup(
 ) -> tuple[list[tuple[str, object]], tuple[int, object], FastAPI]:
     events: list[tuple[str, object]] = []
 
-    def record_temp_dir(configured: Settings) -> Path:
+    def record_temp_dir(configured: TranscriptionConfig) -> Path:
         events.append(("temp", configured))
         return tmp_path
 
@@ -290,9 +290,7 @@ def _record_startup(
         "cleanup_stale_files",
         lambda configured: events.append(("cleanup", configured)),
     )
-    monkeypatch.setattr(
-        model_module, "_build_model", lambda _configured_settings: silent_model()
-    )
+    monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
     application = main_module.create_app()
     with TestClient(application) as client:
         response = client.get("/health")
@@ -304,10 +302,10 @@ def _fail_startup_on_temp_dir(
 ) -> tuple[str, list[str]]:
     events: list[str] = []
 
-    def fail_ensure_temp_dir(_configured: Settings) -> None:
+    def fail_ensure_temp_dir(_configured: TranscriptionConfig) -> None:
         raise _TempDirectoryPermissionError
 
-    def record_model(_configured_settings: Settings) -> object:
+    def record_model(_config: TranscriptionConfig) -> object:
         events.append("model")
         return silent_model()
 
@@ -641,7 +639,9 @@ def test_reports_model_state_on_health_without_lifespan() -> None:
     application = main_module.create_app(
         Settings(WHISPER_MODEL_SIZE="small-test", WHISPER_MODEL_PATH="")
     )
-    application.state.model_holder = ModelHolder(application.state.settings)
+    application.state.model_holder = ModelHolder(
+        application.state.settings.transcription()
+    )
     response = TestClient(application).get("/health")
     actual = (response.status_code, response.json())
     expected = (200, {"status": "ok", "model": "small-test", "loaded": False})
@@ -652,7 +652,9 @@ def test_reports_local_model_directory_name_on_health() -> None:
     application = main_module.create_app(
         Settings(WHISPER_MODEL_PATH="/srv/audiodoc/models/custom-whisper")
     )
-    application.state.model_holder = ModelHolder(application.state.settings)
+    application.state.model_holder = ModelHolder(
+        application.state.settings.transcription()
+    )
     response = TestClient(application).get("/health")
     actual = (response.status_code, response.json()["model"])
     expected = (200, "custom-whisper")
@@ -677,7 +679,10 @@ def test_reports_model_state_of_application_holder(
 ) -> None:
     monkeypatch.setattr(native_tools_module, "check_native_tools", no_native_tools)
     application = main_module.create_app()
-    holders = {"loaded": lambda: loaded_model_holder(object()), "empty": ModelHolder}
+    holders = {
+        "loaded": lambda: loaded_model_holder(object()),
+        "empty": lambda: ModelHolder(application.state.settings.transcription()),
+    }
     application.state.model_holder = holders[holder_state]()
     response = TestClient(application).get(path)
     actual = (response.status_code, response.json()[field])
@@ -773,8 +778,8 @@ def test_prepares_storage_in_order_during_startup(
     expected = [
         ("umask", 0o077),
         ("security", application.state.settings),
-        ("temp", application.state.settings),
-        ("cleanup", application.state.settings),
+        ("temp", application.state.settings.transcription()),
+        ("cleanup", application.state.settings.transcription()),
     ]
     assert events == expected, "startup must restrict umask before touching storage"
 
@@ -788,9 +793,7 @@ def test_creates_the_temp_dir_named_by_passed_settings_during_startup(
     )
     monkeypatch.setattr(main_module, "configure_logging", lambda _level, _secrets: None)
     monkeypatch.setattr(os, "umask", lambda _mask: 0o077)
-    monkeypatch.setattr(
-        model_module, "_build_model", lambda _configured_settings: silent_model()
-    )
+    monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
 
     with TestClient(application):
         created = configured.is_dir()
@@ -841,9 +844,7 @@ def test_redacts_every_configured_api_key(
     monkeypatch.setattr(os, "umask", lambda _mask: 0o077)
     monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
     monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
-    monkeypatch.setattr(
-        model_module, "_build_model", lambda _configured_settings: silent_model()
-    )
+    monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
     with TestClient(application):
         pass
     expected = [("INFO", expected_secrets)]

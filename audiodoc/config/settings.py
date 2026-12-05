@@ -1,12 +1,12 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Application settings read from the environment."""
 
-import importlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from audiodoc.document_engine.config import DocumentConfig
 from audiodoc.env_readers import (
     DEFAULT_HOST,
     DEFAULT_PORT,
@@ -18,8 +18,13 @@ from audiodoc.env_readers import (
     resolve_home_path,
     resolve_temp_dir,
 )
-
-AUTO_LANGUAGE = "auto"
+from audiodoc.transcription_engine.config import (
+    AUTO_LANGUAGE,
+    ModelConfig,
+    TranscriptionConfig,
+    TranscriptionLimits,
+    whisper_language_codes,
+)
 
 
 class ConfigError(ValueError):
@@ -60,6 +65,36 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one field per
     # Shared API keys.
     AUDIODOC_AUDIO_KEY: str = ""
     AUDIODOC_DOCUMENT_KEY: str = ""
+
+    def transcription(self) -> TranscriptionConfig:
+        """Return the config of the transcription engine built from these settings."""
+        return TranscriptionConfig(
+            model=ModelConfig(
+                size=self.WHISPER_MODEL_SIZE,
+                path=self.WHISPER_MODEL_PATH,
+                device=self.WHISPER_DEVICE,
+                compute_type=self.WHISPER_COMPUTE_TYPE,
+                cpu_threads=self.WHISPER_CPU_THREADS,
+                offline=self.WHISPER_OFFLINE,
+            ),
+            limits=TranscriptionLimits(
+                max_size=self.MAX_AUDIO_SIZE,
+                max_duration=self.MAX_AUDIO_DURATION,
+                timeout=self.WHISPER_TIMEOUT,
+                max_concurrent=self.MAX_CONCURRENT_TRANSCRIPTIONS,
+                max_waiting=self.MAX_WAITING_TRANSCRIPTIONS,
+            ),
+            language=self.WHISPER_LANGUAGE,
+            beam_size=self.WHISPER_BEAM_SIZE,
+            temp_dir=resolve_temp_dir(get_home_dir(), self.TEMP_DIR),
+            key=self.AUDIODOC_AUDIO_KEY,
+        )
+
+    def document(self) -> DocumentConfig:
+        """Return the config of the document engine built from these settings."""
+        return DocumentConfig(
+            max_waiting=self.MAX_WAITING_DOCUMENTS, key=self.AUDIODOC_DOCUMENT_KEY
+        )
 
 
 class _EnvironmentReader:
@@ -127,21 +162,13 @@ class _EnvironmentReader:
     def read_whisper_language(self, name: str, default: str) -> str:
         """Return a Whisper language code or the automatic detection value."""
         value = self.read_str(name, default, strip=True, lower=True)
-        if value == AUTO_LANGUAGE or value in _whisper_language_codes():
+        if value == AUTO_LANGUAGE or value in whisper_language_codes():
             return value
         self.errors.append(
             f"Setting {name} must be a Whisper language code or {AUTO_LANGUAGE!r}."
             f" Got: {self.environ.get(name, default)!r}"
         )
         return default
-
-
-@lru_cache(maxsize=1)
-def _whisper_language_codes() -> frozenset[str]:
-    """Return the language codes that faster-whisper accepts."""
-    tokenizer = importlib.import_module("faster_whisper.tokenizer")
-    # pylint: disable-next=protected-access  # faster-whisper has no public list
-    return frozenset(tokenizer._LANGUAGE_CODES)  # noqa: SLF001  # no public list
 
 
 def load_settings(environ: Mapping[str, str]) -> Settings:

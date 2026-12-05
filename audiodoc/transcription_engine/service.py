@@ -9,9 +9,9 @@ import av
 import numpy as np
 from numpy.typing import NDArray
 
-from audiodoc.config import AUTO_LANGUAGE, Settings
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.work_queue import await_worker
+from audiodoc.transcription_engine.config import AUTO_LANGUAGE, TranscriptionConfig
 from audiodoc.transcription_engine.errors import (
     AudioTooLongError,
     InvalidAudioError,
@@ -137,28 +137,26 @@ def _transcribe_sync(
     path: Path,
     deadline: Deadline,
     configured_model_holder: ModelHolder,
-    configured_settings: Settings,
+    config: TranscriptionConfig,
 ) -> TranscriptionResult:
     try:
         model = configured_model_holder.get()
     except RuntimeError as error:
         raise ModelNotReadyError from error
 
-    audio = _decode_audio(path, deadline, configured_settings.MAX_AUDIO_DURATION)
-    language = configured_settings.WHISPER_LANGUAGE
+    max_duration = config.limits.max_duration
+    audio = _decode_audio(path, deadline, max_duration)
     segments, info = model.transcribe(
         audio,
-        language=None if language == AUTO_LANGUAGE else language,
-        beam_size=configured_settings.WHISPER_BEAM_SIZE,
+        language=None if config.language == AUTO_LANGUAGE else config.language,
+        beam_size=config.beam_size,
         vad_filter=True,
     )
 
     deadline.check()
     duration = float(info.duration)
-    if duration > configured_settings.MAX_AUDIO_DURATION:
-        message = ERROR_MESSAGES["audio_too_long_with_limit"].format(
-            limit=configured_settings.MAX_AUDIO_DURATION
-        )
+    if duration > max_duration:
+        message = ERROR_MESSAGES["audio_too_long_with_limit"].format(limit=max_duration)
         raise AudioTooLongError(message)
 
     text_parts = []
@@ -174,17 +172,17 @@ def _transcribe_sync(
 async def _run_transcription(
     path: Path,
     configured_model_holder: ModelHolder,
-    configured_settings: Settings,
+    config: TranscriptionConfig,
 ) -> TranscriptionResult:
     """Run the non-cancellable model thread while retaining its worker slot."""
-    deadline = Deadline(configured_settings.WHISPER_TIMEOUT)
+    deadline = Deadline(config.limits.timeout)
     worker = asyncio.create_task(
         asyncio.to_thread(
             _transcribe_sync,
             path,
             deadline,
             configured_model_holder,
-            configured_settings,
+            config,
         )
     )
     try:
@@ -197,11 +195,11 @@ async def transcribe_file(
     path: Path,
     *,
     configured_model_holder: ModelHolder,
-    configured_settings: Settings,
+    config: TranscriptionConfig,
 ) -> TranscriptionResult:
     """Recognize audio outside the event loop.
 
     The caller holds the work slot of the transcription queue for the whole call.
-    ``configured_settings`` supplies the duration, language, beam size and timeout.
+    ``config`` supplies the duration limit, language, beam size and timeout.
     """
-    return await _run_transcription(path, configured_model_holder, configured_settings)
+    return await _run_transcription(path, configured_model_holder, config)

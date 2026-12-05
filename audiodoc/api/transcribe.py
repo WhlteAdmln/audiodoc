@@ -18,6 +18,7 @@ from audiodoc.common.limited_upload import save_upload_limited
 from audiodoc.config import Settings
 from audiodoc.core.errors import BackendError
 from audiodoc.core.work_queue import WorkQueue
+from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.errors import ModelNotReadyError
 from audiodoc.transcription_engine.model import ModelHolder
 from audiodoc.transcription_engine.service import TranscriptionResult, transcribe_file
@@ -29,7 +30,7 @@ MODEL_NOT_LOADED_DETAIL = "Whisper model is not loaded"
 TRANSCRIPTION_FAILED_DETAIL = "Transcription failed"
 
 router = admitted_router(
-    lambda configured_settings: configured_settings.AUDIODOC_AUDIO_KEY,
+    lambda configured_settings: configured_settings.transcription().key,
     get_transcription_uploads,
 )
 
@@ -38,21 +39,17 @@ async def _transcribe_upload(
     file: UploadFile,
     queue: WorkQueue,
     configured_model_holder: ModelHolder,
-    configured_settings: Settings,
+    config: TranscriptionConfig,
 ) -> TranscriptionResult:
     """Copy the upload to private storage inside a queue slot and transcribe it."""
     # The work slot is taken before the spooled upload is copied to private storage.
     async with queue.slot():
-        with temp_audio_file(
-            file.filename or "audio", configured_settings
-        ) as file_path:
-            await save_upload_limited(
-                file, file_path, configured_settings.MAX_AUDIO_SIZE
-            )
+        with temp_audio_file(file.filename or "audio", config) as file_path:
+            await save_upload_limited(file, file_path, config.limits.max_size)
             return await transcribe_file(
                 file_path,
                 configured_model_holder=configured_model_holder,
-                configured_settings=configured_settings,
+                config=config,
             )
 
 
@@ -151,7 +148,7 @@ async def transcribe(
 
     try:
         return await _transcribe_upload(
-            file, queue, configured_model_holder, configured_settings
+            file, queue, configured_model_holder, configured_settings.transcription()
         )
 
     except BackendError:

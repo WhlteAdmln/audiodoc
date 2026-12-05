@@ -263,7 +263,7 @@ def test_removes_the_temporary_file_after_timeout(audio_dir: Path) -> None:
 def test_answers_service_unavailable_without_loaded_model() -> None:
     configured_settings = get_settings()
     application = create_app(configured_settings)
-    application.state.model_holder = ModelHolder(configured_settings)
+    application.state.model_holder = ModelHolder(configured_settings.transcription())
 
     response = TestClient(application).post(
         "/transcribe", files={"file": ("voice.wav", create_wav(), "audio/wav")}
@@ -276,7 +276,7 @@ def test_answers_service_unavailable_without_loaded_model() -> None:
 def test_reports_model_not_ready_code_without_loaded_model() -> None:
     configured_settings = get_settings()
     application = create_app(configured_settings)
-    application.state.model_holder = ModelHolder(configured_settings)
+    application.state.model_holder = ModelHolder(configured_settings.transcription())
 
     response = TestClient(application).post(
         "/transcribe", files={"file": ("memo.ogg", b"OggS\x00\x02", "audio/ogg")}

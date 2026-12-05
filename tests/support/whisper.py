@@ -4,12 +4,15 @@
 
 import contextlib
 import threading
+from pathlib import Path
+from tempfile import gettempdir
 from types import SimpleNamespace
 
 import pytest
 
 from audiodoc.transcription_engine import model as model_module
 from audiodoc.transcription_engine.model import ModelHolder
+from tests.support.transcription_config import transcription_config
 
 
 class FakeWhisperModel:
@@ -38,7 +41,7 @@ def silent_model() -> SimpleNamespace:
 
 def loaded_model_holder(model: object) -> ModelHolder:
     """Load a model holder whose model builder returns the given model."""
-    holder = ModelHolder()
+    holder = ModelHolder(transcription_config(Path(gettempdir())))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(model_module, "_build_model", lambda *_args: model)
         holder.load()
@@ -55,7 +58,7 @@ def _fail_build(*_args: object) -> object:
 
 def failed_model_holder() -> ModelHolder:
     """Return a model holder whose model failed to load."""
-    holder = ModelHolder()
+    holder = ModelHolder(transcription_config(Path(gettempdir())))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(model_module, "_build_model", _fail_build)
         with contextlib.suppress(ModelBuildError):

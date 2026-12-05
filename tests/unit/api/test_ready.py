@@ -168,7 +168,7 @@ def test_check_native_tools_reports_djvulibre_without_djvutxt(
 def _create_ready_app() -> object:
     app = FastAPI()
     app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="document-ready-test-key")
-    app.state.model_holder = ModelHolder()
+    app.state.model_holder = ModelHolder(app.state.settings.transcription())
     app.state.native_tools_probe = NativeToolsProbe()
     app.include_router(ready_module.router)
     return app
@@ -258,7 +258,9 @@ def test_ready_answers_service_unavailable_when_the_check_is_late(
 ) -> None:
     check = FakeNativeToolsCheck(("nld",), held=True)
     monkeypatch.setattr(native_tools_module, "check_native_tools", check)
-    application = app_with_router(ready_module.router, model_holder=ModelHolder())
+    application = app_with_router(
+        ready_module.router, model_holder=ModelHolder(Settings().transcription())
+    )
     application.state.native_tools_probe = NativeToolsProbe(timeout=0.02)
 
     response = TestClient(application).get("/ready")

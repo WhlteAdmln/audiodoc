@@ -47,9 +47,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     os.umask(0o077)
     check_security_settings(configured_settings)
-    ensure_temp_dir(configured_settings)
-    cleanup_stale_files(configured_settings)
-    configured_model_holder = ModelHolder(configured_settings)
+    transcription = configured_settings.transcription()
+    ensure_temp_dir(transcription)
+    cleanup_stale_files(transcription)
+    configured_model_holder = ModelHolder(transcription)
     _app.state.model_holder = configured_model_holder
     await asyncio.to_thread(configured_model_holder.load)
     transcription_queue.start()
@@ -82,34 +83,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
+    limits = configured_settings.transcription().limits
+    document = configured_settings.document()
     app.state.settings = configured_settings
     app.state.native_tools_probe = NativeToolsProbe()
     app.state.transcription_queue = WorkQueue(
-        configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
-        configured_settings.MAX_WAITING_TRANSCRIPTIONS,
+        limits.max_concurrent,
+        limits.max_waiting,
         error_factory=ServerBusyError,
     )
     app.state.document_queue = WorkQueue(
         MAX_CONCURRENT_DOCUMENTS,
-        configured_settings.MAX_WAITING_DOCUMENTS,
+        document.max_waiting,
         error_factory=ServerBusyError,
     )
     # Each API admits no more requests, uploads included, than its queue holds.
     app.state.transcription_uploads = WorkQueue(
-        configured_settings.MAX_CONCURRENT_TRANSCRIPTIONS
-        + configured_settings.MAX_WAITING_TRANSCRIPTIONS,
+        limits.max_concurrent + limits.max_waiting,
         0,
         error_factory=ServerBusyError,
     )
     app.state.document_uploads = WorkQueue(
-        MAX_CONCURRENT_DOCUMENTS + configured_settings.MAX_WAITING_DOCUMENTS,
+        MAX_CONCURRENT_DOCUMENTS + document.max_waiting,
         0,
         error_factory=ServerBusyError,
     )
     app.add_middleware(
         BodySizeLimitMiddleware,
-        max_body_size=max(MAX_DOCUMENT_SIZE, configured_settings.MAX_AUDIO_SIZE)
-        + 1024 * 1024,
+        max_body_size=max(MAX_DOCUMENT_SIZE, limits.max_size) + 1024 * 1024,
     )
     # Inside the request ID middleware, so an unexpected error is logged with it.
     register_error_handlers(app)

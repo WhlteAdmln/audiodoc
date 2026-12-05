@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 import audiodoc.transcription_engine.temp_files as temp_audio
-from audiodoc.config import Settings
+from audiodoc.transcription_engine.config import TranscriptionConfig
+from tests.support.transcription_config import transcription_config
 
 
 @pytest.fixture(name="private_dir")
@@ -21,16 +22,16 @@ def fixture_private_dir(tmp_path: Path) -> Path:
     return tmp_path / "приватный tmp"
 
 
-@pytest.fixture(name="private_settings")
-def fixture_private_settings(private_dir: Path) -> Settings:
-    """Return settings that point the temporary audio directory at private_dir."""
-    return Settings(TEMP_DIR=str(private_dir))
+@pytest.fixture(name="private_config")
+def fixture_private_config(private_dir: Path) -> TranscriptionConfig:
+    """Return a config that points the temporary audio directory at private_dir."""
+    return transcription_config(private_dir)
 
 
 def _raise_during_temp_file(
-    error_type: type[BaseException], configured_settings: Settings
+    error_type: type[BaseException], config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.ogg", configured_settings) as path:
+    with temp_audio.temp_audio_file("voice.ogg", config) as path:
         path.write_bytes(b"audio")
         raise error_type
 
@@ -42,9 +43,9 @@ def _age(path: Path) -> None:
 
 def test_temp_audio_file_stays_in_the_private_directory_for_a_traversal_name(
     private_dir: Path,
-    private_settings: Settings,
+    private_config: TranscriptionConfig,
 ) -> None:
-    with temp_audio.temp_audio_file("../../../etc/voice.ogg", private_settings) as path:
+    with temp_audio.temp_audio_file("../../../etc/voice.ogg", private_config) as path:
         parent = path.parent
 
     assert parent == private_dir, "the original name must not choose the directory"
@@ -52,20 +53,20 @@ def test_temp_audio_file_stays_in_the_private_directory_for_a_traversal_name(
 
 def test_temp_audio_file_has_a_random_name_and_the_original_suffix(
     private_dir: Path,
-    private_settings: Settings,
+    private_config: TranscriptionConfig,
 ) -> None:
-    with temp_audio.temp_audio_file("Запись 2026.ogg", private_settings) as path:
+    with temp_audio.temp_audio_file("Запись 2026.ogg", private_config) as path:
         name = path.relative_to(private_dir).as_posix()
 
     assert re.fullmatch(r"[0-9a-f]{32}\.ogg", name) is not None, f"bad {name!r}"
 
 
 def test_temp_audio_files_get_distinct_names(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
     with (
-        temp_audio.temp_audio_file("a.wav", private_settings) as first,
-        temp_audio.temp_audio_file("a.wav", private_settings) as second,
+        temp_audio.temp_audio_file("a.wav", private_config) as first,
+        temp_audio.temp_audio_file("a.wav", private_config) as second,
     ):
         names = {first.name, second.name}
 
@@ -74,18 +75,18 @@ def test_temp_audio_files_get_distinct_names(
 
 
 def test_temp_audio_file_exists_inside_the_context(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.mp3", private_settings) as path:
+    with temp_audio.temp_audio_file("voice.mp3", private_config) as path:
         exists = path.is_file()
 
     assert exists is True, f"the file must be created in {private_dir}"
 
 
 def test_temp_audio_file_is_readable_only_by_the_owner(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.flac", private_settings) as path:
+    with temp_audio.temp_audio_file("voice.flac", private_config) as path:
         mode = path.stat().st_mode & 0o777
 
     expected_mode = 0o600
@@ -93,9 +94,9 @@ def test_temp_audio_file_is_readable_only_by_the_owner(
 
 
 def test_temp_audio_file_directory_is_private(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.ogg", private_settings):
+    with temp_audio.temp_audio_file("voice.ogg", private_config):
         mode = private_dir.stat().st_mode & 0o777
 
     expected_mode = 0o700
@@ -103,9 +104,9 @@ def test_temp_audio_file_directory_is_private(
 
 
 def test_temp_audio_file_is_removed_after_the_context(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.ogg", private_settings) as path:
+    with temp_audio.temp_audio_file("voice.ogg", private_config) as path:
         path.write_bytes(b"\x00audio")
 
     assert path.exists() is False, f"the file must not stay in {private_dir}"
@@ -116,10 +117,12 @@ def test_temp_audio_file_is_removed_after_the_context(
     [RuntimeError, asyncio.CancelledError, KeyboardInterrupt],
 )
 def test_temp_audio_file_is_removed_after_error_or_cancellation(
-    private_dir: Path, private_settings: Settings, error_type: type[BaseException]
+    private_dir: Path,
+    private_config: TranscriptionConfig,
+    error_type: type[BaseException],
 ) -> None:
     with pytest.raises(error_type):
-        _raise_during_temp_file(error_type, private_settings)
+        _raise_during_temp_file(error_type, private_config)
 
     expected_empty: list[Path] = []
     assert list(private_dir.iterdir()) == expected_empty, "no file may be left"
@@ -127,9 +130,9 @@ def test_temp_audio_file_is_removed_after_error_or_cancellation(
 
 def test_temp_audio_file_tolerates_a_file_removed_by_the_caller(
     private_dir: Path,
-    private_settings: Settings,
+    private_config: TranscriptionConfig,
 ) -> None:
-    with temp_audio.temp_audio_file("voice.ogg", private_settings) as path:
+    with temp_audio.temp_audio_file("voice.ogg", private_config) as path:
         path.unlink()
 
     expected_empty: list[Path] = []
@@ -141,9 +144,9 @@ def test_temp_audio_file_tolerates_a_file_removed_by_the_caller(
     ["voice.русский", "voice.ogg\\evil", "voice.og\x00g", "", ".bashrc", "voice"],
 )
 def test_temp_audio_file_drops_an_unsafe_or_missing_suffix(
-    private_dir: Path, private_settings: Settings, original_name: str
+    private_dir: Path, private_config: TranscriptionConfig, original_name: str
 ) -> None:
-    with temp_audio.temp_audio_file(original_name, private_settings) as path:
+    with temp_audio.temp_audio_file(original_name, private_config) as path:
         suffix = path.suffix
 
     expected_empty = ""
@@ -151,9 +154,9 @@ def test_temp_audio_file_drops_an_unsafe_or_missing_suffix(
 
 
 def test_temp_audio_file_shortens_a_long_suffix(
-    private_dir: Path, private_settings: Settings
+    private_dir: Path, private_config: TranscriptionConfig
 ) -> None:
-    with temp_audio.temp_audio_file("voice.abcdefghijklmnop", private_settings) as path:
+    with temp_audio.temp_audio_file("voice.abcdefghijklmnop", private_config) as path:
         suffix = path.suffix
 
     expected = ".abcdefghi"
@@ -173,7 +176,12 @@ def test_temp_audio_file_shortens_a_long_suffix(
     ],
 )
 def test_cleanup_stale_files_removes_only_old_managed_files(
-    private_dir: Path, private_settings: Settings, name: str, *, stale: bool, kept: bool
+    private_dir: Path,
+    private_config: TranscriptionConfig,
+    name: str,
+    *,
+    stale: bool,
+    kept: bool,
 ) -> None:
     private_dir.mkdir()
     path = private_dir / name
@@ -181,14 +189,14 @@ def test_cleanup_stale_files_removes_only_old_managed_files(
     if stale:
         _age(path)
 
-    temp_audio.cleanup_stale_files(private_settings)
+    temp_audio.cleanup_stale_files(private_config)
 
     assert path.exists() is kept, f"wrong cleanup decision for {name!r}"
 
 
 def test_cleanup_stale_files_ignores_symlinks_and_directories(
     private_dir: Path,
-    private_settings: Settings,
+    private_config: TranscriptionConfig,
 ) -> None:
     private_dir.mkdir()
     target = private_dir / "operator-notes.txt"
@@ -200,7 +208,7 @@ def test_cleanup_stale_files_ignores_symlinks_and_directories(
     for path in (target, link, managed_directory):
         _age(path)
 
-    temp_audio.cleanup_stale_files(private_settings)
+    temp_audio.cleanup_stale_files(private_config)
 
     observed = (link.is_symlink(), managed_directory.is_dir(), target.read_bytes())
     expected = (True, True, b"keep")
@@ -208,7 +216,9 @@ def test_cleanup_stale_files_ignores_symlinks_and_directories(
 
 
 def test_cleanup_stale_files_continues_after_an_unlink_error(
-    monkeypatch: pytest.MonkeyPatch, private_dir: Path, private_settings: Settings
+    monkeypatch: pytest.MonkeyPatch,
+    private_dir: Path,
+    private_config: TranscriptionConfig,
 ) -> None:
     private_dir.mkdir()
     locked = private_dir / f"{uuid.uuid4().hex}.ogg"
@@ -224,64 +234,31 @@ def test_cleanup_stale_files_continues_after_an_unlink_error(
         original_unlink(path, missing_ok=missing_ok)
 
     monkeypatch.setattr(Path, "unlink", fail_for_locked)
-    temp_audio.cleanup_stale_files(private_settings)
+    temp_audio.cleanup_stale_files(private_config)
 
     observed = (locked.exists(), removable.exists())
     expected = (True, False)
     assert observed == expected, "one failing file must not stop the cleanup"
 
 
-def test_blank_temp_dir_uses_private_project_default(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    home = tmp_path / "дом аудио"
-    monkeypatch.setenv("AUDIODOC_HOME", str(home))
-    configured_settings = Settings(TEMP_DIR="  \t ")
-    expected = home / "tmp"
-    assert temp_audio.temp_dir(configured_settings) == expected, (
-        "a blank setting must use the default"
-    )
-
-
-def test_relative_temp_dir_resolves_under_application_home(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    home = tmp_path / "home-7"
-    monkeypatch.setenv("AUDIODOC_HOME", str(home))
-    configured_settings = Settings(TEMP_DIR="cache/../audio tmp")
-    expected = home / "cache/../audio tmp"
-    assert temp_audio.temp_dir(configured_settings) == expected, (
-        "a relative path must sit under home"
-    )
-
-
-def test_configured_temp_dir_is_expanded() -> None:
-    configured_settings = Settings(TEMP_DIR="~/audiodoc-private")
-    expected = Path("~/audiodoc-private").expanduser()
-    assert temp_audio.temp_dir(configured_settings) == expected, (
-        "a leading tilde must be expanded"
-    )
-
-
-def test_ensure_temp_dir_creates_the_directory_named_by_passed_settings(
+def test_ensure_temp_dir_creates_the_directory_named_by_its_config(
     tmp_path: Path,
 ) -> None:
     configured = tmp_path / "passed" / "audio"
-    configured_settings = Settings(TEMP_DIR=str(configured))
 
-    temp_audio.ensure_temp_dir(configured_settings)
+    temp_audio.ensure_temp_dir(transcription_config(configured))
 
-    assert configured.is_dir() is True, "the passed TEMP_DIR was not created"
+    assert configured.is_dir() is True, "the configured directory was not created"
 
 
 @pytest.mark.parametrize("existing_mode", [0o755, 0o777, 0o500])
 def test_ensure_temp_dir_restricts_permissions_of_existing_directory(
-    private_dir: Path, private_settings: Settings, existing_mode: int
+    private_dir: Path, private_config: TranscriptionConfig, existing_mode: int
 ) -> None:
     private_dir.mkdir()
     private_dir.chmod(existing_mode)
 
-    mode = temp_audio.ensure_temp_dir(private_settings).stat().st_mode & 0o777
+    mode = temp_audio.ensure_temp_dir(private_config).stat().st_mode & 0o777
 
     expected_mode = 0o700
     assert mode == expected_mode, "an existing directory must be tightened to 0700"

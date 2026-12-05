@@ -9,7 +9,7 @@ from typing import Protocol, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from audiodoc.config import Settings, get_settings
+from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS
 
 logger = logging.getLogger(__name__)
@@ -51,28 +51,20 @@ class _WhisperModel(Protocol):
         ...
 
 
-def _build_model(configured_settings: Settings | None = None) -> _WhisperModel:
-    """Construct Whisper lazily using the supplied application settings."""
+def _build_model(config: TranscriptionConfig) -> _WhisperModel:
+    """Construct Whisper lazily from the transcription engine config."""
     whisper_model_factory = importlib.import_module("faster_whisper").WhisperModel
-
-    active_settings = (
-        get_settings() if configured_settings is None else configured_settings
-    )
-    model_path = (
-        active_settings.WHISPER_MODEL_PATH or active_settings.WHISPER_MODEL_SIZE
-    )
+    model = config.model
     return cast(
         "_WhisperModel",
         whisper_model_factory(
-            model_path,
-            device=active_settings.WHISPER_DEVICE,
-            compute_type=active_settings.WHISPER_COMPUTE_TYPE,
-            cpu_threads=active_settings.WHISPER_CPU_THREADS,
-            num_workers=active_settings.MAX_CONCURRENT_TRANSCRIPTIONS,
-            local_files_only=active_settings.WHISPER_OFFLINE,
-            revision=None
-            if active_settings.WHISPER_MODEL_PATH
-            else MODEL_REVISIONS.get(active_settings.WHISPER_MODEL_SIZE),
+            model.path or model.size,
+            device=model.device,
+            compute_type=model.compute_type,
+            cpu_threads=model.cpu_threads,
+            num_workers=config.limits.max_concurrent,
+            local_files_only=model.offline,
+            revision=None if model.path else MODEL_REVISIONS.get(model.size),
         ),
     )
 
@@ -80,9 +72,9 @@ def _build_model(configured_settings: Settings | None = None) -> _WhisperModel:
 class ModelHolder:
     """Owns the single Whisper model instance for this application process."""
 
-    def __init__(self, configured_settings: Settings | None = None) -> None:
-        """Initialize an empty model holder."""
-        self._settings = configured_settings
+    def __init__(self, config: TranscriptionConfig) -> None:
+        """Initialize an empty model holder for the given config."""
+        self._config = config
         self._model: _WhisperModel | None = None
 
     @property
@@ -98,19 +90,11 @@ class ModelHolder:
             RuntimeError: If model construction or model download fails.
 
         """
-        configured_settings = (
-            self._settings if self._settings is not None else get_settings()
-        )
         logger.info(
             "Loading Whisper model: %s",
-            configured_settings.WHISPER_MODEL_PATH
-            or configured_settings.WHISPER_MODEL_SIZE,
+            self._config.model.path or self._config.model.size,
         )
-        self._model = (
-            _build_model(self._settings)
-            if self._settings is not None
-            else _build_model()
-        )
+        self._model = _build_model(self._config)
         logger.info("Whisper model loaded successfully")
 
     def get(self) -> _WhisperModel:

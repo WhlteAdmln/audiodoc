@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
+    from audiodoc.transcription_engine.config import TranscriptionConfig
+
 _SERVER_EXITED_BEFORE_START = "Uvicorn stopped before startup completed"
 _SERVER_START_TIMEOUT = "Uvicorn test server did not start"
 _SERVER_SHUTDOWN_TIMEOUT = "Uvicorn test server did not stop"
@@ -92,9 +94,7 @@ def _live_server_settings(options: LiveServerOptions, temp_dir: Path) -> Setting
 def _use_fake_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """Replace the Whisper model factory with a fast fake."""
 
-    def build_fake_model(
-        _configured_settings: Settings | None,
-    ) -> _FakeWhisperModel:
+    def build_fake_model(_config: TranscriptionConfig) -> _FakeWhisperModel:
         return _FakeWhisperModel()
 
     monkeypatch.setattr(model_module, "_build_model", build_fake_model)

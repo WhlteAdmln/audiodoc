@@ -28,7 +28,9 @@ OPENAPI = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
 def fixture_app() -> FastAPI:
     """Create an application with an unloaded model holder for one test."""
     application = create_app()
-    application.state.model_holder = ModelHolder()
+    application.state.model_holder = ModelHolder(
+        application.state.settings.transcription()
+    )
     return application
 
 
@@ -58,10 +60,10 @@ def fixture_transcribe_response(
         _path: Path,
         *,
         configured_model_holder: object | None = None,
-        configured_settings: object | None = None,
+        config: object | None = None,
     ) -> dict[str, object]:
         transcription_calls.append(
-            {"model_holder": configured_model_holder, "settings": configured_settings}
+            {"model_holder": configured_model_holder, "config": config}
         )
         return dict(CONTRACT["transcribe"])
 
@@ -104,14 +106,14 @@ def _document_shape(payload: dict[str, Any]) -> dict[str, object]:
 
 
 @pytest.mark.usefixtures("transcribe_response")
-def test_transcribe_passes_model_and_settings_to_transcription(
+def test_transcribe_passes_model_and_config_to_transcription(
     app: FastAPI,
     transcription_calls: list[dict[str, object]],
 ) -> None:
     passed_arguments = [
         (
             call["model_holder"] is app.state.model_holder,
-            call["settings"] is app.state.settings,
+            call["config"] == app.state.settings.transcription(),
         )
         for call in transcription_calls
     ]
