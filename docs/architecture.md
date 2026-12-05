@@ -33,7 +33,7 @@ During lifespan startup the service sets `umask(077)`, verifies that the API key
 
 `audiodoc run` loads its env file, builds validated settings, configures logging, and starts Uvicorn. Other CLI commands are `version`, `doctor`, `init`, `pair`, `model download`, `config check`, and `service install`.
 
-`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings`, `native_tools_probe`, `transcription_queue`, `document_queue`, `transcription_uploads`, and `document_uploads` on `app.state`; the last two bound the requests in flight; lifespan creates `model_holder`, loads Whisper, then starts both queues. Shutdown stops both queues. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
+`create_app(settings=None)` accepts explicit settings or calls `get_settings()`. It stores `settings` and the two engine objects on `app.state`: `transcription_engine` (`transcription_engine/engine.py`) holds its config, the `ModelHolder`, the work queue and the upload queue; `document_engine` (`document_engine/engine.py`) holds its config, the work queue, the upload queue and the `NativeToolsProbe`. Each upload queue bounds the requests in flight, and `api/dependencies.py` hands the resources of the engines to the routes. Lifespan starts the transcription engine, which prepares the temporary directory, removes stale files, loads Whisper in a worker thread and starts its queue, then the document engine, which starts its queue. Shutdown stops both engines together. `ENABLE_DOCS` controls the OpenAPI and Swagger routes.
 
 ### Request flow
 
@@ -72,7 +72,7 @@ flowchart TD
 
 The two POST routes accept `multipart/form-data` with a required `file` field. `/process-document` also accepts optional `max_characters`, which can reduce the server's extraction budget. Successful response models retain the required fields of the contract; the optional `truncated` field is additive.
 
-`/health` is a liveness endpoint and intentionally does not verify optional native parsers. Use the unauthenticated `/ready` to inspect Tesseract, installed language data, the DjVuLibre tools `djvused` and `ddjvu`, and `model_loaded`. The endpoint reports diagnostics; it does not automatically install or repair missing packages. Because it reveals the installed OCR languages and native tools, keep it on the private network like the rest of the API. `api/native_tools.py` runs the native tool check in its own thread, at most one at a time, reuses its result for 30 seconds and lets a request wait for it at most 10 seconds before `/ready` answers `503` (`diagnostics_timeout`).
+`/health` is a liveness endpoint and intentionally does not verify optional native parsers. Use the unauthenticated `/ready` to inspect Tesseract, installed language data, the DjVuLibre tools `djvused` and `ddjvu`, and `model_loaded`. The endpoint reports diagnostics; it does not automatically install or repair missing packages. Because it reveals the installed OCR languages and native tools, keep it on the private network like the rest of the API. `document_engine/native_tools.py` runs the native tool check in its own thread, at most one at a time, reuses its result for 30 seconds and lets a request wait for it at most 10 seconds before `/ready` answers `503` (`diagnostics_timeout`).
 
 `RequestIdMiddleware` accepts only request IDs matching `[A-Za-z0-9._-]{8,64}`. Invalid or absent values are replaced with a UUID. The identifier is echoed in the `X-Request-ID` response header and added to log records. The context variable is inherited by `asyncio.to_thread` workers; the log records of a document child process are sent back and handled in such a worker, so they carry the request ID too.
 
@@ -118,8 +118,8 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `cli/`: the `audiodoc` command-line parser and one module per command.
 - `config/`: environment-backed settings and the engine configs built from them.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads and the error response schema. It imports no other `audiodoc` module; an import-linter contract enforces this.
-- `document_engine/`: config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
-- `transcription_engine/`: config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
+- `document_engine/`: the engine object that owns the document queues and the cached native tool check, config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
+- `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues, config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
@@ -138,9 +138,11 @@ audiodoc/
 │   │   ├── ocr/
 │   │   ├── config.py
 │   │   ├── diagnostics.py
+│   │   ├── engine.py
 │   │   ├── isolated_call.py
 │   │   ├── limits.py
 │   │   ├── messages.py
+│   │   ├── native_tools.py
 │   │   ├── pipeline.py
 │   │   ├── result.py
 │   │   ├── runner.py
@@ -150,6 +152,7 @@ audiodoc/
 │   │   └── text_encoding.py
 │   ├── transcription_engine/
 │   │   ├── config.py
+│   │   ├── engine.py
 │   │   ├── errors.py
 │   │   ├── messages.py
 │   │   ├── model.py

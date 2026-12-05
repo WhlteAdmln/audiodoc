@@ -6,10 +6,11 @@ import asyncio
 from fastapi import APIRouter, FastAPI
 
 from audiodoc.api.error_handlers import register_error_handlers
-from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import get_settings
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
+from audiodoc.document_engine.engine import DocumentEngine
+from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder
 
 
@@ -20,18 +21,22 @@ def app_with_router(
     document_queue: WorkQueue | None = None,
     transcription_queue: WorkQueue | None = None,
 ) -> FastAPI:
-    """Build an app with the router, error handlers and the given state."""
+    """Build an app with the router, error handlers and engines with the given parts."""
     app = FastAPI()
-    app.state.settings = get_settings()
-    app.state.native_tools_probe = NativeToolsProbe()
+    settings = get_settings()
+    transcription = TranscriptionEngine(settings.transcription())
+    document = DocumentEngine(settings.document())
     if model_holder is not None:
-        app.state.model_holder = model_holder
+        transcription.model_holder = model_holder
     if document_queue is not None:
-        app.state.document_queue = document_queue
+        document.queue = document_queue
     if transcription_queue is not None:
-        app.state.transcription_queue = transcription_queue
-    app.state.transcription_uploads = open_queue()
-    app.state.document_uploads = open_queue()
+        transcription.queue = transcription_queue
+    transcription.uploads = open_queue()
+    document.uploads = open_queue()
+    app.state.settings = settings
+    app.state.transcription_engine = transcription
+    app.state.document_engine = document
     register_error_handlers(app)
     app.include_router(router)
     return app

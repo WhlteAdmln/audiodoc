@@ -9,12 +9,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from audiodoc.api import native_tools as native_tools_module
 from audiodoc.api import ready as ready_module
-from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import Settings
 from audiodoc.document_engine import diagnostics as diagnostics_module
+from audiodoc.document_engine import native_tools as native_tools_module
+from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
+from audiodoc.document_engine.native_tools import NativeToolsProbe
+from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.api_app import app_with_router
 from tests.support.native_tools import FakeNativeToolsCheck
@@ -168,8 +170,10 @@ def test_check_native_tools_reports_djvulibre_without_djvutxt(
 def _create_ready_app() -> object:
     app = FastAPI()
     app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="document-ready-test-key")
-    app.state.model_holder = ModelHolder(app.state.settings.transcription())
-    app.state.native_tools_probe = NativeToolsProbe()
+    app.state.transcription_engine = TranscriptionEngine(
+        app.state.settings.transcription()
+    )
+    app.state.document_engine = DocumentEngine(app.state.settings.document())
     app.include_router(ready_module.router)
     return app
 
@@ -187,7 +191,9 @@ def test_ready_is_public_and_reports_native_dependencies(
         ),
     )
     application = _create_ready_app()
-    monkeypatch.setattr(application.state.model_holder, "_model", object())
+    monkeypatch.setattr(
+        application.state.transcription_engine.model_holder, "_model", object()
+    )
     client = TestClient(application)
 
     response = client.get("/ready")
@@ -219,7 +225,9 @@ def test_ready_reports_missing_programs_without_raising(
         ),
     )
     application = _create_ready_app()
-    monkeypatch.setattr(application.state.model_holder, "_model", None)
+    monkeypatch.setattr(
+        application.state.transcription_engine.model_holder, "_model", None
+    )
 
     response = TestClient(application).get(
         "/ready",
@@ -261,7 +269,7 @@ def test_ready_answers_service_unavailable_when_the_check_is_late(
     application = app_with_router(
         ready_module.router, model_holder=ModelHolder(Settings().transcription())
     )
-    application.state.native_tools_probe = NativeToolsProbe(timeout=0.02)
+    application.state.document_engine.probe = NativeToolsProbe(timeout=0.02)
 
     response = TestClient(application).get("/ready")
     check.release.set()

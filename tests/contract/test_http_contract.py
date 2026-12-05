@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from jsonschema.validators import validator_for
 
 from audiodoc.main import create_app
-from audiodoc.transcription_engine.model import ModelHolder
 from scripts.export_openapi import render_openapi
 from tests.support.whisper import FakeWhisperModel, loaded_model_holder
 
@@ -26,12 +25,8 @@ OPENAPI = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
 
 @pytest.fixture(name="app")
 def fixture_app() -> FastAPI:
-    """Create an application with an unloaded model holder for one test."""
-    application = create_app()
-    application.state.model_holder = ModelHolder(
-        application.state.settings.transcription()
-    )
-    return application
+    """Create an application with an unloaded model for one test."""
+    return create_app()
 
 
 @pytest.fixture(name="client")
@@ -54,7 +49,9 @@ def fixture_transcribe_response(
     transcription_calls: list[dict[str, object]],
 ) -> httpx2.Response:
     """Post an audio file to a loaded application with a fake transcription."""
-    app.state.model_holder = loaded_model_holder(FakeWhisperModel())
+    app.state.transcription_engine.model_holder = loaded_model_holder(
+        FakeWhisperModel()
+    )
 
     async def fake_transcribe_file(
         _path: Path,
@@ -112,7 +109,7 @@ def test_transcribe_passes_model_and_config_to_transcription(
 ) -> None:
     passed_arguments = [
         (
-            call["model_holder"] is app.state.model_holder,
+            call["model_holder"] is app.state.transcription_engine.model_holder,
             call["config"] == app.state.settings.transcription(),
         )
         for call in transcription_calls
