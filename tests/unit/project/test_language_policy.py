@@ -14,7 +14,7 @@ TESTS_ROOT = PROJECT_ROOT / "tests"
 RUSSIAN_MESSAGES_PATHS = (
     Path("audiodoc/core/messages.py"),
     Path("audiodoc/document_engine/messages.py"),
-    Path("audiodoc/errors/messages.py"),
+    Path("audiodoc/transcription_engine/messages.py"),
 )
 
 

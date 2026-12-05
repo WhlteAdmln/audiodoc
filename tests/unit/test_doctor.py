@@ -12,7 +12,7 @@ from audiodoc.config import Settings
 from audiodoc.core.diagnostics import DiagnosticCheck
 from audiodoc.document_engine.diagnostics import NativeToolsStatus
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
-from audiodoc.transcription.model_revisions import (
+from audiodoc.transcription_engine.model_revisions import (
     InstalledModel,
     write_revision_marker,
 )

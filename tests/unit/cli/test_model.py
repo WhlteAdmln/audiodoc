@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from audiodoc import cli
-from audiodoc.transcription.model_revisions import (
+from audiodoc.transcription_engine.model_revisions import (
     MODEL_REVISIONS,
     InstalledModel,
     read_revision_marker,

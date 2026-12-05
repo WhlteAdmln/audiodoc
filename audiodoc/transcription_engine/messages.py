@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Russian public messages of transcription displayed to clients."""
+"""Russian public messages of the transcription engine displayed to clients."""
 
 ERROR_MESSAGES: dict[str, str] = {
     "invalid_audio": "\u041d\u0435 удалось прочитать аудиофайл",

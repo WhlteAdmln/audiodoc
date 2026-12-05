@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from audiodoc.env_readers import get_home_dir
-from audiodoc.transcription.model_revisions import (
+from audiodoc.transcription_engine.model_revisions import (
     MODEL_REVISIONS,
     InstalledModel,
     remove_revision_marker,

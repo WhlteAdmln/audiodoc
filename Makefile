@@ -81,7 +81,7 @@ test-integration:
 	$(PYTHON) -m pytest -q -rs -m integration
 
 test-e2e:
-	$(PYTHON) -c "from faster_whisper.utils import download_model; from audiodoc.transcription.model_revisions import MODEL_REVISIONS; download_model('tiny', revision=MODEL_REVISIONS['tiny'])"
+	$(PYTHON) -c "from faster_whisper.utils import download_model; from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS; download_model('tiny', revision=MODEL_REVISIONS['tiny'])"
 	$(PYTHON) -m pytest -q -rs -m e2e
 
 integration: test-integration

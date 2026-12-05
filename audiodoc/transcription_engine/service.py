@@ -12,14 +12,14 @@ from numpy.typing import NDArray
 from audiodoc.config import AUTO_LANGUAGE, Settings
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.work_queue import await_worker
-from audiodoc.errors.messages import ERROR_MESSAGES
-from audiodoc.errors.transcription import (
+from audiodoc.transcription_engine.errors import (
     AudioTooLongError,
     InvalidAudioError,
     ModelNotReadyError,
     TranscriptionTimeoutError,
 )
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.messages import ERROR_MESSAGES
+from audiodoc.transcription_engine.model import ModelHolder
 
 SAMPLE_RATE = 16_000
 AUDIO_STREAM_TYPE = "audio"

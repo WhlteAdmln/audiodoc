@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import audiodoc.transcription.model as model_module
+import audiodoc.transcription_engine.model as model_module
 from audiodoc.config import Settings
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 
 
 def test_model_holder_reports_not_loaded_before_load() -> None:

@@ -20,7 +20,7 @@ def _recipe(target: str) -> list[str]:
 def test_downloads_the_pinned_tiny_model_before_the_e2e_test() -> None:
     command = (
         '\t$(PYTHON) -c "from faster_whisper.utils import download_model; '
-        "from audiodoc.transcription.model_revisions import MODEL_REVISIONS; "
+        "from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS; "
         "download_model('tiny', revision=MODEL_REVISIONS['tiny'])\""
     )
     assert command in _recipe("test-e2e"), (

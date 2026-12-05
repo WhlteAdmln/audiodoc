@@ -16,7 +16,7 @@ import uvicorn
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.config import Settings, get_settings
 from audiodoc.main import create_app
-from audiodoc.transcription import model as model_module
+from audiodoc.transcription_engine import model as model_module
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

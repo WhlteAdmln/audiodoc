@@ -20,12 +20,12 @@ import starlette.formparsers
 from fastapi.testclient import TestClient
 
 import audiodoc.main as main_module
-import audiodoc.transcription.model as model_module
+import audiodoc.transcription_engine.model as model_module
 from audiodoc.api import native_tools as native_tools_module
 from audiodoc.config import Settings, load_settings
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.builders import create_wav
 from tests.support.import_safety import check_import_safety
 from tests.support.server import LiveServer, LiveServerOptions, fixture_live_server

@@ -23,7 +23,7 @@ from audiodoc.document_engine.errors.documents import (
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )
-from audiodoc.errors.transcription import (
+from audiodoc.transcription_engine.errors import (
     AudioTooLongError,
     InvalidAudioError,
     ModelNotReadyError,

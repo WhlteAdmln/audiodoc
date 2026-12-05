@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from audiodoc.config import Settings, get_settings
-from audiodoc.transcription.model_revisions import MODEL_REVISIONS
+from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS
 
 logger = logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import get_settings
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 
 
 def app_with_router(

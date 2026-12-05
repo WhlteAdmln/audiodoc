@@ -27,8 +27,8 @@ _IMPORT_DEPENDENCIES = (
     "audiodoc.document_engine",
     "audiodoc.document_engine.limits",
     "audiodoc.logging_setup",
-    "audiodoc.transcription.model",
-    "audiodoc.transcription.temp_files",
+    "audiodoc.transcription_engine.model",
+    "audiodoc.transcription_engine.temp_files",
 )
 
 

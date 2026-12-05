@@ -18,10 +18,10 @@ from audiodoc.common.limited_upload import save_upload_limited
 from audiodoc.config import Settings
 from audiodoc.core.errors import BackendError
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.errors.transcription import ModelNotReadyError
-from audiodoc.transcription.model import ModelHolder
-from audiodoc.transcription.service import TranscriptionResult, transcribe_file
-from audiodoc.transcription.temp_files import temp_audio_file
+from audiodoc.transcription_engine.errors import ModelNotReadyError
+from audiodoc.transcription_engine.model import ModelHolder
+from audiodoc.transcription_engine.service import TranscriptionResult, transcribe_file
+from audiodoc.transcription_engine.temp_files import temp_audio_file
 
 logger = logging.getLogger(__name__)
 

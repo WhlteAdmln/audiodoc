@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from audiodoc.config import Settings, get_settings
 from audiodoc.core import deadline as deadline_module
 from audiodoc.main import create_app
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.api_app import app_with_router, closed_queue
 from tests.support.builders import create_wav
 from tests.support.clock import FakeMonotonicClock

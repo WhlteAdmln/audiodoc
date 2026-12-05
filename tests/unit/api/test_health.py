@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from audiodoc.api import health as health_module
-from audiodoc.transcription.model import ModelHolder
+from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.settings_cache import fixture_fresh_settings_cache
 
 __all__ = ["fixture_fresh_settings_cache"]
