@@ -21,10 +21,11 @@ from fastapi.testclient import TestClient
 
 import audiodoc.main as main_module
 import audiodoc.transcription_engine.model as model_module
-from audiodoc.api import native_tools as native_tools_module
 from audiodoc.config import Settings, load_settings
 from audiodoc.core.errors import ServerBusyError
+from audiodoc.document_engine import native_tools as native_tools_module
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
+from audiodoc.transcription_engine import engine as engine_module
 from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.builders import create_wav
 from tests.support.import_safety import check_import_safety
@@ -181,7 +182,10 @@ async def _stop_while_jobs_run(
 async def _observe_lifespan_shutdown(
     application: FastAPI,
 ) -> tuple[bool, list[bool]]:
-    queues = (application.state.document_queue, application.state.transcription_queue)
+    queues = (
+        application.state.document_engine.queue,
+        application.state.transcription_engine.queue,
+    )
     started = [asyncio.Event(), asyncio.Event()]
     release_jobs = asyncio.Event()
     entered = asyncio.Event()
@@ -212,8 +216,8 @@ def _patch_startup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         main_module, "check_security_settings", lambda _configured: None
     )
-    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
-    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
+    monkeypatch.setattr(engine_module, "ensure_temp_dir", lambda _configured: tmp_path)
+    monkeypatch.setattr(engine_module, "cleanup_stale_files", lambda _configured: None)
     monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
 
 
@@ -235,33 +239,38 @@ def _run_two_lifespans(
         main_module.create_app(first_settings),
         main_module.create_app(second_settings),
     )
-    holders_before = [hasattr(app.state, "model_holder") for app in applications]
+    loaded_before = [
+        application.state.transcription_engine.model_holder.is_loaded
+        for application in applications
+    ]
     holders: list[ModelHolder] = []
     loaded: list[bool] = []
 
     async def run_lifespans() -> list[bool]:
         for application in applications:
             async with main_module.lifespan(application):
-                holders.append(application.state.model_holder)
-                loaded.append(application.state.model_holder.is_loaded)
+                holders.append(application.state.transcription_engine.model_holder)
+                loaded.append(
+                    application.state.transcription_engine.model_holder.is_loaded
+                )
         queues = [
             queue
             for application in applications
             for queue in (
-                application.state.transcription_queue,
-                application.state.document_queue,
+                application.state.transcription_engine.queue,
+                application.state.document_engine.queue,
             )
         ]
         return list(await asyncio.gather(*(_rejects_work(queue) for queue in queues)))
 
     rejected_after = asyncio.run(run_lifespans())
     return {
-        "holders_before": holders_before,
+        "loaded_before": loaded_before,
         "loaded": loaded,
         "rejected_after": rejected_after,
         "distinct": holders[0] is not holders[1],
         "kept": [
-            application.state.model_holder is holder
+            application.state.transcription_engine.model_holder is holder
             for application, holder in zip(applications, holders, strict=True)
         ],
         "received": received
@@ -284,9 +293,9 @@ def _record_startup(
         "check_security_settings",
         lambda configured: events.append(("security", configured)),
     )
-    monkeypatch.setattr(main_module, "ensure_temp_dir", record_temp_dir)
+    monkeypatch.setattr(engine_module, "ensure_temp_dir", record_temp_dir)
     monkeypatch.setattr(
-        main_module,
+        engine_module,
         "cleanup_stale_files",
         lambda configured: events.append(("cleanup", configured)),
     )
@@ -313,9 +322,11 @@ def _fail_startup_on_temp_dir(
     monkeypatch.setattr(
         main_module, "check_security_settings", lambda _configured: None
     )
-    monkeypatch.setattr(main_module, "ensure_temp_dir", fail_ensure_temp_dir)
+    monkeypatch.setattr(engine_module, "ensure_temp_dir", fail_ensure_temp_dir)
     monkeypatch.setattr(
-        main_module, "cleanup_stale_files", lambda _configured: events.append("cleanup")
+        engine_module,
+        "cleanup_stale_files",
+        lambda _configured: events.append("cleanup"),
     )
     monkeypatch.setattr(model_module, "_build_model", record_model)
     with (
@@ -639,9 +650,6 @@ def test_reports_model_state_on_health_without_lifespan() -> None:
     application = main_module.create_app(
         Settings(WHISPER_MODEL_SIZE="small-test", WHISPER_MODEL_PATH="")
     )
-    application.state.model_holder = ModelHolder(
-        application.state.settings.transcription()
-    )
     response = TestClient(application).get("/health")
     actual = (response.status_code, response.json())
     expected = (200, {"status": "ok", "model": "small-test", "loaded": False})
@@ -651,9 +659,6 @@ def test_reports_model_state_on_health_without_lifespan() -> None:
 def test_reports_local_model_directory_name_on_health() -> None:
     application = main_module.create_app(
         Settings(WHISPER_MODEL_PATH="/srv/audiodoc/models/custom-whisper")
-    )
-    application.state.model_holder = ModelHolder(
-        application.state.settings.transcription()
     )
     response = TestClient(application).get("/health")
     actual = (response.status_code, response.json()["model"])
@@ -683,7 +688,7 @@ def test_reports_model_state_of_application_holder(
         "loaded": lambda: loaded_model_holder(object()),
         "empty": lambda: ModelHolder(application.state.settings.transcription()),
     }
-    application.state.model_holder = holders[holder_state]()
+    application.state.transcription_engine.model_holder = holders[holder_state]()
     response = TestClient(application).get(path)
     actual = (response.status_code, response.json()[field])
     assert actual == expected, f"{path} must report the application model state"
@@ -713,8 +718,9 @@ def test_builds_independent_queues_for_each_application() -> None:
     first_app = main_module.create_app(configured_settings)
     second_app = main_module.create_app(configured_settings)
     actual = (
-        first_app.state.transcription_queue is second_app.state.transcription_queue,
-        first_app.state.document_queue is second_app.state.document_queue,
+        first_app.state.transcription_engine.queue
+        is second_app.state.transcription_engine.queue,
+        first_app.state.document_engine.queue is second_app.state.document_engine.queue,
     )
     expected = (False, False)
     assert actual == expected, "every application must own its queues"
@@ -722,28 +728,28 @@ def test_builds_independent_queues_for_each_application() -> None:
 
 def test_sizes_transcription_queue_from_settings() -> None:
     app = main_module.create_app(_queue_settings())
-    actual = measure_capacity(app.state.transcription_queue)
+    actual = measure_capacity(app.state.transcription_engine.queue)
     expected = QueueCapacity(active=3, waiting=2)
     assert actual == expected, "the transcription queue ignored its settings"
 
 
 def test_sizes_document_queue_from_settings() -> None:
     app = main_module.create_app(_queue_settings())
-    actual = measure_capacity(app.state.document_queue)
+    actual = measure_capacity(app.state.document_engine.queue)
     expected = QueueCapacity(active=MAX_CONCURRENT_DOCUMENTS, waiting=1)
     assert actual == expected, "the document queue ignored its settings"
 
 
 def test_bounds_transcription_requests_in_flight_by_the_queue_size() -> None:
     app = main_module.create_app(_queue_settings())
-    actual = measure_capacity(app.state.transcription_uploads)
+    actual = measure_capacity(app.state.transcription_engine.uploads)
     expected = QueueCapacity(active=5, waiting=0)
     assert actual == expected, "transcription uploads are not bounded by the queue"
 
 
 def test_bounds_document_requests_in_flight_by_the_queue_size() -> None:
     app = main_module.create_app(_queue_settings())
-    actual = measure_capacity(app.state.document_uploads)
+    actual = measure_capacity(app.state.document_engine.uploads)
     expected = QueueCapacity(active=MAX_CONCURRENT_DOCUMENTS + 1, waiting=0)
     assert actual == expected, "document uploads are not bounded by the queue"
 
@@ -751,7 +757,7 @@ def test_bounds_document_requests_in_flight_by_the_queue_size() -> None:
 @pytest.mark.parametrize(
     ("observation", "expected"),
     [
-        ("holders_before", [False, False]),
+        ("loaded_before", [False, False]),
         ("loaded", [True, True]),
         ("rejected_after", [True, True, True, True]),
         ("distinct", True),
@@ -842,8 +848,8 @@ def test_redacts_every_configured_api_key(
 
     monkeypatch.setattr(main_module, "configure_logging", capture_logging)
     monkeypatch.setattr(os, "umask", lambda _mask: 0o077)
-    monkeypatch.setattr(main_module, "ensure_temp_dir", lambda _configured: tmp_path)
-    monkeypatch.setattr(main_module, "cleanup_stale_files", lambda _configured: None)
+    monkeypatch.setattr(engine_module, "ensure_temp_dir", lambda _configured: tmp_path)
+    monkeypatch.setattr(engine_module, "cleanup_stale_files", lambda _configured: None)
     monkeypatch.setattr(model_module, "_build_model", lambda _config: silent_model())
     with TestClient(application):
         pass

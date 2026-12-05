@@ -55,7 +55,7 @@ def _post(
     content_type: str = "audio/wav",
 ) -> httpx2.Response:
     application = create_app(configured_settings)
-    application.state.model_holder = loaded_model_holder(model)
+    application.state.transcription_engine.model_holder = loaded_model_holder(model)
     return TestClient(application).post(
         "/transcribe", files={"file": (filename, data, content_type)}
     )
@@ -229,7 +229,9 @@ def test_rejects_audio_over_the_size_limit_passed_to_create_app(
         TEMP_DIR=str(audio_dir), ALLOW_UNAUTHENTICATED=True, MAX_AUDIO_SIZE=19
     )
     application = create_app(configured_settings)
-    application.state.model_holder = loaded_model_holder(speech_model())
+    application.state.transcription_engine.model_holder = loaded_model_holder(
+        speech_model()
+    )
 
     response = TestClient(application).post(
         "/transcribe", files={"file": ("interview-3.wav", create_wav(), "audio/wav")}
@@ -263,7 +265,9 @@ def test_removes_the_temporary_file_after_timeout(audio_dir: Path) -> None:
 def test_answers_service_unavailable_without_loaded_model() -> None:
     configured_settings = get_settings()
     application = create_app(configured_settings)
-    application.state.model_holder = ModelHolder(configured_settings.transcription())
+    application.state.transcription_engine.model_holder = ModelHolder(
+        configured_settings.transcription()
+    )
 
     response = TestClient(application).post(
         "/transcribe", files={"file": ("voice.wav", create_wav(), "audio/wav")}
@@ -276,7 +280,9 @@ def test_answers_service_unavailable_without_loaded_model() -> None:
 def test_reports_model_not_ready_code_without_loaded_model() -> None:
     configured_settings = get_settings()
     application = create_app(configured_settings)
-    application.state.model_holder = ModelHolder(configured_settings.transcription())
+    application.state.transcription_engine.model_holder = ModelHolder(
+        configured_settings.transcription()
+    )
 
     response = TestClient(application).post(
         "/transcribe", files={"file": ("memo.ogg", b"OggS\x00\x02", "audio/ogg")}

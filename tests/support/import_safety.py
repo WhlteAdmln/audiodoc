@@ -21,7 +21,7 @@ _IMPORT_DEPENDENCIES = (
     "audiodoc.api.auth",
     "audiodoc.api.error_handlers",
     "audiodoc.api.middleware",
-    "audiodoc.api.native_tools",
+    "audiodoc.document_engine.native_tools",
     "audiodoc.api.request_id",
     "audiodoc.config",
     "audiodoc.document_engine",

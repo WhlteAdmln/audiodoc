@@ -17,7 +17,7 @@ from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.request_id import RequestIdFilter, RequestIdMiddleware
 from audiodoc.config import Settings
 from audiodoc.core.errors import AppError, PayloadTooLargeError, ServerBusyError
-from audiodoc.core.work_queue import WorkQueue
+from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.errors.documents import (
     DependencyMissingError,
     DocumentRejectedError,
@@ -372,8 +372,7 @@ def _upload_document(
     monkeypatch.setattr(documents, "process_document", process_document)
     app = FastAPI()
     app.state.settings = Settings(AUDIODOC_DOCUMENT_KEY="")
-    app.state.document_queue = WorkQueue(1, 4, error_factory=ServerBusyError)
-    app.state.document_uploads = WorkQueue(5, 0, error_factory=ServerBusyError)
+    app.state.document_engine = DocumentEngine(app.state.settings.document())
     register_error_handlers(app)
     app.include_router(documents.router)
     response = TestClient(app).post(

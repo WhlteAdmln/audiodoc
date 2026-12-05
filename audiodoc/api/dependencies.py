@@ -5,9 +5,11 @@ from typing import cast
 
 from fastapi import Request
 
-from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.config import Settings
 from audiodoc.core.work_queue import WorkQueue
+from audiodoc.document_engine.engine import DocumentEngine
+from audiodoc.document_engine.native_tools import NativeToolsProbe
+from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder
 
 
@@ -16,31 +18,41 @@ def get_app_settings(request: Request) -> Settings:
     return cast("Settings", request.app.state.settings)
 
 
+def _transcription_engine(request: Request) -> TranscriptionEngine:
+    """Return the transcription engine owned by the request application."""
+    return cast("TranscriptionEngine", request.app.state.transcription_engine)
+
+
+def _document_engine(request: Request) -> DocumentEngine:
+    """Return the document engine owned by the request application."""
+    return cast("DocumentEngine", request.app.state.document_engine)
+
+
 def get_model_holder(request: Request) -> ModelHolder:
-    """Return the model holder owned by the request application."""
-    return cast("ModelHolder", request.app.state.model_holder)
+    """Return the model holder of the transcription engine of the application."""
+    return _transcription_engine(request).model_holder
 
 
 def get_native_tools_probe(request: Request) -> NativeToolsProbe:
-    """Return the native tool check shared by the requests of the application."""
-    return cast("NativeToolsProbe", request.app.state.native_tools_probe)
+    """Return the native tool check of the document engine of the application."""
+    return _document_engine(request).probe
 
 
 def get_transcription_queue(request: Request) -> WorkQueue:
-    """Return the transcription queue owned by the request application."""
-    return cast("WorkQueue", request.app.state.transcription_queue)
+    """Return the work queue of the transcription engine of the application."""
+    return _transcription_engine(request).queue
 
 
 def get_document_queue(request: Request) -> WorkQueue:
-    """Return the document queue owned by the request application."""
-    return cast("WorkQueue", request.app.state.document_queue)
+    """Return the work queue of the document engine of the application."""
+    return _document_engine(request).queue
 
 
 def get_transcription_uploads(request: Request) -> WorkQueue:
     """Return the queue that bounds transcription requests in flight."""
-    return cast("WorkQueue", request.app.state.transcription_uploads)
+    return _transcription_engine(request).uploads
 
 
 def get_document_uploads(request: Request) -> WorkQueue:
     """Return the queue that bounds document requests in flight."""
-    return cast("WorkQueue", request.app.state.document_uploads)
+    return _document_engine(request).uploads

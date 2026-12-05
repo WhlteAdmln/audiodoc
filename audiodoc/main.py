@@ -12,21 +12,12 @@ from audiodoc.api import register_routes
 from audiodoc.api.auth import check_security_settings
 from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.middleware import BodySizeLimitMiddleware
-from audiodoc.api.native_tools import NativeToolsProbe
 from audiodoc.api.request_id import RequestIdMiddleware
 from audiodoc.config import Settings, get_settings
-from audiodoc.core.errors import ServerBusyError
-from audiodoc.core.work_queue import WorkQueue
-from audiodoc.document_engine.limits import (
-    MAX_CONCURRENT_DOCUMENTS,
-    MAX_DOCUMENT_SIZE,
-)
+from audiodoc.document_engine.engine import DocumentEngine
+from audiodoc.document_engine.limits import MAX_DOCUMENT_SIZE
 from audiodoc.logging_setup import configure_logging, split_secrets
-from audiodoc.transcription_engine.model import ModelHolder
-from audiodoc.transcription_engine.temp_files import (
-    cleanup_stale_files,
-    ensure_temp_dir,
-)
+from audiodoc.transcription_engine.engine import TranscriptionEngine
 
 # Increment this on every breaking API change.
 API_VERSION = "1"
@@ -36,8 +27,8 @@ API_VERSION = "1"
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate access configuration and initialize storage and Whisper."""
     configured_settings: Settings = _app.state.settings
-    transcription_queue: WorkQueue = _app.state.transcription_queue
-    document_queue: WorkQueue = _app.state.document_queue
+    transcription: TranscriptionEngine = _app.state.transcription_engine
+    document: DocumentEngine = _app.state.document_engine
     configure_logging(
         configured_settings.LOG_LEVEL,
         split_secrets(
@@ -47,21 +38,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     os.umask(0o077)
     check_security_settings(configured_settings)
-    transcription = configured_settings.transcription()
-    ensure_temp_dir(transcription)
-    cleanup_stale_files(transcription)
-    configured_model_holder = ModelHolder(transcription)
-    _app.state.model_holder = configured_model_holder
-    await asyncio.to_thread(configured_model_holder.load)
-    transcription_queue.start()
-    document_queue.start()
+    await transcription.startup()
+    await document.startup()
     try:
         yield
     finally:
-        await asyncio.gather(
-            transcription_queue.shutdown(),
-            document_queue.shutdown(),
-        )
+        await asyncio.gather(transcription.shutdown(), document.shutdown())
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -83,34 +65,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
-    limits = configured_settings.transcription().limits
-    document = configured_settings.document()
+    transcription = TranscriptionEngine(configured_settings.transcription())
     app.state.settings = configured_settings
-    app.state.native_tools_probe = NativeToolsProbe()
-    app.state.transcription_queue = WorkQueue(
-        limits.max_concurrent,
-        limits.max_waiting,
-        error_factory=ServerBusyError,
-    )
-    app.state.document_queue = WorkQueue(
-        MAX_CONCURRENT_DOCUMENTS,
-        document.max_waiting,
-        error_factory=ServerBusyError,
-    )
-    # Each API admits no more requests, uploads included, than its queue holds.
-    app.state.transcription_uploads = WorkQueue(
-        limits.max_concurrent + limits.max_waiting,
-        0,
-        error_factory=ServerBusyError,
-    )
-    app.state.document_uploads = WorkQueue(
-        MAX_CONCURRENT_DOCUMENTS + document.max_waiting,
-        0,
-        error_factory=ServerBusyError,
-    )
+    app.state.transcription_engine = transcription
+    app.state.document_engine = DocumentEngine(configured_settings.document())
     app.add_middleware(
         BodySizeLimitMiddleware,
-        max_body_size=max(MAX_DOCUMENT_SIZE, limits.max_size) + 1024 * 1024,
+        max_body_size=max(MAX_DOCUMENT_SIZE, transcription.config.limits.max_size)
+        + 1024 * 1024,
     )
     # Inside the request ID middleware, so an unexpected error is logged with it.
     register_error_handlers(app)
