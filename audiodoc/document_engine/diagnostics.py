@@ -59,7 +59,7 @@ def check_native_tools() -> NativeToolsStatus:
 
 def native_checks(status: NativeToolsStatus) -> tuple[DiagnosticCheck, ...]:
     """Convert the native tool status into the Tesseract and DjVuLibre checks."""
-    return (_tesseract_check(status), _djvulibre_check(status))
+    return _tesseract_check(status), _djvulibre_check(status)
 
 
 def _tesseract_check(status: NativeToolsStatus) -> DiagnosticCheck:
@@ -113,7 +113,7 @@ def _djvulibre_check(status: NativeToolsStatus) -> DiagnosticCheck:
 
 def native_install_commands(
     checks: Sequence[DiagnosticCheck],
-) -> tuple[tuple[str, str], ...]:
+) -> list[tuple[str, str]]:
     """Return OS-specific installation commands for missing native tools."""
     failed_names = {check.name for check in checks if check.status == FAIL_STATUS}
     packages: dict[str, list[str]] = {
@@ -139,10 +139,10 @@ def native_install_commands(
         packages["pacman"].append("djvulibre")
 
     if not any(packages.values()):
-        return ()
+        return []
 
-    return (
+    return [
         ("Debian/Ubuntu", f"sudo apt install {' '.join(packages['apt'])}"),
         ("Fedora/RHEL", f"sudo dnf install {' '.join(packages['dnf'])}"),
         ("Arch Linux", f"sudo pacman -S {' '.join(packages['pacman'])}"),
-    )
+    ]

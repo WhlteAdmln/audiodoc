@@ -70,7 +70,7 @@ def test_lists_no_install_commands_when_native_tools_pass() -> None:
         DiagnosticCheck("CUDA", "FAIL", "No devices."),
     )
 
-    expected_empty: tuple[tuple[str, str], ...] = ()
+    expected_empty: list[tuple[str, str]] = []
     assert native_install_commands(checks) == expected_empty, (
         "install commands were listed without a failed native tool"
     )
@@ -82,11 +82,11 @@ def test_installs_only_djvulibre_when_tesseract_passes() -> None:
         DiagnosticCheck("DjVuLibre", "FAIL", "Missing executables: djvused."),
     )
 
-    expected = (
+    expected = [
         ("Debian/Ubuntu", "sudo apt install djvulibre-bin"),
         ("Fedora/RHEL", "sudo dnf install djvulibre"),
         ("Arch Linux", "sudo pacman -S djvulibre"),
-    )
+    ]
     assert native_install_commands(checks) == expected, (
         "install commands did not name only the DjVuLibre packages"
     )
