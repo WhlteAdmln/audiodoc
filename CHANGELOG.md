@@ -27,6 +27,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `tests/support` is split into the kernel, the two engines and the application, and the engine tests, the router tests included, run without the other engine or the application.
 - [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The error handlers and the ASGI names move from `audiodoc.api` into `audiodoc.core.http`.
 - [#394](https://github.com/WhlteAdmln/audiodoc/issues/394) `audiodoc.document_engine` no longer imports its pipeline and runner, so importing `audiodoc.config` loads no extractor library; callers import `process_document` and `process_document_sync` from `runner` and `pipeline`.
+- [#403](https://github.com/WhlteAdmln/audiodoc/issues/403) The live request and lifespan helpers of the `audiodoc.main` tests move into `tests/support`, and a test checks that `/ready` of a transcription-only service reports only the model state.
 
 ### Removed
 
