@@ -328,9 +328,8 @@ def test_ready_skips_the_native_tool_check_when_documents_are_disabled(
     application = app_with_router(ready_module.router)
     application.state.document_engine = None
 
-    TestClient(application).get("/ready")
+    response = TestClient(application).get("/ready")
 
-    expected_calls = 0
-    assert check.calls == expected_calls, (
-        "the native tools of a disabled engine were checked"
-    )
+    observed = (response.status_code, check.calls)
+    expected = (200, 0)
+    assert observed == expected, "the native tools of a disabled engine were checked"
