@@ -26,6 +26,10 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `tests/support` is split into the kernel, the two engines and the application, and the engine tests, the router tests included, run without the other engine or the application.
 - [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The error handlers and the ASGI names move from `audiodoc.api` into `audiodoc.core.http`.
 
+### Removed
+
+- [#398](https://github.com/WhlteAdmln/audiodoc/issues/398) The router layer test, which always passed since the routers moved into their engines, is removed; the import-linter contracts check the layers.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
