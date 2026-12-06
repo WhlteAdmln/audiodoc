@@ -115,12 +115,12 @@ The root logger uses a consistent format with the request ID. The request ID is 
 ## 8. Dependencies and package layout
 
 - `api/`: the `/health` and `/ready` routes that combine the data of the engines, the startup check of the API keys, request IDs, ASGI names, middleware and error handling.
-- `cli/`: the `audiodoc` command-line parser and one module per command.
+- `cli/`: the `audiodoc` command-line parser and one module per command; the `model` command and the Whisper options of `init` come from the transcription engine.
 - `config/`: environment-backed settings and the engine configs built from them.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads and the error response schema. It imports no other `audiodoc` module; an import-linter contract enforces this.
-- `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
-- `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues and reports its health and readiness, the HTTP router with its response schema (`http/`), config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, and the transcription errors with their public messages.
-- Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` and `system_diagnostics.py` (installation diagnostics), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
+- `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics with their install commands, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
+- `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues and reports its health and readiness, the HTTP router with its response schema (`http/`), config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, the Whisper model and CUDA diagnostics, the command-line parts (`cli.py`: the `model` command and the Whisper options and settings of `init`), and the transcription errors with their public messages.
+- Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` (collects the installation diagnostics of the system and both engines) and `system_diagnostics.py` (system checks), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
 
 ```text
@@ -153,7 +153,9 @@ audiodoc/
 │   │   └── text_encoding.py
 │   ├── transcription_engine/
 │   │   ├── http/
+│   │   ├── cli.py
 │   │   ├── config.py
+│   │   ├── diagnostics.py
 │   │   ├── engine.py
 │   │   ├── errors.py
 │   │   ├── messages.py

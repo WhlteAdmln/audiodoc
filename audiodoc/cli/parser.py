@@ -6,11 +6,7 @@ from pathlib import Path
 
 from audiodoc.env_readers import DEFAULT_HOST, MAX_PORT
 from audiodoc.service import SYSTEM_MODE, USER_MODE
-from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS
-
-LINE_FEED = "\n"
-CARRIAGE_RETURN = "\r"
-SUPPORTED_MODEL_NAMES = tuple(MODEL_REVISIONS)
+from audiodoc.transcription_engine.cli import add_init_arguments, add_model_arguments
 
 
 def parse_port(value: str) -> int:
@@ -36,14 +32,6 @@ def _parse_host(value: str) -> str:
     return value
 
 
-def _parse_compute_type(value: str) -> str:
-    """Reject empty compute types and line breaks."""
-    if not value or LINE_FEED in value or CARRIAGE_RETURN in value:
-        message = "Compute type must be a non-empty single-line value."
-        raise argparse.ArgumentTypeError(message)
-    return value
-
-
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser."""
     parser = argparse.ArgumentParser(prog="audiodoc")
@@ -65,9 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     init_parser = commands.add_parser("init", help="Create a protected .env file.")
-    init_parser.add_argument("--model", choices=SUPPORTED_MODEL_NAMES, default="small")
-    init_parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
-    init_parser.add_argument("--compute-type", type=_parse_compute_type)
+    add_init_arguments(init_parser)
     init_parser.add_argument("--host", type=_parse_host, default=DEFAULT_HOST)
     init_parser.add_argument("--port", type=parse_port, default=8000)
     init_parser.add_argument("--force", action="store_true")
@@ -78,14 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     pair_parser.add_argument("--url")
 
     model_parser = commands.add_parser("model", help="Manage Whisper models.")
-    model_commands = model_parser.add_subparsers(dest="model_command", required=True)
-    download_parser = model_commands.add_parser(
-        "download", help="Download a Whisper model."
-    )
-    download_parser.add_argument(
-        "--name", choices=SUPPORTED_MODEL_NAMES, default="small"
-    )
-    download_parser.add_argument("--dir", dest="directory", type=Path)
+    add_model_arguments(model_parser)
 
     config_parser = commands.add_parser(
         "config", help="Inspect application configuration."

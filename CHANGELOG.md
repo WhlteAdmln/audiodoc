@@ -15,6 +15,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#385](https://github.com/WhlteAdmln/audiodoc/issues/385) Request admission, the key check, limited uploads and the error response schema move into `audiodoc.core.http`, and `audiodoc.common` is removed.
 - [#386](https://github.com/WhlteAdmln/audiodoc/issues/386) `TranscriptionEngine` and `DocumentEngine` own their queues, model holder and native tool check and start and stop them, and `NativeToolsProbe` moves into `audiodoc.document_engine`.
 - [#387](https://github.com/WhlteAdmln/audiodoc/issues/387) The `/transcribe` and `/process-document` routers and their response schemas move into the `http` package of their engine, and `/health` and `/ready` read the engines' `health()` and `readiness()`.
+- [#388](https://github.com/WhlteAdmln/audiodoc/issues/388) The Whisper model, CUDA, Tesseract and DjVuLibre checks, the native tool install commands, the `model` command and the Whisper options of `init` move into their engine, and the engines may not import `audiodoc.cli`, `audiodoc.doctor` or `audiodoc.system_diagnostics`.
 
 ## [0.4.0] - 2026-12-05
 
