@@ -1,13 +1,19 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Tests for the model command."""
+"""Tests for the command-line parts of the transcription engine."""
 
+import argparse
 import importlib
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from audiodoc import cli
+from audiodoc.transcription_engine.cli import (
+    add_init_arguments,
+    add_model_arguments,
+    env_lines,
+    handle_model_command,
+)
 from audiodoc.transcription_engine.model_revisions import (
     MODEL_REVISIONS,
     InstalledModel,
@@ -16,13 +22,23 @@ from audiodoc.transcription_engine.model_revisions import (
 )
 
 
+def _download(arguments: list[str], models: Path) -> int:
+    parser = argparse.ArgumentParser(prog="загрузка")
+    add_model_arguments(parser)
+    return handle_model_command(parser.parse_args(arguments), parser, models)
+
+
+def _init_options(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="настройка")
+    add_init_arguments(parser)
+    return parser.parse_args(arguments)
+
+
 @pytest.fixture(name="download_calls")
 def fixture_download_calls(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> list[tuple[str, str, str]]:
-    """Point AUDIODOC_HOME into tmp_path and record calls to the model downloader."""
-    monkeypatch.setenv("AUDIODOC_HOME", str(tmp_path / "home"))
+    """Record calls to the model downloader."""
     calls: list[tuple[str, str, str]] = []
 
     def fake_download_model(name: str, *, output_dir: str, revision: str) -> str:
@@ -63,47 +79,40 @@ def fixture_failing_model_directory(
 
 
 @pytest.mark.usefixtures("download_calls")
-def test_model_download_exits_successfully() -> None:
+def test_model_download_exits_successfully(tmp_path: Path) -> None:
     expected_code = 0
-    assert cli.main(["model", "download"]) == expected_code, (
+    assert _download(["download"], tmp_path / "модели") == expected_code, (
         "a successful download must exit with code 0"
     )
 
 
-def test_model_download_uses_home_models_directory_and_pinned_revision(
+def test_model_download_uses_the_models_directory_and_pinned_revision(
     download_calls: list[tuple[str, str, str]],
     tmp_path: Path,
 ) -> None:
-    cli.main(["model", "download"])
+    models = tmp_path / "whisper models"
+    _download(["download", "--name", "base"], models)
 
-    expected_directory = tmp_path / "home" / "models" / "small"
-    expected_calls = [("small", str(expected_directory), MODEL_REVISIONS["small"])]
+    expected_calls = [("base", str(models / "base"), MODEL_REVISIONS["base"])]
     assert download_calls == expected_calls, (
-        "the small model must be downloaded at its pinned revision "
-        "into the home models directory"
+        "the model must be downloaded at its pinned revision into the models directory"
     )
 
 
 @pytest.mark.usefixtures("download_calls")
-def test_model_download_creates_models_directory(tmp_path: Path) -> None:
-    cli.main(["model", "download"])
+def test_model_download_creates_the_model_directory(tmp_path: Path) -> None:
+    models = tmp_path / "каталог"
+    _download(["download", "--name", "tiny.en"], models)
 
-    expected_directory = tmp_path / "home" / "models" / "small"
-    assert expected_directory.is_dir(), "the model directory must be created"
+    assert (models / "tiny.en").is_dir(), "the model directory must be created"
 
 
 @pytest.mark.usefixtures("download_calls")
 def test_model_download_records_the_pinned_revision(tmp_path: Path) -> None:
     model_directory = tmp_path / "distil-model"
-    cli.main(
-        [
-            "model",
-            "download",
-            "--name",
-            "distil-large-v3",
-            "--dir",
-            str(model_directory),
-        ]
+    _download(
+        ["download", "--name", "distil-large-v3", "--dir", str(model_directory)],
+        tmp_path / "unused",
     )
 
     expected = InstalledModel("distil-large-v3", MODEL_REVISIONS["distil-large-v3"])
@@ -113,18 +122,12 @@ def test_model_download_records_the_pinned_revision(tmp_path: Path) -> None:
 
 
 def test_model_download_removes_stale_marker_when_download_fails(
-    failing_model_directory: Path,
+    failing_model_directory: Path, tmp_path: Path
 ) -> None:
     with pytest.raises(OSError, match="unreachable"):
-        cli.main(
-            [
-                "model",
-                "download",
-                "--name",
-                "large-v2",
-                "--dir",
-                str(failing_model_directory),
-            ]
+        _download(
+            ["download", "--name", "large-v2", "--dir", str(failing_model_directory)],
+            tmp_path / "unused",
         )
 
     assert read_revision_marker(failing_model_directory) is None, (
@@ -137,10 +140,30 @@ def test_model_download_prints_model_directory(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    cli.main(["model", "download"])
+    models = tmp_path / "models"
+    _download(["download", "--name", "medium"], models)
 
-    expected_directory = tmp_path / "home" / "models" / "small"
-    expected_out = f"Model downloaded to: {expected_directory}\n"
+    expected_out = f"Model downloaded to: {models / 'medium'}\n"
     assert capsys.readouterr().out == expected_out, (
         "the command must print where the model was downloaded"
     )
+
+
+def test_writes_the_whisper_settings_of_the_init_options() -> None:
+    options = _init_options(["--model", "base.en", "--device", "cuda"])
+
+    expected = (
+        "WHISPER_MODEL_SIZE=base.en",
+        "WHISPER_DEVICE=cuda",
+        "WHISPER_COMPUTE_TYPE=float16",
+        "WHISPER_OFFLINE=false",
+    )
+    assert env_lines(options) == expected, "init wrote unexpected Whisper settings"
+
+
+def test_rejects_a_compute_type_with_a_line_break() -> None:
+    with pytest.raises(SystemExit) as error:
+        _init_options(["--compute-type", "int8\nWHISPER_OFFLINE=true"])
+
+    expected_code = 2
+    assert error.value.code == expected_code, "a multi-line compute type was accepted"

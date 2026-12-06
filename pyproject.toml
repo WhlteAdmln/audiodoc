@@ -288,6 +288,9 @@ forbidden_modules = [
     "audiodoc.transcription_engine",
     "audiodoc.config",
     "audiodoc.env_readers",
+    "audiodoc.cli",
+    "audiodoc.doctor",
+    "audiodoc.system_diagnostics",
 ]
 
 [[tool.importlinter.contracts]]
@@ -299,6 +302,9 @@ forbidden_modules = [
     "audiodoc.main",
     "audiodoc.config",
     "audiodoc.env_readers",
+    "audiodoc.cli",
+    "audiodoc.doctor",
+    "audiodoc.system_diagnostics",
 ]
 
 [[tool.importlinter.contracts]]

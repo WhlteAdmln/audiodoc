@@ -8,22 +8,17 @@ import sys
 import tempfile
 from pathlib import Path
 
-from audiodoc.doctor import CUDA_DEVICE
 from audiodoc.env_readers import get_home_dir
+from audiodoc.transcription_engine.cli import env_lines
 
 
 def handle_init_command(
     args: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> int:
     """Handle the init command."""
-    compute_type = args.compute_type or (
-        "float16" if args.device == CUDA_DEVICE else "int8"
-    )
     try:
         env_path = _write_initial_env(
-            model=args.model,
-            device=args.device,
-            compute_type=compute_type,
+            env_lines(args),
             host=args.host,
             port=args.port,
             force=args.force,
@@ -53,10 +48,8 @@ def _publish_env_file(
 
 
 def _write_initial_env(
+    whisper_lines: tuple[str, ...],
     *,
-    model: str,
-    device: str,
-    compute_type: str,
     host: str,
     port: int,
     force: bool,
@@ -80,10 +73,7 @@ def _write_initial_env(
                 "ALLOW_UNAUTHENTICATED=false",
                 f"AUDIODOC_HOST={host}",
                 f"AUDIODOC_PORT={port}",
-                f"WHISPER_MODEL_SIZE={model}",
-                f"WHISPER_DEVICE={device}",
-                f"WHISPER_COMPUTE_TYPE={compute_type}",
-                "WHISPER_OFFLINE=false",
+                *whisper_lines,
             )
         )
         + "\n"
