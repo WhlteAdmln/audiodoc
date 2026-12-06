@@ -5,7 +5,7 @@
 import pytest
 
 from audiodoc.document_engine.extractors import REGISTRY
-from tests.support.extractor_matrix import MATRIX
+from tests.support.document_engine.extractor_matrix import MATRIX
 
 
 def test_matrix_lists_each_format_once() -> None:

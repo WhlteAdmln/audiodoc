@@ -10,7 +10,7 @@ from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xml_text import extract_xml_text
 from audiodoc.document_engine.text_budget import TextBudget
-from tests.support.clock import FakeMonotonicClock
+from tests.support.core.clock import FakeMonotonicClock
 
 
 def _limited_context(limit: int) -> ExtractContext:

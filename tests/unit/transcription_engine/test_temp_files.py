@@ -13,7 +13,7 @@ import pytest
 
 import audiodoc.transcription_engine.temp_files as temp_audio
 from audiodoc.transcription_engine.config import TranscriptionConfig
-from tests.support.transcription_config import transcription_config
+from tests.support.transcription_engine.transcription_config import transcription_config
 
 
 @pytest.fixture(name="private_dir")

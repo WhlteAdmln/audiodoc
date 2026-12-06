@@ -16,8 +16,8 @@ from audiodoc.document_engine.extractors.djvu.ocr_pages import recognize_page
 from audiodoc.document_engine.limits import DJVU_RENDER_MAX_SIZE, MAX_DOCUMENT_PAGES
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
 from audiodoc.document_engine.text_budget import StopReason, TextBudget
-from tests.support.djvulibre import FakeDjvuLibre, ToolBehavior
-from tests.support.tesseract import FakeTesseract
+from tests.support.document_engine.djvulibre import FakeDjvuLibre, ToolBehavior
+from tests.support.document_engine.tesseract import FakeTesseract
 
 _DJVU = b"AT&TFORM\x00\x00\x00\x08DJVUINFO"
 

@@ -1,21 +1,14 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Small valid file factories for application support tests.
+"""Small valid document and image factories for document engine tests.
 
 All functions return bytes so callers can create files
 in an isolated pytest temporary directory (tmp_path).
 """
 
 import csv
-import math
-import sys
-import wave
-from array import array
-from fractions import Fraction
 from importlib import import_module
 from io import BytesIO, StringIO
 from zipfile import ZIP_DEFLATED, ZipFile
-
-_LITTLE_ENDIAN = "little"
 
 
 def create_txt() -> bytes:
@@ -496,82 +489,6 @@ def create_ocr_image() -> bytes:
     output = BytesIO()
     image.save(output, format="PNG")
     image.close()
-    return output.getvalue()
-
-
-def create_wav() -> bytes:
-    """Create a short mono WAV audio file."""
-    sample_rate = 16_000
-    sample_count = sample_rate // 4
-    samples = array(
-        "h",
-        (
-            int(
-                8_000 * math.sin(2 * math.pi * 440 * index / sample_rate),
-            )
-            for index in range(sample_count)
-        ),
-    )
-    if sys.byteorder != _LITTLE_ENDIAN:
-        samples.byteswap()
-
-    output = BytesIO()
-    with wave.Wave_write(output) as audio:
-        audio.setnchannels(1)
-        audio.setsampwidth(2)
-        audio.setframerate(sample_rate)
-        audio.writeframes(samples.tobytes())
-    return output.getvalue()
-
-
-def create_ogg_opus() -> bytes:
-    """Create a short OGG audio file encoded with Opus through PyAV."""
-    av = import_module("av")
-    numpy = import_module("numpy")
-    sample_rate = 48_000
-    sample_count = sample_rate // 5
-    positions = numpy.arange(sample_count, dtype=numpy.float32)
-    samples = (
-        (0.1 * numpy.sin(2 * numpy.pi * 440 * positions / sample_rate))
-        .astype(numpy.float32)
-        .reshape(1, sample_count)
-    )
-
-    output = BytesIO()
-    with av.open(output, mode="w", format="ogg") as container:
-        stream = container.add_stream("libopus", rate=sample_rate)
-        stream.layout = "mono"
-        frame = av.AudioFrame.from_ndarray(
-            samples,
-            format="fltp",
-            layout="mono",
-        )
-        frame.sample_rate = sample_rate
-        frame.pts = 0
-        frame.time_base = Fraction(1, sample_rate)
-        for packet in stream.encode(frame):
-            container.mux(packet)
-        for packet in stream.encode(None):
-            container.mux(packet)
-    return output.getvalue()
-
-
-def create_silent_video() -> bytes:
-    """Create a short Matroska file with one video stream and no audio stream."""
-    av = import_module("av")
-    numpy = import_module("numpy")
-    output = BytesIO()
-    with av.open(output, mode="w", format="matroska") as container:
-        stream = container.add_stream("ffv1", rate=5)
-        stream.width = 16
-        stream.height = 16
-        stream.pix_fmt = "yuv420p"
-        pixels = numpy.full((16, 16, 3), 90, dtype=numpy.uint8)
-        frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
-        for packet in stream.encode(frame):
-            container.mux(packet)
-        for packet in stream.encode(None):
-            container.mux(packet)
     return output.getvalue()
 
 

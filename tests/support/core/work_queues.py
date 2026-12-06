@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Measure the capacity of a work queue through its public admission API."""
+"""Build work queues and measure their capacity through the public admission API."""
 
 import asyncio
 from dataclasses import dataclass
 
+from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import WorkQueue
 
 
@@ -46,3 +47,15 @@ async def _measure(queue: WorkQueue, attempts: int) -> QueueCapacity:
 def measure_capacity(queue: WorkQueue, attempts: int = 64) -> QueueCapacity:
     """Fill a queue until it refuses a caller and report what it admitted."""
     return asyncio.run(_measure(queue, attempts))
+
+
+def open_queue() -> WorkQueue:
+    """Return a work queue that admits one request at a time."""
+    return WorkQueue(workers=1, max_waiting=0, error_factory=ServerBusyError)
+
+
+def closed_queue() -> WorkQueue:
+    """Return a work queue that is already shut down."""
+    queue = WorkQueue(workers=1, max_waiting=0, error_factory=ServerBusyError)
+    asyncio.run(queue.shutdown())
+    return queue

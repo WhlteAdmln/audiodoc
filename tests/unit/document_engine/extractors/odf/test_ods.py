@@ -10,8 +10,12 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.ods import extract_ods
 from audiodoc.document_engine.text_budget import StopReason, TextBudget
-from tests.support.builders import create_merged_ods, create_ods, create_repeated_ods
-from tests.support.odf_documents import load_document
+from tests.support.document_engine.builders import (
+    create_merged_ods,
+    create_ods,
+    create_repeated_ods,
+)
+from tests.support.document_engine.odf_documents import load_document
 
 
 def test_ods_stops_at_configured_row_and_column_caps(

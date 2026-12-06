@@ -11,9 +11,9 @@ from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.errors import AppError
 from audiodoc.document_engine.ocr import extract_image_text
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from tests.support.clock import FakeMonotonicClock
-from tests.support.pil_images import encoded_image, png_header
-from tests.support.tesseract import FakeTesseract
+from tests.support.core.clock import FakeMonotonicClock
+from tests.support.document_engine.pil_images import encoded_image, png_header
+from tests.support.document_engine.tesseract import FakeTesseract
 
 
 @pytest.fixture(name="tesseract")

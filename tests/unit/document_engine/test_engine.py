@@ -9,8 +9,8 @@ from audiodoc.document_engine import native_tools as native_tools_module
 from audiodoc.document_engine.config import DocumentConfig
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
-from tests.support.native_tools import FakeNativeToolsCheck
-from tests.support.work_queues import QueueCapacity, measure_capacity
+from tests.support.core.work_queues import QueueCapacity, measure_capacity
+from tests.support.document_engine.native_tools import FakeNativeToolsCheck
 
 
 def test_sizes_the_work_queue_from_the_config() -> None:

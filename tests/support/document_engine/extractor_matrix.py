@@ -3,7 +3,7 @@
 
 from collections.abc import Callable
 
-from tests.support.builders import (
+from tests.support.document_engine.builders import (
     create_csv,
     create_djvu,
     create_docx,

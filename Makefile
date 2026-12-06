@@ -13,7 +13,8 @@ LOCK_MIN_RELEASE_AGE_DAYS ?= 14
 .PHONY: venv install-dev lint fix types pylint deptry vulture import-lint test \
         test-integration test-e2e integration e2e audit build docker installer \
         cov docs-check lock contract check clean pip-check test-no-skips \
-        test-integration-no-skips test-e2e-no-skips release-check
+        test-integration-no-skips test-e2e-no-skips release-check \
+        test-transcription-engine test-document-engine
 
 venv:
 	@set -eu; \
@@ -77,6 +78,12 @@ test:
 		--cov-report=term-missing:skip-covered \
 		--cov-report=xml --cov-report=html --junitxml=junit.xml
 
+test-transcription-engine:
+	$(PYTHON) -m pytest -q -rs tests/unit/transcription_engine
+
+test-document-engine:
+	$(PYTHON) -m pytest -q -rs tests/unit/document_engine
+
 test-integration:
 	$(PYTHON) -m pytest -q -rs -m integration
 
@@ -128,8 +135,8 @@ docs-check:
 contract:
 	$(PYTHON) -m scripts.export_openapi
 
-check: lint types pylint deptry vulture import-lint pip-check test-no-skips audit \
-       release-check docs-check
+check: lint types pylint deptry vulture import-lint pip-check test-no-skips \
+       test-transcription-engine test-document-engine audit release-check docs-check
 
 pip-check:
 	$(PYTHON) -m pip check

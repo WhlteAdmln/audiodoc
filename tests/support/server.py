@@ -3,20 +3,16 @@
 
 from __future__ import annotations
 
-import socket
-import threading
-import time
-from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import pytest
-import uvicorn
 
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.config import Settings, get_settings
 from audiodoc.main import create_app
 from audiodoc.transcription_engine import model as model_module
+from tests.support.core.server import serving
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -25,10 +21,6 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from audiodoc.transcription_engine.config import TranscriptionConfig
-
-_SERVER_EXITED_BEFORE_START = "Uvicorn stopped before startup completed"
-_SERVER_START_TIMEOUT = "Uvicorn test server did not start"
-_SERVER_SHUTDOWN_TIMEOUT = "Uvicorn test server did not stop"
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,30 +112,6 @@ def _create_live_application(
     return application
 
 
-def _wait_until_started(server: uvicorn.Server, thread: threading.Thread) -> None:
-    """Wait for the server startup, failing when it stops or takes too long."""
-    deadline = time.monotonic() + 10
-    while not server.started:
-        if not thread.is_alive():
-            raise RuntimeError(_SERVER_EXITED_BEFORE_START)
-        if time.monotonic() >= deadline:
-            raise TimeoutError(_SERVER_START_TIMEOUT)
-        thread.join(timeout=0.01)
-
-
-@contextmanager
-def _stopping(server: uvicorn.Server, thread: threading.Thread) -> Iterator[None]:
-    """Ask the server to exit and join its thread when the block ends."""
-    try:
-        yield
-    finally:
-        server.should_exit = True
-        if thread.ident is not None:
-            thread.join(timeout=10)
-        if thread.is_alive():
-            raise RuntimeError(_SERVER_SHUTDOWN_TIMEOUT)
-
-
 @pytest.fixture(name="live_server")
 def fixture_live_server(
     monkeypatch: pytest.MonkeyPatch,
@@ -157,41 +125,10 @@ def fixture_live_server(
 
     _use_fake_model(monkeypatch)
     configured_settings = _live_server_settings(options, tmp_path)
-
-    whisper_api_key = options.whisper_api_key
-    document_api_key = options.document_api_key
-    host = "127.0.0.1"
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((host, 0))
-        listener.listen()
-        listener.settimeout(0)
-        port = listener.getsockname()[1]
-
-        config = uvicorn.Config(
-            app=_create_live_application(options, configured_settings),
-            host=host,
-            port=port,
-            lifespan="on",
-            log_level="warning",
-            access_log=False,
+    with serving(_create_live_application(options, configured_settings)) as base_url:
+        yield LiveServer(
+            base_url=base_url,
+            whisper_api_key=options.whisper_api_key,
+            document_api_key=options.document_api_key,
+            temp_dir=tmp_path,
         )
-        server = uvicorn.Server(config)
-        thread = threading.Thread(
-            target=server.run,
-            kwargs={"sockets": [listener]},
-            name="audiodoc-test-uvicorn",
-            daemon=True,
-        )
-
-        with _stopping(server, thread):
-            thread.start()
-            _wait_until_started(server, thread)
-
-            yield LiveServer(
-                base_url=f"http://{host}:{port}",
-                whisper_api_key=whisper_api_key,
-                document_api_key=document_api_key,
-                temp_dir=tmp_path,
-            )

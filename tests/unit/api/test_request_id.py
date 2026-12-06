@@ -14,7 +14,7 @@ from audiodoc.api.request_id import (
     RequestIdMiddleware,
     request_id_var,
 )
-from tests.support.asgi import (
+from tests.support.core.asgi import (
     BodyReadingApp,
     RecordingSend,
     ScriptedReceive,

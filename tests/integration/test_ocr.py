@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from audiodoc.document_engine.ocr import extract_image_text
-from tests.support.builders import create_ocr_image
+from tests.support.document_engine.builders import create_ocr_image
 
 if TYPE_CHECKING:
-    from tests.support.tesseract import PytesseractModule
+    from tests.support.document_engine.tesseract import PytesseractModule
 
 pytestmark = pytest.mark.integration
 

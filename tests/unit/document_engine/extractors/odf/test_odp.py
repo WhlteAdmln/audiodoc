@@ -15,11 +15,8 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odp import extract_odp
 from audiodoc.document_engine.text_budget import TextBudget
-from tests.support.builders import (
-    create_odp,
-    create_odp_blocks,
-)
-from tests.support.odf_documents import load_document
+from tests.support.document_engine.builders import create_odp, create_odp_blocks
+from tests.support.document_engine.odf_documents import load_document
 
 
 @pytest.fixture(name="document_with_heading")

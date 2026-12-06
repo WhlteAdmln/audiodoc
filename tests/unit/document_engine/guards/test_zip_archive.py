@@ -16,7 +16,11 @@ from hypothesis import strategies as st
 from audiodoc.document_engine.guards import zip_archive as zip_guard
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
 from audiodoc.document_engine.limits import MAX_ARCHIVE_FILES
-from tests.support.zip_archives import ZipMember, lying_zip, relabeled_zip
+from tests.support.document_engine.zip_archives import (
+    ZipMember,
+    lying_zip,
+    relabeled_zip,
+)
 
 
 def _archive(members: dict[str, bytes], *, external_attr: int = 0) -> bytes:

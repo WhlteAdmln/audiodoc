@@ -12,9 +12,9 @@ from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.xlsx import extract_xlsx
 from audiodoc.document_engine.text_budget import StopReason, TextBudget
-from tests.support.builders import create_xlsx
-from tests.support.hostile_documents import with_external_entity
-from tests.support.openpyxl_workbooks import FakeSheet, FakeWorkbook
+from tests.support.document_engine.builders import create_xlsx
+from tests.support.document_engine.hostile_documents import with_external_entity
+from tests.support.document_engine.openpyxl_workbooks import FakeSheet, FakeWorkbook
 
 
 @pytest.fixture(name="capped_workbook")

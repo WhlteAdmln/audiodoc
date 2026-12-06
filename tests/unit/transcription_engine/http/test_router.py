@@ -12,14 +12,21 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from audiodoc.config import Settings, get_settings
 from audiodoc.core import deadline as deadline_module
-from audiodoc.main import create_app
-from audiodoc.transcription_engine.model import ModelHolder
-from tests.support.api_app import app_with_router, closed_queue
-from tests.support.builders import create_wav
-from tests.support.clock import FakeMonotonicClock
-from tests.support.whisper import loaded_model_holder, overlong_model, speech_model
+from audiodoc.transcription_engine.config import TranscriptionConfig
+from audiodoc.transcription_engine.http.router import router
+from tests.support.core.clock import FakeMonotonicClock
+from tests.support.core.work_queues import closed_queue
+from tests.support.transcription_engine.api_app import app_with_router
+from tests.support.transcription_engine.builders import create_wav
+from tests.support.transcription_engine.transcription_config import (
+    transcription_config,
+)
+from tests.support.transcription_engine.whisper import (
+    loaded_model_holder,
+    overlong_model,
+    speech_model,
+)
 
 UNREADABLE_AUDIO = "Не удалось прочитать аудиофайл"
 TIMEOUT_DETAIL = "Превышено время обработки аудио"
@@ -41,21 +48,26 @@ def fixture_audio_dir(tmp_path: Path) -> Path:
     return directory
 
 
-@pytest.fixture(name="audio_settings")
-def fixture_audio_settings(audio_dir: Path) -> Settings:
-    """Return settings that keep temporary audio in the test directory."""
-    return Settings(TEMP_DIR=str(audio_dir), ALLOW_UNAUTHENTICATED=True)
+@pytest.fixture(name="audio_config")
+def fixture_audio_config(audio_dir: Path) -> TranscriptionConfig:
+    """Return an engine config that keeps temporary audio in the test directory."""
+    return transcription_config(audio_dir)
+
+
+def _limited(config: TranscriptionConfig, **limits: float) -> TranscriptionConfig:
+    return replace(config, limits=replace(config.limits, **limits))
 
 
 def _post(
-    configured_settings: Settings,
+    config: TranscriptionConfig,
     model: object,
     filename: str,
     data: bytes,
     content_type: str = "audio/wav",
 ) -> httpx2.Response:
-    application = create_app(configured_settings)
-    application.state.transcription_engine.model_holder = loaded_model_holder(model)
+    application = app_with_router(
+        router, config=config, model_holder=loaded_model_holder(model)
+    )
     return TestClient(application).post(
         "/transcribe", files={"file": (filename, data, content_type)}
     )
@@ -71,14 +83,13 @@ def _slow_model(clock: FakeMonotonicClock) -> SimpleNamespace:
 
 @pytest.fixture(name="slow_response")
 def fixture_slow_response(
-    monkeypatch: pytest.MonkeyPatch, audio_dir: Path, audio_settings: Settings
+    monkeypatch: pytest.MonkeyPatch, audio_dir: Path, audio_config: TranscriptionConfig
 ) -> httpx2.Response:
     """Post audio to a model that outlives the configured timeout."""
     clock = FakeMonotonicClock()
     monkeypatch.setattr(deadline_module, "time", clock)
-    configured_settings = replace(audio_settings, WHISPER_TIMEOUT=0.1)
     return _post(
-        configured_settings,
+        _limited(audio_config, timeout=0.1),
         _slow_model(clock),
         f"{audio_dir.name}-slow.wav",
         create_wav(),
@@ -97,7 +108,7 @@ def fixture_busy_response(monkeypatch: pytest.MonkeyPatch) -> httpx2.Response:
     application = app_with_router(
         transcribe.router,
         model_holder=loaded_model_holder(speech_model()),
-        transcription_queue=closed_queue(),
+        queue=closed_queue(),
     )
     return TestClient(application).post(
         "/transcribe", files={"file": ("voice.ogg", b"audio", "audio/ogg")}
@@ -108,8 +119,8 @@ def _leftovers(directory: Path) -> list[str]:
     return sorted(path.name for path in directory.iterdir())
 
 
-def test_returns_text_language_and_duration(audio_settings: Settings) -> None:
-    response = _post(audio_settings, speech_model(), "voice.wav", create_wav())
+def test_returns_text_language_and_duration(audio_config: TranscriptionConfig) -> None:
+    response = _post(audio_config, speech_model(), "voice.wav", create_wav())
 
     expected_body = {"text": "recognized speech", "language": "ru", "duration": 1.5}
     assert response.json() == expected_body, "wrong transcription response"
@@ -129,9 +140,9 @@ def test_returns_text_language_and_duration(audio_settings: Settings) -> None:
     ids=["plain", "dot-dot", "absolute", "cyrillic", "nul", "shell", "empty"],
 )
 def test_removes_the_temporary_file_after_success(
-    audio_dir: Path, filename: str, audio_settings: Settings
+    audio_dir: Path, filename: str, audio_config: TranscriptionConfig
 ) -> None:
-    _post(audio_settings, speech_model(), filename, create_wav())
+    _post(audio_config, speech_model(), filename, create_wav())
 
     expected_empty: list[str] = []
     assert _leftovers(audio_dir) == expected_empty, "audio stayed on disk"
@@ -142,9 +153,9 @@ def test_removes_the_temporary_file_after_success(
     ["../escape.wav", "../../escape.wav", "/../escape.wav", "..\\escape.wav"],
 )
 def test_never_writes_outside_the_temporary_directory(
-    tmp_path: Path, audio_dir: Path, filename: str, audio_settings: Settings
+    tmp_path: Path, audio_dir: Path, filename: str, audio_config: TranscriptionConfig
 ) -> None:
-    _post(audio_settings, speech_model(), filename, create_wav())
+    _post(audio_config, speech_model(), filename, create_wav())
 
     outside = sorted(path.name for path in tmp_path.iterdir() if path != audio_dir)
 
@@ -152,24 +163,26 @@ def test_never_writes_outside_the_temporary_directory(
     assert outside == expected_empty, "an upload escaped its directory"
 
 
-def test_rejects_audio_over_configured_duration(audio_settings: Settings) -> None:
-    response = _post(audio_settings, overlong_model(), "long.wav", create_wav())
+def test_rejects_audio_over_configured_duration(
+    audio_config: TranscriptionConfig,
+) -> None:
+    response = _post(audio_config, overlong_model(), "long.wav", create_wav())
 
     expected_status = 400
     assert response.status_code == expected_status, "overlong audio was accepted"
 
 
-def test_explains_the_duration_limit(audio_settings: Settings) -> None:
-    response = _post(audio_settings, overlong_model(), "long.wav", create_wav())
+def test_explains_the_duration_limit(audio_config: TranscriptionConfig) -> None:
+    response = _post(audio_config, overlong_model(), "long.wav", create_wav())
 
     duration_message = "слишком длинное"
     assert duration_message in response.json()["detail"].lower(), "wrong detail"
 
 
 def test_removes_the_temporary_file_after_overlong_audio(
-    audio_dir: Path, audio_settings: Settings
+    audio_dir: Path, audio_config: TranscriptionConfig
 ) -> None:
-    _post(audio_settings, overlong_model(), "long.wav", create_wav())
+    _post(audio_config, overlong_model(), "long.wav", create_wav())
 
     expected_empty: list[str] = []
     assert _leftovers(audio_dir) == expected_empty, "overlong audio stayed on disk"
@@ -186,19 +199,19 @@ def test_removes_the_temporary_file_after_overlong_audio(
     ids=["text", "empty", "truncated-header", "zip"],
 )
 def test_rejects_unreadable_audio(
-    filename: str, data: bytes, audio_settings: Settings
+    filename: str, data: bytes, audio_config: TranscriptionConfig
 ) -> None:
-    response = _post(audio_settings, speech_model(), filename, data, "audio/ogg")
+    response = _post(audio_config, speech_model(), filename, data, "audio/ogg")
 
     expected_body = {"detail": UNREADABLE_AUDIO, "code": "invalid_audio"}
     assert response.json() == expected_body, "unreadable audio was not rejected"
 
 
 def test_removes_the_temporary_file_after_unreadable_audio(
-    audio_dir: Path, audio_settings: Settings
+    audio_dir: Path, audio_config: TranscriptionConfig
 ) -> None:
     _post(
-        audio_settings,
+        audio_config,
         speech_model(),
         "corrupt.ogg",
         b"not an audio stream",
@@ -210,42 +223,23 @@ def test_removes_the_temporary_file_after_unreadable_audio(
 
 
 def test_rejects_audio_over_size_limit(
-    audio_dir: Path, audio_settings: Settings
+    audio_dir: Path, audio_config: TranscriptionConfig
 ) -> None:
-    configured_settings = replace(audio_settings, MAX_AUDIO_SIZE=16)
+    configured_config = _limited(audio_config, max_size=16)
 
     response = _post(
-        configured_settings, speech_model(), f"{audio_dir.name}.wav", create_wav()
+        configured_config, speech_model(), f"{audio_dir.name}.wav", create_wav()
     )
 
     expected_status = 413
     assert response.status_code == expected_status, "oversized audio was accepted"
 
 
-def test_rejects_audio_over_the_size_limit_passed_to_create_app(
-    audio_dir: Path,
-) -> None:
-    configured_settings = Settings(
-        TEMP_DIR=str(audio_dir), ALLOW_UNAUTHENTICATED=True, MAX_AUDIO_SIZE=19
-    )
-    application = create_app(configured_settings)
-    application.state.transcription_engine.model_holder = loaded_model_holder(
-        speech_model()
-    )
-
-    response = TestClient(application).post(
-        "/transcribe", files={"file": ("interview-3.wav", create_wav(), "audio/wav")}
-    )
-
-    expected_status = 413
-    assert response.status_code == expected_status, "the passed size limit was ignored"
-
-
 def test_removes_the_partial_file_after_size_rejection(
-    audio_dir: Path, audio_settings: Settings
+    audio_dir: Path, audio_config: TranscriptionConfig
 ) -> None:
-    configured_settings = replace(audio_settings, MAX_AUDIO_SIZE=16)
-    _post(configured_settings, speech_model(), "big.wav", create_wav())
+    configured_config = _limited(audio_config, max_size=16)
+    _post(configured_config, speech_model(), "big.wav", create_wav())
 
     expected_empty: list[str] = []
     assert _leftovers(audio_dir) == expected_empty, "a partial upload stayed on disk"
@@ -263,13 +257,7 @@ def test_removes_the_temporary_file_after_timeout(audio_dir: Path) -> None:
 
 
 def test_answers_service_unavailable_without_loaded_model() -> None:
-    configured_settings = get_settings()
-    application = create_app(configured_settings)
-    application.state.transcription_engine.model_holder = ModelHolder(
-        configured_settings.transcription()
-    )
-
-    response = TestClient(application).post(
+    response = TestClient(app_with_router(router)).post(
         "/transcribe", files={"file": ("voice.wav", create_wav(), "audio/wav")}
     )
 
@@ -278,13 +266,7 @@ def test_answers_service_unavailable_without_loaded_model() -> None:
 
 
 def test_reports_model_not_ready_code_without_loaded_model() -> None:
-    configured_settings = get_settings()
-    application = create_app(configured_settings)
-    application.state.transcription_engine.model_holder = ModelHolder(
-        configured_settings.transcription()
-    )
-
-    response = TestClient(application).post(
+    response = TestClient(app_with_router(router)).post(
         "/transcribe", files={"file": ("memo.ogg", b"OggS\x00\x02", "audio/ogg")}
     )
 
@@ -293,12 +275,12 @@ def test_reports_model_not_ready_code_without_loaded_model() -> None:
 
 
 def test_reports_payload_too_large_code_for_oversized_audio(
-    audio_dir: Path, audio_settings: Settings
+    audio_dir: Path, audio_config: TranscriptionConfig
 ) -> None:
-    configured_settings = replace(audio_settings, MAX_AUDIO_SIZE=23)
+    configured_config = _limited(audio_config, max_size=23)
 
     response = _post(
-        configured_settings, speech_model(), f"{audio_dir.name}-big.wav", create_wav()
+        configured_config, speech_model(), f"{audio_dir.name}-big.wav", create_wav()
     )
 
     expected_code = "payload_too_large"
@@ -306,7 +288,7 @@ def test_reports_payload_too_large_code_for_oversized_audio(
 
 
 def test_hides_unexpected_failure_behind_internal_error(
-    monkeypatch: pytest.MonkeyPatch, audio_settings: Settings
+    monkeypatch: pytest.MonkeyPatch, audio_config: TranscriptionConfig
 ) -> None:
     transcribe = import_module("audiodoc.transcription_engine.http.router")
 
@@ -315,7 +297,7 @@ def test_hides_unexpected_failure_behind_internal_error(
 
     monkeypatch.setattr(transcribe, "transcribe_file", broken_transcription)
 
-    response = _post(audio_settings, speech_model(), "lecture-07.wav", create_wav())
+    response = _post(audio_config, speech_model(), "lecture-07.wav", create_wav())
 
     expected_body = {"detail": "Transcription failed", "code": "internal_error"}
     assert response.json() == expected_body, "an unexpected failure gave no code"
@@ -334,7 +316,7 @@ def test_busy_queue_asks_client_to_retry_later(busy_response: httpx2.Response) -
 
 
 def test_publishes_the_audio_upload_as_binary() -> None:
-    schema = create_app().openapi()["components"]["schemas"]
+    schema = app_with_router(router).openapi()["components"]["schemas"]
     body = schema["Body_transcribe_transcribe_post"]
     expected_format = "binary"
     assert body["properties"]["file"].get("format") == expected_format, (

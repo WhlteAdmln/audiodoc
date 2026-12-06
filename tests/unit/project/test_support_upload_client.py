@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.builders import create_wav
 from tests.support.server import LiveServer, fixture_live_server
+from tests.support.transcription_engine.builders import create_wav
 from tests.support.upload_client import upload_file
 
 __all__ = ["fixture_live_server"]

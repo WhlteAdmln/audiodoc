@@ -11,7 +11,7 @@ import pytest
 import audiodoc.transcription_engine.model as model_module
 from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.model import ModelHolder
-from tests.support.transcription_config import transcription_config
+from tests.support.transcription_engine.transcription_config import transcription_config
 
 
 def test_model_holder_reports_not_loaded_before_load(tmp_path: Path) -> None:

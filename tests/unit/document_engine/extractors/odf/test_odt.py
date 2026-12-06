@@ -7,8 +7,8 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odt import extract_odt
 from audiodoc.document_engine.text_budget import TextBudget
-from tests.support.builders import create_odt, create_odt_blocks
-from tests.support.odf_documents import load_document
+from tests.support.document_engine.builders import create_odt, create_odt_blocks
+from tests.support.document_engine.odf_documents import load_document
 
 
 def test_odt_extracts_headings_and_paragraphs() -> None:

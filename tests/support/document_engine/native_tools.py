@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""A fake native tool check that counts its runs and can hold them back."""
+"""Fake native tool checks and statuses for document engine tests."""
 
 import threading
+from types import SimpleNamespace
 
 from audiodoc.document_engine.diagnostics import NativeToolsStatus
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
@@ -31,3 +32,8 @@ class FakeNativeToolsCheck:
         self.thread_names.append(threading.current_thread().name)
         self.release.wait(RELEASE_WAIT_SECONDS)
         return self.status
+
+
+def no_native_tools() -> SimpleNamespace:
+    """Report that no OCR or DjVu tools are installed."""
+    return SimpleNamespace(tesseract=None, languages=(), djvulibre=False)

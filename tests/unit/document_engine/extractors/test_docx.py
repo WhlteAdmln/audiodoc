@@ -16,8 +16,8 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.docx import extract_docx
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
 from audiodoc.document_engine.text_budget import TextBudget
-from tests.support.builders import create_docx
-from tests.support.hostile_documents import with_external_entity
+from tests.support.document_engine.builders import create_docx
+from tests.support.document_engine.hostile_documents import with_external_entity
 
 
 def _replace_in_document_part(docx: bytes, old: bytes, new: bytes) -> bytes:

@@ -14,8 +14,8 @@ from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.pdf import extract_pdf
 from audiodoc.document_engine.limits import MAX_DOCUMENT_PAGES
 from audiodoc.document_engine.text_budget import StopReason, TextBudget
-from tests.support.builders import create_pdf
-from tests.support.pymupdf_documents import FakeDocument, FakePage
+from tests.support.document_engine.builders import create_pdf
+from tests.support.document_engine.pymupdf_documents import FakeDocument, FakePage
 
 
 @pytest.fixture(name="ocr_page")

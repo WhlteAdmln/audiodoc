@@ -25,15 +25,18 @@ from audiodoc.transcription_engine.errors import (
     TranscriptionTimeoutError,
 )
 from audiodoc.transcription_engine.model import ModelHolder
-from tests.support.builders import (
-    create_ocr_image,
+from tests.support.core.clock import FakeMonotonicClock
+from tests.support.transcription_engine.builders import (
     create_ogg_opus,
     create_silent_video,
+    create_still_image,
     create_wav,
 )
-from tests.support.clock import FakeMonotonicClock
-from tests.support.transcription_config import transcription_config
-from tests.support.whisper import FakeWhisperModel, loaded_model_holder
+from tests.support.transcription_engine.transcription_config import transcription_config
+from tests.support.transcription_engine.whisper import (
+    FakeWhisperModel,
+    loaded_model_holder,
+)
 
 
 def _test_queue(max_waiting: int = 4) -> WorkQueue:
@@ -259,7 +262,7 @@ def test_transcribe_file_asks_whisper_to_detect_the_language_for_auto(
         pytest.param(_empty_wav(), id="empty-wav"),
         pytest.param(b"not an audio container", id="corrupt-file"),
         pytest.param(_wrong_codec_wav(), id="wrong-codec"),
-        pytest.param(create_ocr_image(), id="image-without-audio"),
+        pytest.param(create_still_image(), id="image-without-audio"),
         pytest.param(create_silent_video(), id="video-without-audio"),
     ],
 )

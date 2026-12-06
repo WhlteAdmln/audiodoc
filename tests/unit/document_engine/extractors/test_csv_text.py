@@ -12,7 +12,7 @@ from audiodoc.document_engine.errors.documents import CsvFieldTooLargeError
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
 from audiodoc.document_engine.text_budget import TextBudget
-from tests.support.clock import FakeMonotonicClock
+from tests.support.core.clock import FakeMonotonicClock
 
 
 def _limited_context(limit: int) -> ExtractContext:
