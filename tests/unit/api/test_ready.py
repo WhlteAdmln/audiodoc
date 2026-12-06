@@ -330,4 +330,7 @@ def test_ready_skips_the_native_tool_check_when_documents_are_disabled(
 
     TestClient(application).get("/ready")
 
-    assert check.calls == 0, "the native tools of a disabled engine were checked"
+    expected_calls = 0
+    assert check.calls == expected_calls, (
+        "the native tools of a disabled engine were checked"
+    )

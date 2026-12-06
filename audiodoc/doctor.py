@@ -9,6 +9,7 @@ from audiodoc.config import (
     ENGINE_NAMES,
     TRANSCRIPTION_ENGINE,
     ConfigError,
+    Settings,
     key_names,
     load_engines,
     load_settings,
@@ -33,10 +34,7 @@ def collect_doctor_checks(
     the configuration check reports the list.
     """
     source = os.environ if environ is None else environ
-    try:
-        engines = load_engines(source)
-    except ConfigError:
-        engines = ENGINE_NAMES
+    engines = _enabled_engines(source)
     checks = [*collect_system_checks(source, key_names(engines))]
     if DOCUMENT_ENGINE in engines:
         checks.extend(native_checks(check_native_tools()))
@@ -53,10 +51,26 @@ def collect_doctor_checks(
         )
     else:
         if TRANSCRIPTION_ENGINE in engines:
-            model = configured_settings.transcription().model
-            if offline:
-                checks.append(check_whisper_model(model, offline=True))
-            else:
-                checks.append(check_whisper_model(model))
-            checks.append(check_cuda_device(model))
+            checks.extend(_whisper_checks(configured_settings, offline=offline))
     return tuple(checks)
+
+
+def _enabled_engines(source: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the enabled engines, or every engine when the list is invalid."""
+    try:
+        return load_engines(source)
+    except ConfigError:
+        return ENGINE_NAMES
+
+
+def _whisper_checks(
+    configured_settings: Settings, *, offline: bool
+) -> list[DiagnosticCheck]:
+    """Return the Whisper model and CUDA checks of the configured model."""
+    model = configured_settings.transcription().model
+    return [
+        check_whisper_model(model, offline=True)
+        if offline
+        else check_whisper_model(model),
+        check_cuda_device(model),
+    ]
