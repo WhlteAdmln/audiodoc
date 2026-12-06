@@ -8,6 +8,7 @@ from pydantic import BaseModel
 ErrorCode = Literal[
     "internal_error",
     "server_busy",
+    "engine_disabled",
     "document_rejected",
     "unsupported_format",
     "payload_too_large",

@@ -6,9 +6,15 @@ import sys
 
 from dotenv import dotenv_values
 
+from audiodoc.config import key_names, load_engines
 from audiodoc.core.keys import split_keys
 from audiodoc.env_readers import DEFAULT_HOST, get_home_dir
 from audiodoc.system_diagnostics import IPV6_HOST_MARKER, binds_all_interfaces
+
+_KEY_LABELS = {
+    "AUDIODOC_AUDIO_KEY": "Audio key",
+    "AUDIODOC_DOCUMENT_KEY": "Document key",
+}
 
 
 def handle_pair_command(
@@ -33,10 +39,13 @@ def _build_pair_configuration(url: str | None) -> str:
         raise FileNotFoundError(message)
 
     values = dotenv_values(env_path)
-    audio_keys = split_keys(values.get("AUDIODOC_AUDIO_KEY") or "")
-    document_keys = split_keys(values.get("AUDIODOC_DOCUMENT_KEY") or "")
-    if not audio_keys or not document_keys:
-        message = "Both API keys must be set in the audiodoc .env file."
+    engines = load_engines({name: value or "" for name, value in values.items()})
+    keys = {name: split_keys(values.get(name) or "") for name in key_names(engines)}
+    missing = [name for name, found in keys.items() if not found]
+    if missing:
+        message = (
+            "Missing API keys in the audiodoc .env file: " + ", ".join(missing) + "."
+        )
         raise ValueError(message)
 
     base_url = url
@@ -45,10 +54,8 @@ def _build_pair_configuration(url: str | None) -> str:
         port = values.get("AUDIODOC_PORT") or "8000"
         base_url = f"http://{host}:{port}"
 
-    return (
-        f"Base URL: {base_url}\n"
-        f"Audio key: {audio_keys[-1]}\n"
-        f"Document key: {document_keys[-1]}\n"
+    return f"Base URL: {base_url}\n" + "".join(
+        f"{_KEY_LABELS[name]}: {found[-1]}\n" for name, found in keys.items()
     )
 
 

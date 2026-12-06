@@ -156,7 +156,7 @@ chmod 600 .env
 
 For the dedicated system-service layout, use the ownership and file modes in [Production deployment](#production-deployment) (`root:audiodoc`, mode `640`). The application sets `umask(077)` and creates its configured temp directory with restrictive permissions. The temp directory should be writable only by the service account (`chmod 700`).
 
-Keep `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` different, long, and random. Do not enable `ALLOW_UNAUTHENTICATED` on a server. Configuration names, defaults, and examples are listed in [the configuration reference](configuration.md).
+Keep `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` different, long, and random. A host that needs only one engine sets `AUDIODOC_ENGINES` to `transcription` or `document`: the other engine does not start, its key is not required, and `audiodoc doctor` skips its checks, so a document-only host needs no Whisper model and a transcription-only host needs no Tesseract or DjVuLibre. Do not enable `ALLOW_UNAUTHENTICATED` on a server. Configuration names, defaults, and examples are listed in [the configuration reference](configuration.md).
 
 ## 3. Whisper model and offline startup
 
@@ -216,7 +216,7 @@ curl -i http://127.0.0.1:8000/health
 curl -i http://127.0.0.1:8000/ready
 ```
 
-The application loads the Whisper model during startup, before it accepts requests; if the model cannot be loaded, the startup fails. A readiness failure for OCR or DJVU usually means a system package or language-data package is missing. Keep `/docs` and `/openapi.json` disabled in production unless there is a specific operational reason to expose them (`ENABLE_DOCS=false` by default).
+The application loads the Whisper model during startup, before it accepts requests; if the model cannot be loaded, the startup fails. With the transcription engine disabled no model is loaded, and `/health` and `/ready` leave out the fields of a disabled engine. A readiness failure for OCR or DJVU usually means a system package or language-data package is missing. Keep `/docs` and `/openapi.json` disabled in production unless there is a specific operational reason to expose them (`ENABLE_DOCS=false` by default).
 
 ## 6. Logs and request tracing
 
@@ -241,7 +241,7 @@ The service accepts `X-Request-ID` and includes the request identifier in its lo
 | DJVU extraction fails | Install DjVuLibre and verify `djvused` and `ddjvu` are available on `PATH`. |
 | Requests return `401` | Check that the endpoint uses the correct key: audio key for `/transcribe`, document key for `/process-document`. `/health` and `/ready` require no key. |
 | Requests return `413` | Check the endpoint's configured upload limit and the reverse proxy's body-size limit. |
-| Requests return `503` | The bounded work queue is full (`server_busy`), or a document needs a system tool (Tesseract or DjVuLibre) that is missing (`dependency_missing`); `/ready` shows missing tools. For `server_busy`, inspect logs and retry after the advertised `Retry-After` interval; `dependency_missing` has no `Retry-After`, and a retry fails until the tool is installed. |
+| Requests return `503` | The engine of the endpoint is disabled by `AUDIODOC_ENGINES` (`engine_disabled`), the bounded work queue is full (`server_busy`), or a document needs a system tool (Tesseract or DjVuLibre) that is missing (`dependency_missing`); `/ready` shows missing tools. For `server_busy`, inspect logs and retry after the advertised `Retry-After` interval; `engine_disabled` and `dependency_missing` have no `Retry-After`, and a retry fails until the engine is enabled or the tool is installed. |
 | Requests time out | Check CPU/GPU contention, queue wait, OCR input size, and client/proxy deadlines before increasing limits. |
 
 ## 8. Dependency maintenance

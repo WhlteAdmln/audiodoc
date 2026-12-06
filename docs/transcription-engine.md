@@ -46,7 +46,7 @@ The engine raises subclasses of `AppError` (`audiodoc/core/errors.py`); the erro
 | `ModelNotReadyError` | `model_not_ready` | 503 |
 | `TranscriptionTimeoutError` | `transcription_timeout` | 504 |
 
-The kernel adds `unauthorized`, `server_busy`, `payload_too_large`, `invalid_request` and `internal_error`; [HTTP API](api.md#machine-readable-error-codes) describes every code.
+The kernel adds `unauthorized`, `server_busy`, `engine_disabled`, `payload_too_large`, `invalid_request` and `internal_error`; [HTTP API](api.md#machine-readable-error-codes) describes every code.
 
 ## Limits
 

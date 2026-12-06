@@ -983,3 +983,17 @@ def test_rejects_audio_over_the_size_limit_passed_to_create_app(
 
     expected_status = 413
     assert response.status_code == expected_status, "the passed size limit was ignored"
+
+
+def test_skips_a_disabled_transcription_engine_during_startup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[object] = []
+    _patch_startup(monkeypatch, tmp_path)
+    monkeypatch.setattr(engine_module, "ensure_temp_dir", calls.append)
+    monkeypatch.setattr(model_module, "_build_model", calls.append)
+    application = main_module.create_app(Settings(AUDIODOC_ENGINES=("document",)))
+    with TestClient(application):
+        pass
+    expected_empty: list[object] = []
+    assert calls == expected_empty, "a disabled transcription engine started"

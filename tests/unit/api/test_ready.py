@@ -284,3 +284,50 @@ def test_ready_answers_service_unavailable_when_the_check_is_late(
     )
     expected = (503, "diagnostics_timeout", "30")
     assert actual == expected, "a late native tool check did not answer 503"
+
+
+def test_ready_omits_the_model_when_transcription_is_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        native_tools_module,
+        "check_native_tools",
+        lambda: diagnostics_module.NativeToolsStatus(
+            "/opt/bin/tesseract",
+            ("deu",),
+            DjvuTools("/opt/bin/djvused", "/opt/bin/ddjvu"),
+        ),
+    )
+    application = app_with_router(ready_module.router)
+    application.state.transcription_engine = None
+
+    response = TestClient(application).get("/ready")
+
+    expected = {"tesseract": True, "languages": ["deu"], "djvulibre": True}
+    assert response.json() == expected, "ready reported a disabled model"
+
+
+def test_ready_omits_the_native_tools_when_documents_are_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(native_tools_module, "check_native_tools", no_native_tools)
+    application = app_with_router(ready_module.router)
+    application.state.document_engine = None
+
+    response = TestClient(application).get("/ready")
+
+    expected = {"model_loaded": False}
+    assert response.json() == expected, "ready reported disabled document tools"
+
+
+def test_ready_skips_the_native_tool_check_when_documents_are_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    check = FakeNativeToolsCheck(("fra",))
+    monkeypatch.setattr(native_tools_module, "check_native_tools", check)
+    application = app_with_router(ready_module.router)
+    application.state.document_engine = None
+
+    TestClient(application).get("/ready")
+
+    assert check.calls == 0, "the native tools of a disabled engine were checked"

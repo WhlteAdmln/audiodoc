@@ -17,6 +17,7 @@ Clients should use `code` for programmatic handling and may continue to display 
 | Code | Status | Endpoint | Meaning |
 | --- | ---: | --- | --- |
 | `internal_error` | 500 | Any endpoint, `/health` and `/ready` included | Unexpected internal failure |
+| `engine_disabled` | 503 | Both processing endpoints | The engine behind the endpoint is disabled on this server by `AUDIODOC_ENGINES`; the request is answered before its key is checked or its body is read, and no `Retry-After` is returned |
 | `server_busy` | 503 | Both processing endpoints | The bounded work queue is full, or as many requests as it holds are already in flight; `Retry-After: 30` is returned |
 | `document_rejected` | 400 | `/process-document` | The document cannot be processed |
 | `unsupported_format` | 400 | `/process-document` | The format is not supported |
@@ -46,7 +47,7 @@ Example response:
 {"status":"ok","model":"small","loaded":true}
 ```
 
-This endpoint does not check Tesseract or DjVuLibre. Use `/ready` for that diagnostic. The model name stays in the unauthenticated response on purpose: the installer, CI and orchestrators read it without a key, so keep the service on the private network.
+When the transcription engine is disabled, the response has only `status`. This endpoint does not check Tesseract or DjVuLibre. Use `/ready` for that diagnostic. The model name stays in the unauthenticated response on purpose: the installer, CI and orchestrators read it without a key, so keep the service on the private network.
 
 ## `GET /ready`
 
@@ -58,7 +59,7 @@ Example response (actual booleans/languages depend on the host):
 {"tesseract":true,"languages":["eng","osd","rus"],"djvulibre":true,"model_loaded":true}
 ```
 
-An absent tool or language is reported as a diagnostic value; the endpoint does not install packages. The response reveals the installed OCR languages and native tools on purpose, so keep the endpoint on the private network like the rest of the API.
+When the transcription engine is disabled, `model_loaded` is left out; when the document engine is disabled, `tesseract`, `languages` and `djvulibre` are left out and the native tool check does not run. An absent tool or language is reported as a diagnostic value; the endpoint does not install packages. The response reveals the installed OCR languages and native tools on purpose, so keep the endpoint on the private network like the rest of the API.
 
 The native tool check runs in its own thread, at most one at a time, and its result is reused until 30 seconds have passed since the check started, so frequent `/ready` requests do not start `tesseract --list-langs` again and do not take threads from transcription and document work. A request waits for the check at most 10 seconds; after that it gets `503` with the code `diagnostics_timeout` and `Retry-After: 30`, and the next request reuses the same check when it finishes.
 
@@ -89,7 +90,7 @@ Response `200`:
 | 401 | Missing or invalid audio key (`unauthorized`); the request body is not read |
 | 413 | Upload or request body exceeds `MAX_AUDIO_SIZE` or the request-size limit (`payload_too_large`) |
 | 422 | The multipart form has no `file` field (`invalid_request`) |
-| 503 | Whisper model is not loaded (`model_not_ready`) or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
+| 503 | The transcription engine is disabled (`engine_disabled`), the Whisper model is not loaded (`model_not_ready`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
 | 504 | Transcription deadline elapsed (`transcription_timeout`) |
 | 500 | Unexpected internal failure (`internal_error`); implementation details are not returned |
 
@@ -130,7 +131,7 @@ Response `200`:
 | 401 | Missing or invalid document key (`unauthorized`); the request body is not read |
 | 413 | Document processing payload or request body exceeds its configured limit, or extraction exceeds the memory cap of its child process (`payload_too_large`) |
 | 422 | The multipart form has no `file` field or an invalid `max_characters` (`invalid_request`) |
-| 503 | A required native dependency is missing (`dependency_missing`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
+| 503 | The document engine is disabled (`engine_disabled`), a required native dependency is missing (`dependency_missing`), or the bounded work queue is full (`server_busy`; `Retry-After: 30`) |
 | 504 | The fixed 180-second document deadline elapsed and the extraction process was stopped, or the OCR of one page or one DjVuLibre command exceeded its own 60-second limit (`processing_timeout`) |
 | 500 | Unexpected internal failure (`internal_error`); implementation details are not returned |
 

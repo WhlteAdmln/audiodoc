@@ -102,8 +102,9 @@ async def _transcribe_upload(
         503: {
             "model": ErrorResponse,
             "description": (
-                "The model is not ready (model_not_ready), or the work queue "
-                "is full (server_busy)."
+                "The engine is disabled on this server (engine_disabled), the "
+                "model is not ready (model_not_ready), or the work queue is full "
+                "(server_busy)."
             ),
             "headers": {
                 "Retry-After": {

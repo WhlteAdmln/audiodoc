@@ -114,3 +114,61 @@ def test_pair_rejects_a_key_list_without_keys(
 
     expected_code = 2
     assert exit_info.value.code == expected_code, "pair must reject an empty key list"
+
+
+def test_pair_prints_only_the_keys_of_the_enabled_engines(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "document-only-home"
+    home.mkdir()
+    env_text = "AUDIODOC_ENGINES=document\nAUDIODOC_DOCUMENT_KEY=doc-solo-Vb6\n"
+    (home / ".env").write_text(env_text, encoding="utf-8")
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+
+    cli.main(["pair", "--url", "http://10.8.0.4:8100"])
+
+    expected = ["Base URL: http://10.8.0.4:8100", "Document key: doc-solo-Vb6"]
+    assert capsys.readouterr().out.splitlines() == expected, (
+        "pair printed the key of a disabled engine"
+    )
+
+
+def test_pair_names_the_missing_key_of_the_enabled_engine(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "audio-only-home"
+    home.mkdir()
+    env_text = "AUDIODOC_ENGINES=transcription\nAUDIODOC_DOCUMENT_KEY=doc-idle-Mn2\n"
+    (home / ".env").write_text(env_text, encoding="utf-8")
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+
+    with pytest.raises(SystemExit):
+        cli.main(["pair"])
+
+    expected = "Missing API keys in the audiodoc .env file: AUDIODOC_AUDIO_KEY."
+    assert expected in capsys.readouterr().err, "pair did not name the missing key"
+
+
+def test_pair_rejects_an_unknown_engine(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "video-home"
+    home.mkdir()
+    env_text = (
+        "AUDIODOC_ENGINES=video\n"
+        "AUDIODOC_AUDIO_KEY=audio-cam-Tz1\n"
+        "AUDIODOC_DOCUMENT_KEY=doc-cam-Hy4\n"
+    )
+    (home / ".env").write_text(env_text, encoding="utf-8")
+    monkeypatch.setenv("AUDIODOC_HOME", str(home))
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["pair"])
+
+    expected_code = 2
+    assert exit_info.value.code == expected_code, "pair accepted an unknown engine"

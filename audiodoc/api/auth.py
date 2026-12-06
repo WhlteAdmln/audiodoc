@@ -1,7 +1,9 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Fail-closed startup validation of the API keys."""
 
-from audiodoc.config import Settings
+from itertools import combinations
+
+from audiodoc.config import Settings, key_names
 from audiodoc.core.keys import split_keys
 
 MIN_KEY_LENGTH = 16
@@ -19,13 +21,13 @@ class _SharedAPIKeyError(RuntimeError):
 
 
 def check_security_settings(settings: Settings) -> None:
-    """Fail closed when API keys are absent, short or shared between APIs."""
+    """Fail closed when the keys of the enabled engines are absent, short or shared."""
     missing: list[str] = []
     non_ascii: list[str] = []
     configured_keys: dict[str, set[str]] = {}
-    key_names = ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY")
+    names = key_names(settings.AUDIODOC_ENGINES)
 
-    for name in key_names:
+    for name in names:
         value: str = getattr(settings, name)
         configured = set(split_keys(value))
         configured_keys[name] = configured
@@ -49,12 +51,14 @@ def check_security_settings(settings: Settings) -> None:
             + ". Replace them with keys made of ASCII characters only."
         )
 
-    if configured_keys["AUDIODOC_AUDIO_KEY"] & configured_keys["AUDIODOC_DOCUMENT_KEY"]:
+    if any(
+        first & second for first, second in combinations(configured_keys.values(), 2)
+    ):
         raise _SharedAPIKeyError
 
     short = [
         name
-        for name in key_names
+        for name in names
         if any(len(key) < MIN_KEY_LENGTH for key in configured_keys[name])
     ]
     if short:

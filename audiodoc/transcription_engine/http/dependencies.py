@@ -5,15 +5,29 @@ from typing import cast
 
 from fastapi import Request
 
+from audiodoc.core.errors import EngineDisabledError
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder
 
 
+def find_engine(request: Request) -> TranscriptionEngine | None:
+    """Return the transcription engine of the application, or None when disabled."""
+    return cast("TranscriptionEngine | None", request.app.state.transcription_engine)
+
+
 def get_engine(request: Request) -> TranscriptionEngine:
-    """Return the transcription engine owned by the request application."""
-    return cast("TranscriptionEngine", request.app.state.transcription_engine)
+    """Return the transcription engine of the application or reject a disabled one.
+
+    Raises:
+        EngineDisabledError: If the application does not run the engine.
+
+    """
+    engine = find_engine(request)
+    if engine is None:
+        raise EngineDisabledError
+    return engine
 
 
 def get_config(request: Request) -> TranscriptionConfig:

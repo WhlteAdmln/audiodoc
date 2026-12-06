@@ -8,11 +8,13 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Added
 
+- [#379](https://github.com/WhlteAdmln/audiodoc/issues/379) `AUDIODOC_ENGINES` chooses which engines run; a disabled engine does not start, needs no key, is skipped by `audiodoc doctor` and answers `503` with the new code `engine_disabled`.
 - [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The transcription and document engine documents describe each engine as a unit that can move into its own project, and import-linter forbids each engine the third-party libraries of the other.
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `make test-transcription-engine` and `make test-document-engine` run the tests of one engine alone, and the CI test job runs both.
 
 ### Changed
 
+- [#379](https://github.com/WhlteAdmln/audiodoc/issues/379) `audiodoc doctor` reports invalid settings as the `Configuration` check and lists the present API keys, and `audiodoc pair` names the missing keys.
 - [#381](https://github.com/WhlteAdmln/audiodoc/issues/381) The deadline, the work queue, the base errors, the generic messages, the diagnostic check type and API key splitting move into the engine-neutral kernel `audiodoc.core`.
 - [#382](https://github.com/WhlteAdmln/audiodoc/issues/382) The text budget, the isolated call, the limited subprocess runner, safe logging and the document errors and messages move into `audiodoc.document_engine`.
 - [#383](https://github.com/WhlteAdmln/audiodoc/issues/383) The transcription package becomes `audiodoc.transcription_engine` with its own errors and messages, and `audiodoc.errors` is removed.
