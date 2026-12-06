@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pytest
 
+from audiodoc.transcription_engine.model_revisions import MODEL_REVISIONS
 from tests.support.release_server import (
     LocalRelease,
     checksum_line,
@@ -78,6 +80,15 @@ def _run_installer(
         env=environment,
         timeout=600 if UPGRADE_FLAG in arguments else 60,
     )
+
+
+def _installer_models() -> set[str]:
+    branch = re.search(
+        r'case "\$MODEL" in\n(.*?)\)\n',
+        INSTALLER.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    return set(re.findall(r"[^\s|\\]+", branch.group(1))) if branch else set()
 
 
 def _rejection(
@@ -186,6 +197,13 @@ def test_installer_help_lists_every_option(user_home: Path) -> None:
     missing = [option for option in options if option not in result.stdout]
     expected: tuple[int, list[str]] = (0, [])
     assert (result.returncode, missing) == expected, "help must list every option"
+
+
+def test_installer_accepts_the_whisper_models_of_the_cli() -> None:
+    models = _installer_models()
+
+    expected = set(MODEL_REVISIONS)
+    assert models == expected, "install.sh accepts other Whisper models than the CLI"
 
 
 @pytest.mark.parametrize(

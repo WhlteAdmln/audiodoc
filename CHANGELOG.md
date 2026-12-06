@@ -10,6 +10,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 - [#379](https://github.com/WhlteAdmln/audiodoc/issues/379) `AUDIODOC_ENGINES` chooses which engines run; a disabled engine does not start, needs no key, is skipped by `audiodoc doctor` and answers `503` with the new code `engine_disabled`.
 - [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The transcription and document engine documents describe each engine as a unit that can move into its own project, and import-linter forbids each engine the third-party libraries of the other.
+- [#378](https://github.com/WhlteAdmln/audiodoc/issues/378) A test checks that `install.sh` accepts the same Whisper models as `audiodoc init` and `audiodoc model download`.
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `make test-transcription-engine` and `make test-document-engine` run the tests of one engine alone, and the CI test job runs both.
 
 ### Changed
