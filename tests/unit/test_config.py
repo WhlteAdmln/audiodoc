@@ -1,7 +1,9 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Environment readers and application settings validation."""
 
+import multiprocessing
 import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import FrozenInstanceError, is_dataclass
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from audiodoc.transcription_engine.config import (
     TranscriptionConfig,
     TranscriptionLimits,
 )
+from tests.support.config_import import loaded_extractor_libraries
 from tests.support.settings_cache import fixture_fresh_settings_cache
 
 __all__ = ["fixture_fresh_settings_cache"]
@@ -742,3 +745,13 @@ def test_key_names_lists_the_keys_of_the_given_engines(
     names = key_names(engines)
 
     assert names == expected, f"the key names of {engines} are wrong"
+
+
+def test_importing_the_config_leaves_the_extractor_libraries_unloaded() -> None:
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=context) as pool:
+        loaded = pool.submit(loaded_extractor_libraries).result(timeout=60)
+    expected_empty: list[str] = []
+    assert loaded == expected_empty, (
+        "importing audiodoc.config loaded extractor libraries"
+    )

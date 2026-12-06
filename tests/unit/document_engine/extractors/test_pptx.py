@@ -9,9 +9,9 @@ from pptx import Presentation
 from pptx.util import Emu
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine import process_document_sync
 from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.extractors.pptx import extract_pptx
+from audiodoc.document_engine.pipeline import process_document_sync
 from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.document_engine.builders import create_pptx
 from tests.support.document_engine.hostile_documents import with_external_entity
