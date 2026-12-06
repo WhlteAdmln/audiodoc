@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from audiodoc.document_engine.extractors.pdf import extract_pdf
-from tests.support.builders import create_scanned_pdf
+from tests.support.document_engine.builders import create_scanned_pdf
 
 if TYPE_CHECKING:
-    from tests.support.tesseract import PytesseractModule
+    from tests.support.document_engine.tesseract import PytesseractModule
 
 pytestmark = pytest.mark.integration
 

@@ -12,7 +12,7 @@ import pytest
 
 from audiodoc.transcription_engine import model as model_module
 from audiodoc.transcription_engine.model import ModelHolder
-from tests.support.transcription_config import transcription_config
+from tests.support.transcription_engine.transcription_config import transcription_config
 
 
 class FakeWhisperModel:
@@ -96,8 +96,3 @@ def overlong_model() -> SimpleNamespace:
         return segments(), SimpleNamespace(language="ru", duration=9999)
 
     return SimpleNamespace(transcribe=transcribe)
-
-
-def no_native_tools() -> SimpleNamespace:
-    """Report that no OCR or DjVu tools are installed."""
-    return SimpleNamespace(tesseract=None, languages=(), djvulibre=False)

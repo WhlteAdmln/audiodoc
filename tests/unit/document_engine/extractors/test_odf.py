@@ -12,9 +12,9 @@ from odf.text import P
 
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.odf import extract_odf
-from tests.support.builders import create_ocr_image, create_odt
-from tests.support.hostile_documents import with_external_entity
-from tests.support.odf_documents import replace_member
+from tests.support.document_engine.builders import create_ocr_image, create_odt
+from tests.support.document_engine.hostile_documents import with_external_entity
+from tests.support.document_engine.odf_documents import replace_member
 
 
 def test_unknown_odf_type_returns_empty_text() -> None:

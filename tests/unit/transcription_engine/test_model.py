@@ -11,7 +11,7 @@ import pytest
 
 import audiodoc.transcription_engine.model as model_module
 from audiodoc.transcription_engine.config import ModelConfig
-from tests.support.transcription_config import transcription_config
+from tests.support.transcription_engine.transcription_config import transcription_config
 
 
 @pytest.fixture(name="factory_options")

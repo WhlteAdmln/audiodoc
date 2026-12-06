@@ -12,7 +12,7 @@ from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.ocr import preprocessing as preprocessing_module
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from tests.support.tesseract import FakeTesseract
+from tests.support.document_engine.tesseract import FakeTesseract
 
 _EXIF_ORIENTATION = 0x0112
 _ROTATED_90_CLOCKWISE = 6

@@ -9,14 +9,15 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from audiodoc.main import create_app
-from tests.support.api_app import app_with_router, closed_queue
+from audiodoc.document_engine.http.router import router
+from tests.support.core.work_queues import closed_queue
+from tests.support.document_engine.api_app import app_with_router
 
 
 @pytest.fixture(name="client")
 def fixture_client() -> TestClient:
-    """Create a test client for a fresh application."""
-    return TestClient(create_app())
+    """Create a test client for an app with a fresh document engine."""
+    return TestClient(app_with_router(router))
 
 
 class _UnexpectedUploadReadError(AssertionError):
@@ -36,9 +37,7 @@ def fixture_busy_response(monkeypatch: pytest.MonkeyPatch) -> httpx2.Response:
         raise _UnexpectedUploadReadError
 
     monkeypatch.setattr(documents, "read_upload_limited", unexpected_read)
-    client = TestClient(
-        app_with_router(documents.router, document_queue=closed_queue())
-    )
+    client = TestClient(app_with_router(documents.router, queue=closed_queue()))
     return client.post(
         "/process-document",
         files={"file": ("note.txt", b"document", "text/plain")},
@@ -193,7 +192,7 @@ def test_busy_queue_asks_client_to_retry_later(busy_response: httpx2.Response) -
 
 
 def test_publishes_the_document_upload_as_binary() -> None:
-    schema = create_app().openapi()["components"]["schemas"]
+    schema = app_with_router(router).openapi()["components"]["schemas"]
     body = schema["Body_process_document_endpoint_process_document_post"]
     expected_format = "binary"
     assert body["properties"]["file"].get("format") == expected_format, (

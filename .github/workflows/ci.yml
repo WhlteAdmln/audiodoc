@@ -78,6 +78,9 @@ jobs:
         run: python -m pip check
       - name: Run unit tests with coverage (skips are failures)
         run: make test-no-skips
+      - name: Run the tests of each engine alone
+        if: matrix.python-version == '3.12'
+        run: make test-transcription-engine test-document-engine
       - name: Write coverage summary
         if: matrix.python-version == '3.12'
         run: python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@ import pytest
 from starlette.types import ASGIApp, Message
 
 from audiodoc.api.middleware import BodySizeLimitMiddleware
-from tests.support.asgi import (
+from tests.support.core.asgi import (
     BodyReadingApp,
     EarlyResponseApp,
     ErrorSwallowingApp,

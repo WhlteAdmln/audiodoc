@@ -11,7 +11,7 @@ from pytesseract import TesseractError
 from audiodoc.document_engine.errors.documents import DependencyMissingError
 from audiodoc.document_engine.ocr.tesseract import ensure_ready, pytesseract
 from audiodoc.document_engine.subprocess_runner import SubprocessTimeoutError
-from tests.support.tesseract import FakeTesseract
+from tests.support.document_engine.tesseract import FakeTesseract
 
 
 @pytest.fixture(name="tesseract")

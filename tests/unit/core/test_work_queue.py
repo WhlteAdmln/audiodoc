@@ -7,7 +7,7 @@ import pytest
 
 from audiodoc.core.errors import ServerBusyError
 from audiodoc.core.work_queue import QueueFullError, WorkQueue
-from tests.support.work_queues import QueueCapacity, measure_capacity
+from tests.support.core.work_queues import QueueCapacity, measure_capacity
 
 
 async def _hold(queue: WorkQueue, release: asyncio.Event) -> None:

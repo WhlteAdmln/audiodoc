@@ -16,8 +16,8 @@ from audiodoc.document_engine.errors.documents import (
 from audiodoc.document_engine.ocr import recognize as recognize_module
 from audiodoc.document_engine.ocr.recognize import recognize_pages
 from audiodoc.document_engine.ocr.tesseract import ensure_ready
-from tests.support.pil_images import OversizedImage, multi_page_tiff
-from tests.support.tesseract import FakeTesseract
+from tests.support.document_engine.pil_images import OversizedImage, multi_page_tiff
+from tests.support.document_engine.tesseract import FakeTesseract
 
 
 @pytest.fixture(name="tesseract")

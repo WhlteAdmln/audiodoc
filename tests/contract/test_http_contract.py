@@ -14,7 +14,10 @@ from jsonschema.validators import validator_for
 
 from audiodoc.main import create_app
 from scripts.export_openapi import render_openapi
-from tests.support.whisper import FakeWhisperModel, loaded_model_holder
+from tests.support.transcription_engine.whisper import (
+    FakeWhisperModel,
+    loaded_model_holder,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "audiodoc_responses.json"

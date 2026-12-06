@@ -27,13 +27,18 @@ from audiodoc.document_engine import native_tools as native_tools_module
 from audiodoc.document_engine.limits import MAX_CONCURRENT_DOCUMENTS
 from audiodoc.transcription_engine import engine as engine_module
 from audiodoc.transcription_engine.model import ModelHolder
-from tests.support.builders import create_wav
+from tests.support.core.work_queues import QueueCapacity, measure_capacity
+from tests.support.document_engine.native_tools import no_native_tools
 from tests.support.import_safety import check_import_safety
 from tests.support.server import LiveServer, LiveServerOptions, fixture_live_server
 from tests.support.spooled_files import TrackedSpooledTemporaryFile
+from tests.support.transcription_engine.builders import create_wav
+from tests.support.transcription_engine.whisper import (
+    loaded_model_holder,
+    silent_model,
+    speech_model,
+)
 from tests.support.upload_client import upload_file
-from tests.support.whisper import loaded_model_holder, no_native_tools, silent_model
-from tests.support.work_queues import QueueCapacity, measure_capacity
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterable
@@ -959,3 +964,22 @@ def test_imports_main_without_side_effects(
     assert process.exitcode == expected_exit_code, (
         "importing audiodoc.main had side effects or timed out"
     )
+
+
+def test_rejects_audio_over_the_size_limit_passed_to_create_app(
+    tmp_path: Path,
+) -> None:
+    configured_settings = Settings(
+        TEMP_DIR=str(tmp_path), ALLOW_UNAUTHENTICATED=True, MAX_AUDIO_SIZE=19
+    )
+    application = main_module.create_app(configured_settings)
+    application.state.transcription_engine.model_holder = loaded_model_holder(
+        speech_model()
+    )
+
+    response = TestClient(application).post(
+        "/transcribe", files={"file": ("interview-3.wav", create_wav(), "audio/wav")}
+    )
+
+    expected_status = 413
+    assert response.status_code == expected_status, "the passed size limit was ignored"

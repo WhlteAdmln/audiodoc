@@ -11,9 +11,9 @@ import pytest
 
 from audiodoc.transcription_engine import model as model_module
 from audiodoc.transcription_engine.engine import TranscriptionEngine
-from tests.support.transcription_config import transcription_config
-from tests.support.whisper import silent_model
-from tests.support.work_queues import QueueCapacity, measure_capacity
+from tests.support.core.work_queues import QueueCapacity, measure_capacity
+from tests.support.transcription_engine.transcription_config import transcription_config
+from tests.support.transcription_engine.whisper import silent_model
 
 
 def test_sizes_the_work_queue_from_the_limits(tmp_path: Path) -> None:

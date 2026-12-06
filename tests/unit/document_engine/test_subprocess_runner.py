@@ -16,7 +16,7 @@ from audiodoc.document_engine.subprocess_runner import (
     SubprocessTimeoutError,
     run_limited,
 )
-from tests.support.processes import wait_until_gone
+from tests.support.document_engine.processes import wait_until_gone
 
 if TYPE_CHECKING:
     from pathlib import Path

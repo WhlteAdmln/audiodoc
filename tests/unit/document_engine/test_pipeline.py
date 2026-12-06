@@ -8,7 +8,7 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
-from typing import IO, TYPE_CHECKING, Never
+from typing import IO, Never
 
 import aiohttp
 import pymupdf
@@ -31,7 +31,7 @@ from audiodoc.document_engine.errors.documents import (
 from audiodoc.document_engine.extractors import pdf as pdf_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.document_engine.guards import zip_archive as zip_guard
-from tests.support.builders import (
+from tests.support.document_engine.builders import (
     create_docx,
     create_docx_with_embedded_workbook,
     create_epub,
@@ -44,9 +44,9 @@ from tests.support.builders import (
     create_pptx,
     create_xlsx,
 )
-from tests.support.document_payloads import RecordingPayload
-from tests.support.extractor_matrix import MATRIX, Builder
-from tests.support.hostile_documents import (
+from tests.support.document_engine.document_payloads import RecordingPayload
+from tests.support.document_engine.extractor_matrix import MATRIX, Builder
+from tests.support.document_engine.hostile_documents import (
     ZipEntry,
     billion_laughs_payload,
     lie_about_declared_size,
@@ -54,14 +54,11 @@ from tests.support.hostile_documents import (
     make_symlink_entry,
     write_zip,
 )
-from tests.support.pymupdf_documents import FakeDocument, HugePdfPage
-from tests.support.server import fixture_live_server
-from tests.support.zip_archives import relabeled_zip
+from tests.support.document_engine.pymupdf_documents import FakeDocument, HugePdfPage
+from tests.support.document_engine.server import fixture_document_url
+from tests.support.document_engine.zip_archives import relabeled_zip
 
-__all__ = ["fixture_live_server"]
-
-if TYPE_CHECKING:
-    from tests.support.server import LiveServer
+__all__ = ["fixture_document_url"]
 
 
 def _limited_zip(
@@ -147,7 +144,7 @@ def _track_upload_files(
 
 
 async def _post_document(
-    server: LiveServer,
+    url: str,
     data: bytes,
     filename: str,
 ) -> tuple[int, dict[str, object]]:
@@ -161,9 +158,8 @@ async def _post_document(
     async with (
         aiohttp.ClientSession() as session,
         session.post(
-            f"{server.base_url}/process-document",
+            f"{url}/process-document",
             data=form,
-            headers={"Authorization": f"Bearer {server.document_api_key}"},
         ) as response,
     ):
         payload = await response.json()
@@ -475,22 +471,23 @@ def _prepare_djvu(
 @pytest.mark.parametrize("attack", ZIP_ATTACKS)
 async def test_rejects_zip_abuse_cleanly_and_removes_upload(
     attack: str,
-    live_server: LiveServer,
+    document_url: str,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(
         pipeline_module,
         "detect_format",
         lambda _data, _filename: "docx",
     )
-    opened = _track_upload_files(monkeypatch, live_server.temp_dir)
+    opened = _track_upload_files(monkeypatch, tmp_path)
     status, payload = await _post_document(
-        live_server,
+        document_url,
         _make_zip(attack, monkeypatch),
         "malicious.docx",
     )
 
-    outcome = (status, payload, _upload_state(opened, live_server.temp_dir))
+    outcome = (status, payload, _upload_state(opened, tmp_path))
     expected = _clean_rejection("Документ содержит повреждённый или недопустимый архив")
     assert outcome == expected, f"the {attack} archive was not rejected cleanly"
 
@@ -499,18 +496,19 @@ async def test_rejects_zip_abuse_cleanly_and_removes_upload(
 @pytest.mark.parametrize("payload", XML_ATTACKS, ids=["billion_laughs", "xxe"])
 async def test_rejects_xml_entity_attacks_cleanly_and_removes_upload(
     payload: bytes,
-    live_server: LiveServer,
+    document_url: str,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(
         pipeline_module,
         "detect_format",
         lambda _data, _filename: "xml",
     )
-    opened = _track_upload_files(monkeypatch, live_server.temp_dir)
-    status, result = await _post_document(live_server, payload, "attack.xml")
+    opened = _track_upload_files(monkeypatch, tmp_path)
+    status, result = await _post_document(document_url, payload, "attack.xml")
 
-    outcome = (status, result, _upload_state(opened, live_server.temp_dir))
+    outcome = (status, result, _upload_state(opened, tmp_path))
     expected = _clean_rejection("XML содержит запрещённые конструкции")
     assert outcome == expected, "an XML entity attack was not rejected cleanly"
 

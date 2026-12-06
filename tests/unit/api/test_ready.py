@@ -19,9 +19,12 @@ from audiodoc.document_engine.native_tools import NativeToolsProbe
 from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder
 from tests.support.api_app import app_with_router
-from tests.support.native_tools import FakeNativeToolsCheck
-from tests.support.tesseract import FakeTesseract
-from tests.support.whisper import failed_model_holder, no_native_tools
+from tests.support.document_engine.native_tools import (
+    FakeNativeToolsCheck,
+    no_native_tools,
+)
+from tests.support.document_engine.tesseract import FakeTesseract
+from tests.support.transcription_engine.whisper import failed_model_holder
 
 
 @pytest.fixture(name="tesseract")

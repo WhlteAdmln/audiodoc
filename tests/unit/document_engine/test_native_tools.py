@@ -8,8 +8,8 @@ import pytest
 from audiodoc.document_engine import native_tools as native_tools_module
 from audiodoc.document_engine.errors.diagnostics import DiagnosticsTimeoutError
 from audiodoc.document_engine.native_tools import NativeToolsProbe
-from tests.support.clock import FakeMonotonicClock
-from tests.support.native_tools import FakeNativeToolsCheck
+from tests.support.core.clock import FakeMonotonicClock
+from tests.support.document_engine.native_tools import FakeNativeToolsCheck
 
 
 def _install_check(

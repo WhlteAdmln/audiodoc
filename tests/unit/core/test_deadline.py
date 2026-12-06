@@ -7,7 +7,7 @@ import pytest
 
 from audiodoc.core import deadline as deadline_module
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
-from tests.support.clock import FakeMonotonicClock
+from tests.support.core.clock import FakeMonotonicClock
 
 
 @pytest.fixture(name="clock")

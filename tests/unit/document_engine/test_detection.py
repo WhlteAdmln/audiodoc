@@ -14,7 +14,7 @@ from audiodoc.document_engine.detection.formats import (
     IMAGE_EXTENSIONS,
     extension_map,
 )
-from tests.support.zip_archives import relabeled_zip
+from tests.support.document_engine.zip_archives import relabeled_zip
 
 
 @pytest.mark.parametrize(

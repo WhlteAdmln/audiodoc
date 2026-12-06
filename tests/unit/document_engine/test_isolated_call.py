@@ -18,8 +18,8 @@ from audiodoc.document_engine.isolated_call import (
     IsolatedTimeoutError,
     run_isolated,
 )
-from tests.support import child_targets
-from tests.support.processes import wait_until_gone
+from tests.support.document_engine import child_targets
+from tests.support.document_engine.processes import wait_until_gone
 
 if TYPE_CHECKING:
     from multiprocessing.context import ForkServerContext

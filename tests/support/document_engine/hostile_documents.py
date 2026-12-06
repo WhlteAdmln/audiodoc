@@ -7,7 +7,7 @@ import stat
 import zipfile
 from pathlib import Path
 
-from tests.support.odf_documents import replace_member
+from tests.support.document_engine.odf_documents import replace_member
 
 ZipEntry = tuple[str | zipfile.ZipInfo, bytes]
 _ROOT_ELEMENT = re.compile(r"<([A-Za-z][\w:.-]*)")

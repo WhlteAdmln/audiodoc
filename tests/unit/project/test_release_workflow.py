@@ -308,6 +308,8 @@ def test_check_target_runs_every_local_ci_gate() -> None:
         "import-lint",
         "pip-check",
         "test-no-skips",
+        "test-transcription-engine",
+        "test-document-engine",
         "audit",
         "release-check",
         "docs-check",
