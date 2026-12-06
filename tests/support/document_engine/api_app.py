@@ -3,7 +3,7 @@
 
 from fastapi import APIRouter, FastAPI
 
-from audiodoc.api.error_handlers import register_error_handlers
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.document_engine.engine import DocumentEngine
 from tests.support.core.work_queues import open_queue

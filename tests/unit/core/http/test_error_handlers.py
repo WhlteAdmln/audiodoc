@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 
-"""Tests for api error handlers."""
+"""Tests for the error handlers."""
 
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -13,10 +13,10 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
-from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.request_id import RequestIdFilter, RequestIdMiddleware
 from audiodoc.config import Settings
 from audiodoc.core.errors import AppError, PayloadTooLargeError, ServerBusyError
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.errors.documents import (
     DependencyMissingError,

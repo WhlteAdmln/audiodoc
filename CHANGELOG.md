@@ -8,6 +8,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 ### Added
 
+- [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The transcription and document engine documents describe each engine as a unit that can move into its own project, and import-linter forbids each engine the third-party libraries of the other.
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `make test-transcription-engine` and `make test-document-engine` run the tests of one engine alone, and the CI test job runs both.
 
 ### Changed
@@ -21,6 +22,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#387](https://github.com/WhlteAdmln/audiodoc/issues/387) The `/transcribe` and `/process-document` routers and their response schemas move into the `http` package of their engine, and `/health` and `/ready` read the engines' `health()` and `readiness()`.
 - [#388](https://github.com/WhlteAdmln/audiodoc/issues/388) The Whisper model, CUDA, Tesseract and DjVuLibre checks, the native tool install commands, the `model` command and the Whisper options of `init` move into their engine, and the engines may not import `audiodoc.cli`, `audiodoc.doctor` or `audiodoc.system_diagnostics`.
 - [#389](https://github.com/WhlteAdmln/audiodoc/issues/389) `tests/support` is split into the kernel, the two engines and the application, and the engine tests, the router tests included, run without the other engine or the application.
+- [#390](https://github.com/WhlteAdmln/audiodoc/issues/390) The error handlers and the ASGI names move from `audiodoc.api` into `audiodoc.core.http`.
 
 ## [0.4.0] - 2026-12-05
 

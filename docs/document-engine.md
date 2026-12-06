@@ -1,0 +1,58 @@
+# Document engine
+
+The document engine extracts the text of a document upload, with OCR for scanned pages. It lives in `audiodoc/document_engine/` and depends only on itself, the engine-neutral kernel `audiodoc/core/` and the third-party packages listed below, so it can move into its own project. The application in `audiodoc/main.py` builds it from the settings, starts and stops it and mounts its router.
+
+## Public interface
+
+- `DocumentEngine` (`audiodoc/document_engine/engine.py`) takes a `DocumentConfig` and owns the work queue (`queue`), the queue that bounds the requests in flight (`uploads`) and the cached native tool check (`probe`). `startup()` opens the work queue; `shutdown()` rejects new work and waits for the admitted work. `readiness()` returns whether Tesseract and DjVuLibre are installed and which Tesseract languages are available.
+- `router` (`audiodoc/document_engine/http/router.py`) serves `POST /process-document` with the response schema `DocumentResponse` (`audiodoc/document_engine/http/schemas.py`). Its dependencies in `audiodoc/document_engine/http/dependencies.py` read the engine from `app.state.document_engine`, so the application stores the engine there before it mounts the router.
+- `process_document()` and `process_document_sync()` (`audiodoc/document_engine/__init__.py`) take the bytes, the file name and an optional text limit and return the format, the text, its length and whether the text was cut. `process_document()` runs the synchronous pipeline in a child process with a deadline and a memory cap.
+- `check_native_tools()`, `native_checks()` and `native_install_commands()` (`audiodoc/document_engine/diagnostics.py`) return the native tool status, the diagnostic checks of `audiodoc doctor` and the package manager commands that install the missing tools.
+- `REGISTRY` (`audiodoc/document_engine/extractors/__init__.py`) maps each supported format to its extractor; [Adding a format](adding-a-format.md) describes how to extend it.
+
+## Config
+
+`DocumentConfig` (`audiodoc/document_engine/config.py`) is a frozen dataclass; `Settings.document()` builds it from the environment. The engine reads no environment variable itself.
+
+| Field | Setting |
+| --- | --- |
+| `max_waiting` | `MAX_WAITING_DOCUMENTS` |
+| `key` | `AUDIODOC_DOCUMENT_KEY` |
+
+The defaults and the allowed values are in [Configuration](configuration.md).
+
+## Errors and codes
+
+The engine raises subclasses of `AppError` (`audiodoc/core/errors.py`); the error handlers turn each into `{"detail": ..., "code": ...}` with its status. The errors are in `audiodoc/document_engine/errors/` and their public messages in `audiodoc/document_engine/messages.py`. A subclass keeps the code of its base and sends its own message.
+
+| Error | Code | Status |
+| --- | --- | ---: |
+| `DocumentRejectedError` and its subclasses for empty, corrupt, image and DjVu problems | `document_rejected` | 400 |
+| `UnsupportedFormatError` | `unsupported_format` | 400 |
+| `ProcessingTimeoutError` and its OCR and DjVu subclasses | `processing_timeout` | 504 |
+| `DependencyMissingError` | `dependency_missing` | 503 |
+| `DiagnosticsTimeoutError`, raised by `readiness()` | `diagnostics_timeout` | 503 |
+
+The kernel adds `unauthorized`, `server_busy`, `payload_too_large`, `invalid_request` and `internal_error`; [HTTP API](api.md#machine-readable-error-codes) describes every code.
+
+## Limits
+
+The limits are constants in `audiodoc/document_engine/limits.py`, not settings: the upload size, the page count, the extracted text length, the table and ZIP archive bounds, the processing, OCR page and subprocess timeouts, the two concurrent documents, the memory of the extraction child process (enforced on Linux) and the image and DjVu page size. A request beyond the two running and `max_waiting` waiting documents gets `server_busy` before its body is read.
+
+## Third-party dependencies
+
+- `pymupdf` reads PDF; `docx`, `openpyxl` and `pptx` read Office files; `ebooklib` reads EPUB; `bs4` reads HTML and EPUB; `odf` reads OpenDocument; `striprtf` reads RTF.
+- `pytesseract` and `PIL` run OCR on scanned pages; the engine imports `pytesseract` with `importlib` when it needs it.
+- `defusedxml` parses XML safely, and `psutil` stops the extraction child process and its children.
+- `fastapi` and `pydantic` serve the router and its schema.
+- The native tools `tesseract`, `djvused` and `ddjvu` are found on `PATH` at run time.
+
+## Boundaries
+
+The import-linter contract "Document engine has no forbidden dependencies" in `pyproject.toml` forbids imports of `audiodoc.api`, `audiodoc.main`, `audiodoc.transcription_engine`, `audiodoc.config`, `audiodoc.env_readers`, `audiodoc.cli`, `audiodoc.doctor` and `audiodoc.system_diagnostics`, and of the audio libraries `faster_whisper`, `av`, `ctranslate2` and `numpy`. import-linter sees only `import` statements, not `importlib.import_module()` calls. `make test-document-engine` runs the tests of the engine without the other engine or the application.
+
+## Kernel modules an extracted engine copies
+
+- `audiodoc/core/deadline.py`, `audiodoc/core/diagnostics.py`, `audiodoc/core/errors.py`, `audiodoc/core/keys.py`, `audiodoc/core/messages.py`, `audiodoc/core/validation.py` and `audiodoc/core/work_queue.py`.
+- `audiodoc/core/http/admission.py`, `audiodoc/core/http/limited_upload.py` and `audiodoc/core/http/schemas.py`.
+- `audiodoc/core/http/error_handlers.py` and `audiodoc/core/http/asgi.py`, which the application that serves the router registers with `register_error_handlers()`.

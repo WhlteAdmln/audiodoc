@@ -12,8 +12,8 @@ from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from audiodoc.api.asgi import HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
 from audiodoc.core.errors import AppError
+from audiodoc.core.http.asgi import HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
 from audiodoc.core.messages import ERROR_MESSAGES
 
 logger = logging.getLogger(__name__)

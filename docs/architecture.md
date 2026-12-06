@@ -114,10 +114,10 @@ The root logger uses a consistent format with the request ID. The request ID is 
 
 ## 8. Dependencies and package layout
 
-- `api/`: the `/health` and `/ready` routes that combine the data of the engines, the startup check of the API keys, request IDs, ASGI names, middleware and error handling.
+- `api/`: the `/health` and `/ready` routes that combine the data of the engines, the startup check of the API keys, request IDs and middleware.
 - `cli/`: the `audiodoc` command-line parser and one module per command; the `model` command and the Whisper options of `init` come from the transcription engine.
 - `config/`: environment-backed settings and the engine configs built from them.
-- `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads and the error response schema. It imports no other `audiodoc` module; an import-linter contract enforces this.
+- `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads, the error response schema, the error handlers and the ASGI names. It imports no other `audiodoc` module; an import-linter contract enforces this.
 - `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics with their install commands, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
 - `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues and reports its health and readiness, the HTTP router with its response schema (`http/`), config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, the Whisper model and CUDA diagnostics, the command-line parts (`cli.py`: the `model` command and the Whisper options and settings of `init`), and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` (collects the installation diagnostics of the system and both engines) and `system_diagnostics.py` (system checks), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
@@ -199,8 +199,8 @@ Each rule below must hold for every request; the test file named after it checks
 - XLSX extraction reads at most one row and one column past the fixed caps: `tests/unit/document_engine/extractors/test_xlsx.py`.
 - An expired deadline raises `ProcessingTimeoutError` with the code `processing_timeout`, never a partial result: `tests/unit/document_engine/test_pipeline.py`.
 - A child process that outlives its deadline is killed together with the external programs it has started, and one that runs out of memory is reported as such: `tests/unit/document_engine/test_isolated_call.py`.
-- Every typed error returns its status, its public message and its code: `tests/unit/api/test_error_handlers.py`.
-- An unexpected exception returns a generic 500 response without private details: `tests/unit/api/test_error_handlers.py`.
+- Every typed error returns its status, its public message and its code: `tests/unit/core/http/test_error_handlers.py`.
+- An unexpected exception returns a generic 500 response without private details: `tests/unit/core/http/test_error_handlers.py`.
 - `/ready` needs no API key: `tests/unit/api/test_ready.py`.
 - Each POST route accepts only its own Bearer key, and startup fails closed without keys: `tests/unit/api/test_auth.py`.
 - A POST route rejects a missing key before it reads the body and bounds the requests in flight: `tests/unit/core/http/test_admission.py`.

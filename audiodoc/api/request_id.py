@@ -8,7 +8,7 @@ import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from audiodoc.api.asgi import HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
+from audiodoc.core.http.asgi import HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
     "request_id", default="-"

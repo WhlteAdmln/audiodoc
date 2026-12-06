@@ -10,10 +10,10 @@ from fastapi import FastAPI
 
 from audiodoc.api import register_routes
 from audiodoc.api.auth import check_security_settings
-from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.api.request_id import RequestIdMiddleware
 from audiodoc.config import Settings, get_settings
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.limits import MAX_DOCUMENT_SIZE
 from audiodoc.logging_setup import configure_logging, split_secrets

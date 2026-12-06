@@ -6,7 +6,7 @@ from tempfile import gettempdir
 
 from fastapi import APIRouter, FastAPI
 
-from audiodoc.api.error_handlers import register_error_handlers
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.core.work_queue import WorkQueue
 from audiodoc.transcription_engine.config import TranscriptionConfig
 from audiodoc.transcription_engine.engine import TranscriptionEngine

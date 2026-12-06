@@ -19,7 +19,7 @@ _IMPORT_DEPENDENCIES = (
     "fastapi",
     "audiodoc.api",
     "audiodoc.api.auth",
-    "audiodoc.api.error_handlers",
+    "audiodoc.core.http.error_handlers",
     "audiodoc.api.middleware",
     "audiodoc.document_engine.native_tools",
     "audiodoc.api.request_id",

@@ -268,6 +268,7 @@ ignore_names = ["beam_size", "vad_filter"]
 
 [tool.importlinter]
 root_package = "audiodoc"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "API may import all lower-level packages"
@@ -291,6 +292,10 @@ forbidden_modules = [
     "audiodoc.cli",
     "audiodoc.doctor",
     "audiodoc.system_diagnostics",
+    "faster_whisper",
+    "av",
+    "ctranslate2",
+    "numpy",
 ]
 
 [[tool.importlinter.contracts]]
@@ -305,6 +310,18 @@ forbidden_modules = [
     "audiodoc.cli",
     "audiodoc.doctor",
     "audiodoc.system_diagnostics",
+    "pymupdf",
+    "docx",
+    "pptx",
+    "openpyxl",
+    "ebooklib",
+    "bs4",
+    "odf",
+    "striprtf",
+    "pytesseract",
+    "PIL",
+    "defusedxml",
+    "psutil",
 ]
 
 [[tool.importlinter.contracts]]
