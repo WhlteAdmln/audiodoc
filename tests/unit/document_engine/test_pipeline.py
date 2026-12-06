@@ -20,9 +20,6 @@ import audiodoc.document_engine.extractors.djvu.text_layer as text_layer_module
 from audiodoc.core.deadline import DeadlineExceededError
 from audiodoc.core.errors import BackendError, PayloadTooLargeError
 from audiodoc.document_engine import pipeline as pipeline_module
-from audiodoc.document_engine import (
-    process_document_sync,
-)
 from audiodoc.document_engine.errors.documents import (
     DocumentRejectedError,
     ProcessingTimeoutError,
@@ -31,6 +28,7 @@ from audiodoc.document_engine.errors.documents import (
 from audiodoc.document_engine.extractors import pdf as pdf_module
 from audiodoc.document_engine.extractors.djvu.tools import DjvuTools
 from audiodoc.document_engine.guards import zip_archive as zip_guard
+from audiodoc.document_engine.pipeline import process_document_sync
 from tests.support.document_engine.builders import (
     create_docx,
     create_docx_with_embedded_workbook,

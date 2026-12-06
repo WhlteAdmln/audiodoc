@@ -12,7 +12,6 @@ from audiodoc.core.http.admission import admitted_router
 from audiodoc.core.http.limited_upload import read_upload_limited
 from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.core.work_queue import WorkQueue
-from audiodoc.document_engine import process_document
 from audiodoc.document_engine.http.dependencies import (
     get_engine,
     get_queue,
@@ -24,6 +23,7 @@ from audiodoc.document_engine.limits import (
     MAX_EXTRACTED_TEXT_LENGTH,
 )
 from audiodoc.document_engine.result import DocumentResult
+from audiodoc.document_engine.runner import process_document
 from audiodoc.document_engine.safe_log import log_safe
 
 logger = logging.getLogger(__name__)
