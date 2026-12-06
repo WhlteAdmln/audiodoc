@@ -3,8 +3,8 @@
 
 from fastapi import APIRouter, FastAPI
 
-from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.config import get_settings
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.model import ModelHolder

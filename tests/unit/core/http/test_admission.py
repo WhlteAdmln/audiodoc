@@ -10,8 +10,8 @@ import pytest
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.testclient import TestClient
 
-from audiodoc.api.error_handlers import register_error_handlers
 from audiodoc.core.http.admission import admitted_router, require_key
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.core.work_queue import WorkQueue
 from tests.support.core.asgi import (
     RecordingSend,

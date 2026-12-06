@@ -98,4 +98,5 @@ The first command runs the contract and unit tests, as `make test` does; a bare 
 - [HTTP API](docs/api.md) · [Configuration](docs/configuration.md)
 - [Connecting a client](docs/connecting-a-client.md)
 - [Operations and production deployment](docs/operations.md)
+- [Transcription engine](docs/transcription-engine.md) · [Document engine](docs/document-engine.md)
 - [Adding a format](docs/adding-a-format.md) · [Security checklist](docs/security-checklist.md)

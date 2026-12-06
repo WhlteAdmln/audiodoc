@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from audiodoc.api.asgi import HTTP_REQUEST, HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
+from audiodoc.core.http.asgi import HTTP_REQUEST, HTTP_RESPONSE_START, HTTP_SCOPE_TYPE
 
 
 class _InvalidBodySizeLimitError(ValueError):

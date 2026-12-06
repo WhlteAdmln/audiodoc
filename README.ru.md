@@ -98,4 +98,5 @@ python -m pytest -q -m integration
 - [HTTP API](docs/api.md) · [Настройка](docs/configuration.md)
 - [Подключение клиента](docs/connecting-a-client.ru.md)
 - [Эксплуатация и production-развёртывание](docs/operations.md)
+- [Движок транскрипции](docs/transcription-engine.md) · [Движок документов](docs/document-engine.md)
 - [Добавление формата](docs/adding-a-format.md) · [Чек-лист безопасности](docs/security-checklist.md)

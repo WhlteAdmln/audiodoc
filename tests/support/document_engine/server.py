@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from fastapi import FastAPI
 
-from audiodoc.api.error_handlers import register_error_handlers
+from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.http.router import router
 from tests.support.core.server import serving
