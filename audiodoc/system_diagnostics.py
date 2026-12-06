@@ -10,9 +10,10 @@ import socket
 import stat
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from http.client import HTTPConnection, HTTPException
+from itertools import combinations
 from pathlib import Path
 
 from audiodoc.core.diagnostics import DiagnosticCheck
@@ -103,23 +104,11 @@ def _key_values(environ: Mapping[str, str], name: str) -> set[str]:
     return set(split_keys(environ.get(name, "")))
 
 
-def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
-    """Check that both API keys exist, are ASCII and do not share values."""
-    audio_keys = _key_values(environ, "AUDIODOC_AUDIO_KEY")
-    document_keys = _key_values(environ, "AUDIODOC_DOCUMENT_KEY")
-    missing = [
-        name
-        for name, keys in (
-            ("AUDIODOC_AUDIO_KEY", audio_keys),
-            ("AUDIODOC_DOCUMENT_KEY", document_keys),
-        )
-        if not keys
-    ]
-    non_ascii = [
-        name
-        for name in ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY")
-        if not environ.get(name, "").isascii()
-    ]
+def check_api_keys(environ: Mapping[str, str], names: Sequence[str]) -> DiagnosticCheck:
+    """Check that the named API keys exist, are ASCII and do not share values."""
+    keys = {name: _key_values(environ, name) for name in names}
+    missing = [name for name, values in keys.items() if not values]
+    non_ascii = [name for name in names if not environ.get(name, "").isascii()]
     problem: str | None = None
     if missing:
         problem = "Missing API keys: " + ", ".join(missing) + "."
@@ -127,12 +116,12 @@ def check_api_keys(environ: Mapping[str, str]) -> DiagnosticCheck:
         problem = (
             "API keys must contain only ASCII characters: " + ", ".join(non_ascii) + "."
         )
-    elif audio_keys & document_keys:
+    elif any(first & second for first, second in combinations(keys.values(), 2)):
         problem = "The audio and document API keys share at least one value."
     if problem is not None:
         return DiagnosticCheck(API_KEYS_CHECK_NAME, "FAIL", problem)
     return DiagnosticCheck(
-        API_KEYS_CHECK_NAME, "OK", "Both API keys are present and distinct."
+        API_KEYS_CHECK_NAME, "OK", "API keys are present: " + ", ".join(names) + "."
     )
 
 
@@ -292,14 +281,14 @@ def _check_port_free(host: str, port: int) -> DiagnosticCheck:
 
 
 def collect_system_checks(
-    environ: Mapping[str, str] | None = None,
+    environ: Mapping[str, str] | None, names: Sequence[str]
 ) -> tuple[DiagnosticCheck, ...]:
-    """Collect all system configuration checks."""
+    """Collect all system configuration checks with the named API keys."""
     source = os.environ if environ is None else environ
     return (
         check_python_version(),
         check_env_file(source),
-        check_api_keys(source),
+        check_api_keys(source, names),
         check_unauthenticated_setting(source),
         check_bind_address(source),
         check_temp_directory(source),

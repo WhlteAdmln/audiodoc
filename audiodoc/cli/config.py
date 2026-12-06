@@ -8,8 +8,10 @@ from collections.abc import Mapping
 
 from audiodoc.api.auth import check_security_settings
 from audiodoc.config import (
+    ENGINE_NAMES,
     ConfigError,
     Settings,
+    load_engines,
     load_env_file,
     load_server_address,
     load_settings,
@@ -73,7 +75,13 @@ def _settings_for_security_check(environ: Mapping[str, str]) -> Settings:
     except ValueError:
         allow_unauthenticated = False
 
+    try:
+        engines = load_engines(environ)
+    except ConfigError:
+        engines = ENGINE_NAMES
+
     return Settings(
+        AUDIODOC_ENGINES=engines,
         AUDIODOC_AUDIO_KEY=audio_key,
         AUDIODOC_DOCUMENT_KEY=document_key,
         ALLOW_UNAUTHENTICATED=allow_unauthenticated,

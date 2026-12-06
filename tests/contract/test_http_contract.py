@@ -232,6 +232,7 @@ def test_error_schema_lists_every_error_code() -> None:
     expected_codes = {
         "internal_error",
         "server_busy",
+        "engine_disabled",
         "document_rejected",
         "unsupported_format",
         "payload_too_large",
@@ -261,14 +262,18 @@ def test_error_schema_lists_every_error_code() -> None:
         ("/transcribe", "413", ("payload_too_large",)),
         ("/transcribe", "422", ("invalid_request",)),
         ("/transcribe", "500", ("internal_error",)),
-        ("/transcribe", "503", ("model_not_ready", "server_busy")),
+        ("/transcribe", "503", ("engine_disabled", "model_not_ready", "server_busy")),
         ("/transcribe", "504", ("transcription_timeout",)),
         ("/process-document", "400", ("document_rejected", "unsupported_format")),
         ("/process-document", "401", ("unauthorized",)),
         ("/process-document", "413", ("payload_too_large",)),
         ("/process-document", "422", ("invalid_request",)),
         ("/process-document", "500", ("internal_error",)),
-        ("/process-document", "503", ("dependency_missing", "server_busy")),
+        (
+            "/process-document",
+            "503",
+            ("engine_disabled", "dependency_missing", "server_busy"),
+        ),
         ("/process-document", "504", ("processing_timeout",)),
     ],
 )

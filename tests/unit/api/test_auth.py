@@ -17,11 +17,18 @@ NOTE = {"file": ("note.txt", b"short test", "text/plain")}
 VOICE = {"file": ("voice.ogg", b"fake audio", "audio/ogg")}
 
 
-def _security_error(audio: str, document: str, *, allow: bool = False) -> str:
+def _security_error(
+    audio: str,
+    document: str,
+    *,
+    allow: bool = False,
+    engines: tuple[str, ...] = ("transcription", "document"),
+) -> str:
     configured = Settings(
         AUDIODOC_AUDIO_KEY=audio,
         AUDIODOC_DOCUMENT_KEY=document,
         ALLOW_UNAUTHENTICATED=allow,
+        AUDIODOC_ENGINES=engines,
     )
     try:
         check_security_settings(configured)
@@ -56,6 +63,32 @@ def test_fails_closed_when_keys_are_missing(
     message = _security_error(audio, document)
 
     assert message.startswith(f"Missing API keys: {missing}."), "missing keys passed"
+
+
+@pytest.mark.parametrize(
+    ("engines", "audio", "document"),
+    [
+        (("document",), "", "document-only-K7q-long"),
+        (("transcription",), "audio-only-Z3p-long-key", ""),
+        (("document",), "shared-Rk2-long-key", "shared-Rk2-long-key"),
+        (("document",), "ключ", "document-only-Pf5-long"),
+    ],
+    ids=["no-audio-key", "no-document-key", "shared", "invalid-disabled-key"],
+)
+def test_checks_only_the_keys_of_the_enabled_engines(
+    engines: tuple[str, ...], audio: str, document: str
+) -> None:
+    message = _security_error(audio, document, engines=engines)
+
+    expected_message = ""
+    assert message == expected_message, "the key of a disabled engine was checked"
+
+
+def test_reports_the_missing_key_of_the_only_enabled_engine() -> None:
+    message = _security_error("", "", engines=("transcription",))
+
+    expected = "Missing API keys: AUDIODOC_AUDIO_KEY."
+    assert message.startswith(expected), "the key of a disabled engine was required"
 
 
 def test_allows_missing_keys_only_when_explicitly_enabled() -> None:

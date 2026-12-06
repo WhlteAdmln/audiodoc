@@ -12,7 +12,12 @@ from audiodoc.api import register_routes
 from audiodoc.api.auth import check_security_settings
 from audiodoc.api.middleware import BodySizeLimitMiddleware
 from audiodoc.api.request_id import RequestIdMiddleware
-from audiodoc.config import Settings, get_settings
+from audiodoc.config import (
+    DOCUMENT_ENGINE,
+    TRANSCRIPTION_ENGINE,
+    Settings,
+    get_settings,
+)
 from audiodoc.core.http.error_handlers import register_error_handlers
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.limits import MAX_DOCUMENT_SIZE
@@ -25,10 +30,13 @@ API_VERSION = "1"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Validate access configuration and initialize storage and Whisper."""
+    """Validate access configuration and start the enabled engines in order."""
     configured_settings: Settings = _app.state.settings
-    transcription: TranscriptionEngine = _app.state.transcription_engine
-    document: DocumentEngine = _app.state.document_engine
+    engines: list[TranscriptionEngine | DocumentEngine] = [
+        engine
+        for engine in (_app.state.transcription_engine, _app.state.document_engine)
+        if engine is not None
+    ]
     configure_logging(
         configured_settings.LOG_LEVEL,
         split_secrets(
@@ -38,12 +46,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     )
     os.umask(0o077)
     check_security_settings(configured_settings)
-    await transcription.startup()
-    await document.startup()
+    for engine in engines:
+        await engine.startup()
     try:
         yield
     finally:
-        await asyncio.gather(transcription.shutdown(), document.shutdown())
+        await asyncio.gather(*(engine.shutdown() for engine in engines))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -65,13 +73,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
-    transcription = TranscriptionEngine(configured_settings.transcription())
+    engines = configured_settings.AUDIODOC_ENGINES
     app.state.settings = configured_settings
-    app.state.transcription_engine = transcription
-    app.state.document_engine = DocumentEngine(configured_settings.document())
+    app.state.transcription_engine = (
+        TranscriptionEngine(configured_settings.transcription())
+        if TRANSCRIPTION_ENGINE in engines
+        else None
+    )
+    app.state.document_engine = (
+        DocumentEngine(configured_settings.document())
+        if DOCUMENT_ENGINE in engines
+        else None
+    )
     app.add_middleware(
         BodySizeLimitMiddleware,
-        max_body_size=max(MAX_DOCUMENT_SIZE, transcription.config.limits.max_size)
+        max_body_size=max(MAX_DOCUMENT_SIZE, configured_settings.MAX_AUDIO_SIZE)
         + 1024 * 1024,
     )
     # Inside the request ID middleware, so an unexpected error is logged with it.

@@ -2,9 +2,10 @@
 """Application settings read from the environment."""
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
+from types import MappingProxyType
 
 from audiodoc.document_engine.config import DocumentConfig
 from audiodoc.env_readers import (
@@ -25,6 +26,16 @@ from audiodoc.transcription_engine.config import (
     TranscriptionLimits,
     whisper_language_codes,
 )
+
+TRANSCRIPTION_ENGINE = "transcription"
+DOCUMENT_ENGINE = "document"
+ENGINE_KEYS: Mapping[str, str] = MappingProxyType(
+    {
+        TRANSCRIPTION_ENGINE: "AUDIODOC_AUDIO_KEY",
+        DOCUMENT_ENGINE: "AUDIODOC_DOCUMENT_KEY",
+    }
+)
+ENGINE_NAMES = tuple(ENGINE_KEYS)
 
 
 class ConfigError(ValueError):
@@ -62,7 +73,8 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one field per
     MAX_WAITING_DOCUMENTS: int = 4
     MAX_WAITING_TRANSCRIPTIONS: int = 4
 
-    # Shared API keys.
+    # Enabled engines and their API keys.
+    AUDIODOC_ENGINES: tuple[str, ...] = ENGINE_NAMES
     AUDIODOC_AUDIO_KEY: str = ""
     AUDIODOC_DOCUMENT_KEY: str = ""
 
@@ -170,6 +182,30 @@ class _EnvironmentReader:
         )
         return default
 
+    def read_engines(self, name: str) -> tuple[str, ...]:
+        """Return the enabled engines, or every engine after recording an error."""
+        raw = self.environ.get(name)
+        if raw is None:
+            return ENGINE_NAMES
+        engines = tuple(item.strip().lower() for item in raw.split(",") if item.strip())
+        problem = None
+        if not engines:
+            problem = f"must list at least one of {', '.join(ENGINE_NAMES)}."
+        elif not set(engines) <= set(ENGINE_NAMES):
+            problem = f"must list only {', '.join(ENGINE_NAMES)}."
+        elif len(set(engines)) < len(engines):
+            problem = "must not list an engine twice."
+        if problem is None:
+            return engines
+        self.errors.append(f"Setting {name} {problem} Got: {raw!r}")
+        return ENGINE_NAMES
+
+
+def key_names(engines: Iterable[str]) -> tuple[str, ...]:
+    """Return the API key settings of the given engines in the engine order."""
+    enabled = set(engines)
+    return tuple(key for engine, key in ENGINE_KEYS.items() if engine in enabled)
+
 
 def load_settings(environ: Mapping[str, str]) -> Settings:
     """Build settings from an environment mapping and collect validation errors."""
@@ -177,6 +213,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     read_str, read_bool, read_int = reader.read_str, reader.read_bool, reader.read_int
     read_whisper_language = reader.read_whisper_language
     read_log_level = reader.read_log_level
+    read_engines = reader.read_engines
     home = get_home_dir(environ)
     defaults = Settings(TEMP_DIR=str(resolve_temp_dir(home)))
 
@@ -222,6 +259,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         MAX_WAITING_TRANSCRIPTIONS=read_int(
             "MAX_WAITING_TRANSCRIPTIONS", defaults.MAX_WAITING_TRANSCRIPTIONS
         ),
+        AUDIODOC_ENGINES=read_engines("AUDIODOC_ENGINES"),
         AUDIODOC_AUDIO_KEY=read_str(
             "AUDIODOC_AUDIO_KEY", defaults.AUDIODOC_AUDIO_KEY, strip=True
         ),
@@ -234,6 +272,15 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         raise ConfigError(reader.errors)
 
     return result
+
+
+def load_engines(environ: Mapping[str, str]) -> tuple[str, ...]:
+    """Read the enabled engines alone and collect validation errors."""
+    reader = _EnvironmentReader(environ)
+    engines = reader.read_engines("AUDIODOC_ENGINES")
+    if reader.errors:
+        raise ConfigError(reader.errors)
+    return engines
 
 
 def load_server_address(environ: Mapping[str, str]) -> tuple[str, int]:

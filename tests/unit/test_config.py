@@ -11,6 +11,8 @@ from audiodoc.config import (
     ConfigError,
     Settings,
     get_settings,
+    key_names,
+    load_engines,
     load_server_address,
     load_settings,
     reset_settings_cache,
@@ -622,3 +624,121 @@ def test_load_env_file_reads_the_explicit_file_before_the_home_it_configures(
 
     actual = (os.environ.get("AD_PROBE_FIRST"), os.environ.get("AD_PROBE_HOME"))
     assert actual == expected, "the explicit file or its home .env was not read"
+
+
+def test_load_settings_runs_both_engines_by_default() -> None:
+    environ: dict[str, str] = {}
+
+    engines = load_settings(environ).AUDIODOC_ENGINES
+
+    expected = ("transcription", "document")
+    assert engines == expected, "the default does not run both engines"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (" Document ", ("document",)),
+        ("document,transcription", ("document", "transcription")),
+        ("transcription,, ", ("transcription",)),
+    ],
+)
+def test_load_settings_reads_the_enabled_engines(
+    raw: str, expected: tuple[str, ...]
+) -> None:
+    environ = {"AUDIODOC_ENGINES": raw}
+
+    engines = load_settings(environ).AUDIODOC_ENGINES
+
+    assert engines == expected, f"AUDIODOC_ENGINES={raw!r} was misread"
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (
+            "",
+            (
+                "Setting AUDIODOC_ENGINES must list at least one of transcription,"
+                " document. Got: ''"
+            ),
+        ),
+        (
+            " , ",
+            (
+                "Setting AUDIODOC_ENGINES must list at least one of transcription,"
+                " document. Got: ' , '"
+            ),
+        ),
+        (
+            "audio",
+            (
+                "Setting AUDIODOC_ENGINES must list only transcription, document."
+                " Got: 'audio'"
+            ),
+        ),
+        (
+            "document,ocr",
+            (
+                "Setting AUDIODOC_ENGINES must list only transcription, document."
+                " Got: 'document,ocr'"
+            ),
+        ),
+        (
+            "document, Document",
+            (
+                "Setting AUDIODOC_ENGINES must not list an engine twice."
+                " Got: 'document, Document'"
+            ),
+        ),
+    ],
+)
+def test_load_settings_rejects_an_invalid_engine_list(raw: str, message: str) -> None:
+    environ = {"AUDIODOC_ENGINES": raw}
+
+    with pytest.raises(ConfigError, match=r"AUDIODOC_ENGINES") as caught:
+        load_settings(environ)
+
+    assert caught.value.errors == (message,), f"AUDIODOC_ENGINES={raw!r} was accepted"
+
+
+def test_load_engines_reads_the_engines_beside_an_invalid_setting() -> None:
+    environ = {"AUDIODOC_ENGINES": "transcription", "WHISPER_CPU_THREADS": "many"}
+
+    engines = load_engines(environ)
+
+    expected = ("transcription",)
+    assert engines == expected, "an invalid other setting hid the engines"
+
+
+def test_load_engines_rejects_an_unknown_engine() -> None:
+    environ = {"AUDIODOC_ENGINES": "transcription,video"}
+
+    with pytest.raises(ConfigError, match=r"AUDIODOC_ENGINES") as caught:
+        load_engines(environ)
+
+    expected = (
+        (
+            "Setting AUDIODOC_ENGINES must list only transcription, document."
+            " Got: 'transcription,video'"
+        ),
+    )
+    assert caught.value.errors == expected, "an unknown engine was accepted"
+
+
+@pytest.mark.parametrize(
+    ("engines", "expected"),
+    [
+        (("document",), ("AUDIODOC_DOCUMENT_KEY",)),
+        (
+            ("document", "transcription"),
+            ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY"),
+        ),
+    ],
+)
+def test_key_names_lists_the_keys_of_the_given_engines(
+    engines: tuple[str, ...], expected: tuple[str, ...]
+) -> None:
+    names = key_names(engines)
+
+    assert names == expected, f"the key names of {engines} are wrong"

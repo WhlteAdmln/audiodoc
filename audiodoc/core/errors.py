@@ -32,6 +32,14 @@ class ServerBusyError(AppError):
     headers: ClassVar[dict[str, str]] = {"Retry-After": "30"}
 
 
+class EngineDisabledError(AppError):
+    """The engine behind the route does not run on this server (HTTP 503)."""
+
+    code: ClassVar[str] = "engine_disabled"
+    status_code = 503
+    public_message = ERROR_MESSAGES["engine_disabled"]
+
+
 class PayloadTooLargeError(AppError):
     """The uploaded payload exceeds the configured byte limit (HTTP 413)."""
 

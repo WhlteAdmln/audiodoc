@@ -17,6 +17,7 @@ CHECKED_VARIABLES = (
     "LOG_LEVEL",
     "AUDIODOC_HOST",
     "AUDIODOC_PORT",
+    "AUDIODOC_ENGINES",
 )
 HOSTILE_ENVIRONMENT = {
     "AUDIODOC_AUDIO_KEY": "audio-secret",
@@ -27,6 +28,7 @@ HOSTILE_ENVIRONMENT = {
     "LOG_LEVEL": "secret-log-level\nConfiguration is valid.",
     "AUDIODOC_HOST": "secret host",
     "AUDIODOC_PORT": "0",
+    "AUDIODOC_ENGINES": "secret-engine",
 }
 
 
@@ -87,6 +89,7 @@ def test_config_check_fails_on_problems(
         "LOG_LEVEL",
         "AUDIODOC_HOST",
         "AUDIODOC_PORT",
+        "AUDIODOC_ENGINES",
     ],
 )
 @pytest.mark.usefixtures("home")
@@ -107,6 +110,7 @@ def test_config_check_names_every_problem(
         "secret-log-level",
         "Configuration is valid.",
         "secret host",
+        "secret-engine",
     ],
 )
 @pytest.mark.usefixtures("home")
@@ -149,3 +153,33 @@ def test_config_check_reports_a_short_api_key(
 
     expected = "- API keys must be at least 16 characters long: AUDIODOC_AUDIO_KEY."
     assert expected in output, "a short key passed the check"
+
+
+@pytest.mark.usefixtures("home")
+def test_config_check_accepts_a_document_engine_without_an_audio_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    environment = {
+        "AUDIODOC_ENGINES": "document",
+        "AUDIODOC_DOCUMENT_KEY": "document-Wq8-long-key",
+    }
+
+    result = _check(monkeypatch, capsys, environment)
+
+    expected = (0, "Configuration is valid.\n")
+    assert result == expected, "the key of a disabled engine was required"
+
+
+@pytest.mark.usefixtures("home")
+def test_config_check_requires_only_enabled_keys_beside_invalid_settings(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    environment = {"AUDIODOC_ENGINES": "document", "WHISPER_CPU_THREADS": "many"}
+
+    code, output = _check(monkeypatch, capsys, environment)
+
+    enabled_key = "AUDIODOC_DOCUMENT_KEY"
+    disabled_key = "AUDIODOC_AUDIO_KEY"
+    observed = (code, enabled_key in output, disabled_key in output)
+    expected = (1, True, False)
+    assert observed == expected, "the fallback check required a disabled engine key"

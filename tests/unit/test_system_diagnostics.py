@@ -247,12 +247,48 @@ def test_reports_env_file_inspection_error(
     ],
 )
 def test_accepts_distinct_api_keys(environ: dict[str, str]) -> None:
-    result = diagnostics.check_api_keys(environ)
+    names = ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY")
+
+    result = diagnostics.check_api_keys(environ, names)
 
     expected = DiagnosticCheck(
-        "API keys", "OK", "Both API keys are present and distinct."
+        "API keys",
+        "OK",
+        "API keys are present: AUDIODOC_AUDIO_KEY, AUDIODOC_DOCUMENT_KEY.",
     )
     assert result == expected, "distinct audio and document keys must pass"
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        {"AUDIODOC_DOCUMENT_KEY": "doc-alone-R4"},
+        {"AUDIODOC_AUDIO_KEY": "same-Q9", "AUDIODOC_DOCUMENT_KEY": "same-Q9"},
+        {"AUDIODOC_AUDIO_KEY": "клю-ч", "AUDIODOC_DOCUMENT_KEY": "doc-ascii-B2"},
+    ],
+)
+def test_checks_only_the_keys_it_is_given(environ: dict[str, str]) -> None:
+    names = ("AUDIODOC_DOCUMENT_KEY",)
+
+    result = diagnostics.check_api_keys(environ, names)
+
+    expected = DiagnosticCheck(
+        "API keys", "OK", "API keys are present: AUDIODOC_DOCUMENT_KEY."
+    )
+    assert result == expected, "the key of a disabled engine was checked"
+
+
+def test_reports_the_missing_key_of_the_only_enabled_engine() -> None:
+    environ = {"AUDIODOC_DOCUMENT_KEY": "doc-present-W8"}
+
+    names = ("AUDIODOC_AUDIO_KEY",)
+
+    result = diagnostics.check_api_keys(environ, names)
+
+    expected = DiagnosticCheck(
+        "API keys", "FAIL", "Missing API keys: AUDIODOC_AUDIO_KEY."
+    )
+    assert result == expected, "the missing key of the enabled engine passed"
 
 
 @pytest.mark.parametrize(
@@ -301,7 +337,9 @@ def test_accepts_distinct_api_keys(environ: dict[str, str]) -> None:
 def test_rejects_missing_non_ascii_or_shared_api_keys(
     environ: dict[str, str], expected_message: str
 ) -> None:
-    result = diagnostics.check_api_keys(environ)
+    names = ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY")
+
+    result = diagnostics.check_api_keys(environ, names)
 
     expected = DiagnosticCheck("API keys", "FAIL", expected_message)
     assert result == expected, "missing, non-ASCII or shared keys must fail"
@@ -548,7 +586,8 @@ def test_collects_every_check_in_order(
             "AUDIODOC_AUDIO_KEY": "audio-secret",
             "AUDIODOC_DOCUMENT_KEY": "document-secret",
             "ALLOW_UNAUTHENTICATED": "false",
-        }
+        },
+        ("AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY"),
     )
 
     expected = [

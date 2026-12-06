@@ -8,11 +8,11 @@ from fastapi import APIRouter, Depends
 from audiodoc.core.http.schemas import ErrorResponse
 from audiodoc.document_engine.engine import DocumentEngine
 from audiodoc.document_engine.http.dependencies import (
-    get_engine as get_document_engine,
+    find_engine as find_document_engine,
 )
 from audiodoc.transcription_engine.engine import TranscriptionEngine
 from audiodoc.transcription_engine.http.dependencies import (
-    get_engine as get_transcription_engine,
+    find_engine as find_transcription_engine,
 )
 
 router = APIRouter()
@@ -36,8 +36,10 @@ router = APIRouter()
     },
 )
 async def ready(
-    transcription: Annotated[TranscriptionEngine, Depends(get_transcription_engine)],
-    document: Annotated[DocumentEngine, Depends(get_document_engine)],
+    transcription: Annotated[
+        TranscriptionEngine | None, Depends(find_transcription_engine)
+    ],
+    document: Annotated[DocumentEngine | None, Depends(find_document_engine)],
 ) -> dict[str, object]:
     """Report whether optional document-processing dependencies are installed.
 
@@ -46,7 +48,11 @@ async def ready(
 
     Returns:
         Boolean Tesseract/DjVuLibre status, available Tesseract languages, and
-        the current Whisper model state. This endpoint requires no API key.
+        the current Whisper model state; the fields of a disabled engine are
+        left out and its checks skipped. This endpoint requires no API key.
 
     """
-    return {**await document.readiness(), **transcription.readiness()}
+    return {
+        **(await document.readiness() if document is not None else {}),
+        **(transcription.readiness() if transcription is not None else {}),
+    }

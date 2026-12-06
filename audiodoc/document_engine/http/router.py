@@ -104,8 +104,9 @@ async def _process_upload(
         503: {
             "model": ErrorResponse,
             "description": (
-                "A required dependency is missing (dependency_missing), "
-                "or the work queue is full (server_busy)."
+                "The engine is disabled on this server (engine_disabled), a "
+                "required dependency is missing (dependency_missing), or the "
+                "work queue is full (server_busy)."
             ),
             "headers": {
                 "Retry-After": {

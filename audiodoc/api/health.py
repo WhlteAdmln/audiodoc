@@ -6,19 +6,23 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from audiodoc.transcription_engine.engine import TranscriptionEngine
-from audiodoc.transcription_engine.http.dependencies import get_engine
+from audiodoc.transcription_engine.http.dependencies import find_engine
 
 router = APIRouter()
 
 
 @router.get("/health")
 async def health(
-    transcription: Annotated[TranscriptionEngine, Depends(get_engine)],
+    transcription: Annotated[TranscriptionEngine | None, Depends(find_engine)],
 ) -> dict[str, object]:
     """Return service liveness, configured model name, and load state.
 
     Returns:
-        A JSON-compatible status object. This endpoint requires no API key.
+        A JSON-compatible status object without the model fields when the
+        transcription engine is disabled. This endpoint requires no API key.
 
     """
-    return {"status": "ok", **transcription.health()}
+    return {
+        "status": "ok",
+        **(transcription.health() if transcription is not None else {}),
+    }

@@ -19,3 +19,14 @@ def test_reports_the_model_of_the_transcription_engine() -> None:
 
     expected = {"status": "ok", "model": "whisper-medium-q8", "loaded": False}
     assert response.json() == expected, "health ignored the engine model"
+
+
+def test_reports_only_the_status_when_transcription_is_disabled() -> None:
+    app = FastAPI()
+    app.state.transcription_engine = None
+    app.include_router(health_module.router)
+
+    response = TestClient(app).get("/health")
+
+    expected = {"status": "ok"}
+    assert response.json() == expected, "health reported a disabled model"
