@@ -53,3 +53,11 @@ EXTRACTION_MESSAGES: dict[str, str] = {
     "pdf_page_label": _PAGE_LABEL,
     "djvu_page_label": _PAGE_LABEL,
 }
+
+SECTION_LABELS: dict[str, str] = {
+    "page": "--- Страница {label} ---",
+    "slide": "--- Слайд {label} ---",
+    "sheet": "--- Лист: {label} ---",
+    "chapter": "{label}",
+    "file": "{label}",
+}

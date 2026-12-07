@@ -10,6 +10,10 @@ The document engine extracts the text of a document upload, with OCR for scanned
 - `check_native_tools()`, `native_checks()` and `native_install_commands()` (`audiodoc/document_engine/diagnostics.py`) return the native tool status, the diagnostic checks of `audiodoc doctor` and the package manager commands that install the missing tools.
 - `REGISTRY` (`audiodoc/document_engine/extractors/__init__.py`) maps each supported format to its extractor; [Adding a format](adding-a-format.md) describes how to extend it.
 
+## Extraction pipeline
+
+An extractor turns the document bytes into blocks (`audiodoc/document_engine/blocks.py`): headings, paragraphs, lists, tables, sections (page, slide, sheet, chapter, file), notes, formulas and omissions, which report a page, row or column cap and show nothing. `Assembler` (`audiodoc/document_engine/assembler.py`) pulls the blocks one by one, checks the deadline between them, renders each with `TextRenderer` (`audiodoc/document_engine/rendering/text.py`), counts the characters with `TextBudget` and stops at the first block that does not fit; a paragraph is cut at the last character that fits and a table at the last row that fits. It returns the text and the `StopReason`. Until each format yields blocks of its own, `adapt()` (`audiodoc/document_engine/extractors/legacy.py`) runs the existing extractor, which still returns a string within its own `TextBudget`, and turns the string into one paragraph.
+
 ## Config
 
 `DocumentConfig` (`audiodoc/document_engine/config.py`) is a frozen dataclass; `Settings.document()` builds it from the environment. The engine reads no environment variable itself.

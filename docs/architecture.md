@@ -11,8 +11,8 @@ Document flow:
 3. `core/http/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
 4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `document_engine/http/router.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
 5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
-6. `pipeline.py` checks input size/type, validates ZIP containers, creates `ExtractContext`, and invokes the extractor from `extractors.REGISTRY`.
-7. Extractors share a `TextBudget` and `Deadline`; `result.py` creates the JSON response.
+6. `pipeline.py` checks input size/type, validates ZIP containers, and runs the extractor from `extractors.REGISTRY` through the block pipeline: the extractor yields blocks (`blocks.py`), and `assembler.py` pulls them one by one, checks the deadline between them, renders each with `rendering/text.py` and stops when the `TextBudget` is full.
+7. `result.py` creates the JSON response.
 
 Audio flow:
 
@@ -94,7 +94,7 @@ For an offline deployment, pre-download the model to a local directory and set `
 
 Processing order is detection → container guards → extractor registry → result. Supported formats are PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU, TXT, MD, HTML, XML, CSV, and RTF. PDF pages that draw content but have no text layer and DJVU pages without a text layer use Tesseract OCR; a blank PDF page is skipped. Each PDF and DJVU page gets a page label. Standalone images and legacy binary Office formats are unsupported.
 
-Extractors receive an `ExtractContext` with a shared character budget, monotonic deadline, and filename. XLSX and ODS sheets have independent row and column caps, and content past a cap marks the result truncated; a DOCX table row wider than `MAX_TABLE_ROW_CELLS` grid cells rejects the document with `400`, and DOCX tables have no row cap and PPTX tables no cap. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
+The extractors still return a string and apply the character budget themselves through an `ExtractContext`; the temporary adapter `extractors/legacy.py` turns that string into one paragraph block and keeps the limit that stopped it. The assembler cuts a paragraph at the last character that fits and a table at the last row that fits, and its state is explicit (`Collecting`, `Stopped`). XLSX and ODS sheets have independent row and column caps, and content past a cap marks the result truncated; a DOCX table row wider than `MAX_TABLE_ROW_CELLS` grid cells rejects the document with `400`, and DOCX tables have no row cap and PPTX tables no cap. A DJVU text layer is cut at its byte cap and marks the result truncated. PDF rendering calculates a safe DPI before allocating the raster image; OCR checks dimensions before copying frames; DJVU process output, time, render dimensions, and TIFF size are bounded.
 
 ## 6. Limits and security boundaries
 
@@ -118,7 +118,7 @@ The root logger uses a consistent format with the request ID. The request ID is 
 - `cli/`: the `audiodoc` command-line parser and one module per command; the `model` command and the Whisper options of `init` come from the transcription engine.
 - `config/`: environment-backed settings and the engine configs built from them.
 - `core/`: the engine-neutral kernel that both engines share: deadlines, bounded work queues, type validation, the base errors with their generic messages, the diagnostic check type and API key splitting; `core/http/` holds the HTTP code that both engines' routes share: request admission with the key check, limited uploads, the error response schema, the error handlers and the ASGI names. It imports no other `audiodoc` module; an import-linter contract enforces this.
-- `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, pipeline, native tool diagnostics with their install commands, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
+- `document_engine/`: the engine object that owns the document queues and the cached native tool check and reports its readiness, the HTTP router with its response schema (`http/`), config, limits, detection, guards, OCR, extractors, the document blocks with their assembler and renderers, pipeline, native tool diagnostics with their install commands, text decoding, the text budget, isolated child-process calls, limited subprocesses, safe logging, and the document errors with their public messages.
 - `transcription_engine/`: the engine object that owns the Whisper model, the audio storage and the transcription queues and reports its health and readiness, the HTTP router with its response schema (`http/`), config with the Whisper language codes, Whisper model, pinned model revisions, threaded recognition, temporary files, the Whisper model and CUDA diagnostics, the command-line parts (`cli.py`: the `model` command and the Whisper options and settings of `init`), and the transcription errors with their public messages.
 - Top-level modules: `main.py` (application factory and lifecycle), `__main__.py` (`python -m audiodoc`), `logging_setup.py` (logging setup with request IDs), `log_filters.py` (secret redaction in log records), `doctor.py` (collects the installation diagnostics of the system and both engines) and `system_diagnostics.py` (system checks), `service.py` (systemd unit rendering and installation) and `env_readers.py` (environment readers).
 - `tests/`: contract, unit, integration and end-to-end (`tests/e2e/`, the real Whisper model) checks.
@@ -137,6 +137,9 @@ audiodoc/
 │   │   ├── guards/
 │   │   ├── http/
 │   │   ├── ocr/
+│   │   ├── rendering/
+│   │   ├── assembler.py
+│   │   ├── blocks.py
 │   │   ├── config.py
 │   │   ├── diagnostics.py
 │   │   ├── engine.py

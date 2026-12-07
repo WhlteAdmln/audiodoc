@@ -8,6 +8,7 @@ from typing import TypeVar, cast
 from xml.dom import Node
 
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
     MAX_EXTRACTED_TEXT_LENGTH,
@@ -50,6 +51,17 @@ def odf_attribute(element: object, name: str) -> object:
     """Read an ODF attribute without depending on the library's missing stubs."""
     getter = cast("Callable[[str], object]", attrgetter("getAttribute")(element))
     return getter(name)
+
+
+@dataclass(frozen=True)
+class DocumentContext:
+    """Carry the deadline and the source name of one document to its extractor."""
+
+    deadline: Deadline
+    filename: str = ""
+
+
+BlockExtractor = Callable[[bytes, DocumentContext], Iterator[Block]]
 
 
 @dataclass
