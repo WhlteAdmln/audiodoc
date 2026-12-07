@@ -305,6 +305,7 @@ source_modules = ["audiodoc.transcription_engine"]
 forbidden_modules = [
     "audiodoc.api",
     "audiodoc.main",
+    "audiodoc.document_engine",
     "audiodoc.config",
     "audiodoc.env_readers",
     "audiodoc.cli",
