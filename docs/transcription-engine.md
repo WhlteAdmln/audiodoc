@@ -63,7 +63,7 @@ The kernel adds `unauthorized`, `server_busy`, `engine_disabled`, `payload_too_l
 
 ## Boundaries
 
-The import-linter contract "Transcription engine has no forbidden dependencies" in `pyproject.toml` forbids imports of `audiodoc.api`, `audiodoc.main`, `audiodoc.config`, `audiodoc.env_readers`, `audiodoc.cli`, `audiodoc.doctor` and `audiodoc.system_diagnostics`, and of the document libraries `pymupdf`, `docx`, `pptx`, `openpyxl`, `ebooklib`, `bs4`, `odf`, `striprtf`, `pytesseract`, `PIL`, `defusedxml` and `psutil`. import-linter sees only `import` statements, not `importlib.import_module()` calls. `make test-transcription-engine` runs the tests of the engine without the other engine or the application.
+The import-linter contract "Transcription engine has no forbidden dependencies" in `pyproject.toml` forbids imports of `audiodoc.api`, `audiodoc.main`, `audiodoc.document_engine`, `audiodoc.config`, `audiodoc.env_readers`, `audiodoc.cli`, `audiodoc.doctor` and `audiodoc.system_diagnostics`, and of the document libraries `pymupdf`, `docx`, `pptx`, `openpyxl`, `ebooklib`, `bs4`, `odf`, `striprtf`, `pytesseract`, `PIL`, `defusedxml` and `psutil`. import-linter sees only `import` statements, not `importlib.import_module()` calls. `make test-transcription-engine` runs the tests of the engine without the other engine or the application.
 
 ## Kernel modules an extracted engine copies
 
