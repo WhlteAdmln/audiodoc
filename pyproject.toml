@@ -46,7 +46,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
-    "hypothesis==6.170.15",
+    "hypothesis==6.170.17",
     "jsonschema==4.26.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
