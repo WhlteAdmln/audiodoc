@@ -6,6 +6,7 @@ import logging
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.errors import BackendError, PayloadTooLargeError
 from audiodoc.core.validation import is_integer
+from audiodoc.document_engine.assembler import Assembler, Assembly
 from audiodoc.document_engine.detection import detect_format
 from audiodoc.document_engine.errors.documents import (
     DocumentRejectedError,
@@ -13,7 +14,8 @@ from audiodoc.document_engine.errors.documents import (
     UnsupportedFormatError,
 )
 from audiodoc.document_engine.extractors import REGISTRY
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.extractors.base import DocumentContext
+from audiodoc.document_engine.extractors.legacy import adapt
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
@@ -21,6 +23,7 @@ from audiodoc.document_engine.limits import (
     MAX_EXTRACTED_TEXT_LENGTH,
 )
 from audiodoc.document_engine.messages import ERROR_MESSAGES
+from audiodoc.document_engine.rendering.text import TextRenderer
 from audiodoc.document_engine.result import (
     DocumentResult,
     ExtractionOutcome,
@@ -83,15 +86,13 @@ def process_document_sync(
 
     """
     limit = _get_text_limit(max_characters)
-    operation_deadline = deadline or Deadline(DOCUMENT_PROCESSING_TIMEOUT)
-    context = ExtractContext(
-        budget=TextBudget(limit),
-        deadline=operation_deadline,
+    context = DocumentContext(
+        deadline=deadline or Deadline(DOCUMENT_PROCESSING_TIMEOUT),
         filename=filename,
     )
 
     try:
-        return _run_extraction(data, filename, context)
+        return _run_extraction(data, context, limit)
 
     except DeadlineExceededError as error:
         raise ProcessingTimeoutError from error
@@ -100,22 +101,22 @@ def process_document_sync(
 
 
 def _run_extraction(
-    data: bytes, filename: str, context: ExtractContext
+    data: bytes, context: DocumentContext, limit: int
 ) -> DocumentResult:
     """Validate the input, extract its text and build the result."""
-    _validate_document_input(data, context)
-    filetype = detect_format(data, filename)
+    _validate_document_input(data, context.deadline)
+    filetype = detect_format(data, context.filename)
     if filetype is None:
         raise UnsupportedFormatError
 
-    context.check()
+    context.deadline.check()
     _validate_zip_document(data, filetype)
-    context.check()
+    context.deadline.check()
 
-    text = _extract_document_text(data, filetype, context)
-    context.check()
+    assembly = _extract_document_text(data, filetype, context, limit)
+    context.deadline.check()
     outcome = ExtractionOutcome(
-        format=filetype, text=text, stop_reason=context.budget.stop_reason
+        format=filetype, text=assembly.text, stop_reason=assembly.stop_reason
     )
     logger.info(
         "Document extracted: format=%s stop_reason=%s",
@@ -136,8 +137,9 @@ def _get_text_limit(max_characters: int | None) -> int:
     return MAX_EXTRACTED_TEXT_LENGTH
 
 
-def _validate_document_input(data: bytes, context: ExtractContext) -> None:
-    context.check()
+def _validate_document_input(data: bytes, deadline: Deadline) -> None:
+    """Reject an empty or oversized document while the deadline holds."""
+    deadline.check()
     if not data:
         raise _EmptyDocumentError
     if len(data) > MAX_DOCUMENT_SIZE:
@@ -155,14 +157,16 @@ def _validate_zip_document(data: bytes, filetype: str) -> None:
 def _extract_document_text(
     data: bytes,
     filetype: str,
-    context: ExtractContext,
-) -> str:
+    context: DocumentContext,
+    limit: int,
+) -> Assembly:
     extractor = REGISTRY.get(filetype)
     if extractor is None:
         raise UnsupportedFormatError
 
+    assembler = Assembler(TextRenderer(), TextBudget(limit), context.deadline)
     try:
-        return extractor(data, context=context)
+        return assembler.assemble(adapt(extractor, limit)(data, context))
     except (BackendError, DeadlineExceededError, MemoryError):
         raise
     except Exception as error:
