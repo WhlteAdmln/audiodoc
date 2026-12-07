@@ -36,19 +36,24 @@ class TextRenderer:
 
     def render(self, block: Block) -> str:
         """Return the plain text of a block, empty when it shows nothing."""
+        lines: tuple[str, ...]
         match block:
-            case Heading(text=text) | Paragraph(text=text) | Note(text=text):
-                return text
-            case Formula(latex=latex):
-                return latex
+            case (
+                Heading(text=text)
+                | Paragraph(text=text)
+                | Note(text=text)
+                | Formula(latex=text)
+            ):
+                lines = (text,)
             case Section(kind=kind, label=label):
-                return self.labels[kind].format(label=label)
+                lines = (self.labels[kind].format(label=label),)
             case Table(rows=rows):
-                return "\n".join(" | ".join(row) for row in rows)
+                lines = tuple(" | ".join(row) for row in rows)
             case ListBlock(items=items):
-                return "\n".join(_lines(items))
+                lines = tuple(_item_lines(items))
             case _:
-                return ""
+                lines = ()
+        return "\n".join(lines)
 
     def separator(self, block: Block) -> str:
         """Return a blank line before a page, chapter or file, else a line break."""
@@ -57,7 +62,8 @@ class TextRenderer:
         return "\n"
 
 
-def _lines(items: tuple[ListItem, ...]) -> Iterator[str]:
+def _item_lines(items: tuple[ListItem, ...]) -> Iterator[str]:
+    """Yield the text of each item, followed by the items nested under it."""
     for item in items:
         yield item.text
-        yield from _lines(item.items)
+        yield from _item_lines(item.items)

@@ -138,6 +138,7 @@ def _get_text_limit(max_characters: int | None) -> int:
 
 
 def _validate_document_input(data: bytes, deadline: Deadline) -> None:
+    """Reject an empty or oversized document while the deadline holds."""
     deadline.check()
     if not data:
         raise _EmptyDocumentError

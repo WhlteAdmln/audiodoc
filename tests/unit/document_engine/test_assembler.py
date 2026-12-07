@@ -187,8 +187,11 @@ def test_checks_the_deadline_between_blocks(monkeypatch: pytest.MonkeyPatch) -> 
         pulled.append("Nachwort")
         yield Paragraph("Nachwort")
 
+    assembler = Assembler(TextRenderer(), TextBudget(83), Deadline(30))
+    stream = blocks()
+
     with pytest.raises(DeadlineExceededError):
-        Assembler(TextRenderer(), TextBudget(83), Deadline(30)).assemble(blocks())
+        assembler.assemble(stream)
 
     expected_empty: list[str] = []
     assert pulled == expected_empty, "a block was pulled after the deadline"

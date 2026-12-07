@@ -24,6 +24,7 @@ def adapt(extractor: Callable[..., str], limit: int) -> BlockExtractor:
     """
 
     def blocks(data: bytes, context: DocumentContext) -> Iterator[Block]:
+        """Yield the text of the wrapped extractor and the limit that stopped it."""
         budget = TextBudget(limit)
         yield Paragraph(
             extractor(
