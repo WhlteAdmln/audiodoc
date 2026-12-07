@@ -166,7 +166,7 @@ def _extract_document_text(
     assembler = Assembler(TextRenderer(), TextBudget(limit), context.deadline)
     try:
         return assembler.assemble(adapt(extractor, limit)(data, context))
-    except (BackendError, MemoryError):
+    except (BackendError, DeadlineExceededError, MemoryError):
         raise
     except Exception as error:
         logger.exception("Document extractor failed: format=%s", filetype)
