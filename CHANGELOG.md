@@ -30,6 +30,10 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#403](https://github.com/WhlteAdmln/audiodoc/issues/403) The live request and lifespan helpers of the `audiodoc.main` tests move into `tests/support`, and a test checks that `/ready` of a transcription-only service reports only the model state.
 - [#432](https://github.com/WhlteAdmln/audiodoc/issues/432) import-linter forbids the transcription engine to import `audiodoc.document_engine`.
 
+### Fixed
+
+- [#435](https://github.com/WhlteAdmln/audiodoc/issues/435) A deadline that expires during document extraction answers `processing_timeout` instead of `document_rejected` and is no longer logged as an extractor failure.
+
 ### Removed
 
 - [#398](https://github.com/WhlteAdmln/audiodoc/issues/398) The router layer test, which always passed since the routers moved into their engines, is removed; the import-linter contracts check the layers.

@@ -958,21 +958,29 @@ def test_maps_deadline_expiration_to_safe_backend_error(
     assert caught.value.code == expected_code, "an expired deadline was not mapped"
 
 
-def test_reports_a_parser_out_of_memory_as_a_payload_too_large(
+@pytest.mark.parametrize(
+    ("failure", "expected_code"),
+    [
+        (MemoryError, "payload_too_large"),
+        (DeadlineExceededError, "processing_timeout"),
+    ],
+)
+def test_maps_a_parser_resource_failure_to_its_error_code(
     monkeypatch: pytest.MonkeyPatch,
+    failure: type[Exception],
+    expected_code: str,
 ) -> None:
     monkeypatch.setattr(pipeline_module, "detect_format", lambda *_args: "txt")
 
-    def exhaust_memory(_data: object, **_kwargs: object) -> Never:
-        raise MemoryError
+    def fail(_data: object, **_kwargs: object) -> Never:
+        raise failure
 
-    monkeypatch.setitem(pipeline_module.REGISTRY, "txt", exhaust_memory)
+    monkeypatch.setitem(pipeline_module.REGISTRY, "txt", fail)
 
-    with pytest.raises(PayloadTooLargeError) as caught:
+    with pytest.raises(BackendError) as caught:
         process_document_sync(b"Vedomost 2026-Q4\n", "vedomost.txt")
 
-    expected_code = "payload_too_large"
-    assert caught.value.code == expected_code, "a parser out of memory was not mapped"
+    assert caught.value.code == expected_code, f"{failure.__name__} was not mapped"
 
 
 def test_rejects_zip_with_corrupt_mimetype_member_as_unsupported() -> None:

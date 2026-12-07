@@ -163,7 +163,7 @@ def _extract_document_text(
 
     try:
         return extractor(data, context=context)
-    except (BackendError, MemoryError):
+    except (BackendError, DeadlineExceededError, MemoryError):
         raise
     except Exception as error:
         logger.exception("Document extractor failed: format=%s", filetype)
