@@ -7,6 +7,9 @@ import stat
 import zipfile
 from pathlib import Path
 
+import pytest
+
+from audiodoc.document_engine.guards import zip_archive as zip_guard
 from tests.support.document_engine.odf_documents import replace_member
 
 ZipEntry = tuple[str | zipfile.ZipInfo, bytes]
@@ -87,3 +90,90 @@ def with_external_entity(data: bytes, member: str, target: str, source: Path) ->
     )
     rewritten = xml_part[:prolog_end] + declaration + body.replace(target, "&leak;", 1)
     return replace_member(data, member, rewritten.encode("utf-8"))
+
+
+def _limited_zip(
+    monkeypatch: pytest.MonkeyPatch,
+    limit_name: str,
+    limit: int,
+    entries: list[ZipEntry] | None = None,
+) -> tuple[bytes, list[ZipEntry]]:
+    """Create an archive with a reduced configured limit."""
+    monkeypatch.setattr(zip_guard, limit_name, limit)
+    return b"<d/>", entries or []
+
+
+def make_zip(attack: str, monkeypatch: pytest.MonkeyPatch) -> bytes:
+    """Build a small DOCX-like archive containing one selected attack."""
+    builders = {
+        "zip_bomb": lambda: (b"A" * 4096, []),
+        "too_many_entries": lambda: _limited_zip(
+            monkeypatch,
+            "MAX_ARCHIVE_FILES",
+            3,
+            [("word/extra.xml", b"<x/>")],
+        ),
+        "nested_archive": lambda: (
+            b"<d/>",
+            [("word/embedded.bin", make_nested_archive())],
+        ),
+        "nested_archive_extension": lambda: (
+            b"<d/>",
+            [("word/embedded.zip", b"not actually nested")],
+        ),
+        "path_traversal": lambda: (b"<d/>", [("../escape.txt", b"escape")]),
+        "absolute_path": lambda: (
+            b"<d/>",
+            [(f"{Path.cwd().anchor}escape.txt", b"escape")],
+        ),
+        "windows_absolute_path": lambda: (
+            b"<d/>",
+            [(r"C:\escape.txt", b"escape")],
+        ),
+        "symlink": lambda: (b"<d/>", [make_symlink_entry()]),
+        "file_size_limit": lambda: _limited_zip(
+            monkeypatch,
+            "MAX_ARCHIVE_FILE_SIZE",
+            3,
+        ),
+        "unpacked_size_limit": lambda: _limited_zip(
+            monkeypatch,
+            "MAX_ARCHIVE_UNPACKED_SIZE",
+            7,
+            [("word/extra.bin", b"1234")],
+        ),
+        "declared_size_lie": lambda: (b"<d/>", []),
+    }
+
+    document, entries = builders[attack]()
+    data = write_zip(document, entries)
+
+    expected_attack = "declared_size_lie"
+    if attack == expected_attack:
+        return lie_about_declared_size(data)
+    return data
+
+
+ZIP_ATTACKS = (
+    "zip_bomb",
+    "nested_archive",
+    "nested_archive_extension",
+    "path_traversal",
+    "absolute_path",
+    "windows_absolute_path",
+    "symlink",
+    "declared_size_lie",
+)
+
+
+LIMITED_ZIP_ATTACKS = ("too_many_entries", "file_size_limit", "unpacked_size_limit")
+
+
+XML_ATTACKS = (
+    billion_laughs_payload(),
+    (
+        b'<?xml version="1.0"?><!DOCTYPE root ['
+        b'<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+        b"<root>&xxe;</root>"
+    ),
+)
