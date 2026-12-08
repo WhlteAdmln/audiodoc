@@ -10,17 +10,24 @@ from defusedxml.common import EntitiesForbidden
 from odf.opendocument import OpenDocumentText
 from odf.text import P
 
+from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from tests.support.document_engine.archive_rewrites import replace_member
 from tests.support.document_engine.builders import create_ocr_image, create_odt
 from tests.support.document_engine.hostile_documents import with_external_entity
 
 
-def test_unknown_odf_type_returns_empty_text() -> None:
-    expected_empty = ""
-    assert extract_odf(create_odt(), "unknown") == expected_empty, (
-        "expected an empty string"
+def _blocks(data: bytes, filetype: str) -> list[Block]:
+    return list(extract_odf(data, filetype, DocumentContext(Deadline(10), "akte.odt")))
+
+
+def test_unknown_odf_type_yields_no_blocks() -> None:
+    expected_empty: list[Block] = []
+    assert _blocks(create_odt(), "unknown") == expected_empty, (
+        "an unknown ODF type yielded blocks"
     )
 
 
@@ -43,7 +50,7 @@ def test_rejects_package_with_malformed_xml_part(content: bytes) -> None:
     data = replace_member(create_odt(), "content.xml", content)
 
     with pytest.raises(DocumentRejectedError) as caught:
-        extract_odf(data, "odt")
+        _blocks(data, "odt")
 
     expected_message = "Некорректный XML-документ"
     assert str(caught.value) == expected_message, "a malformed ODF part was accepted"
@@ -57,7 +64,7 @@ def test_keeps_malformed_part_out_of_stdout(capsys: pytest.CaptureFixture[str]) 
     data = replace_member(create_odt(), "content.xml", content)
 
     with pytest.raises(DocumentRejectedError):
-        extract_odf(data, "odt")
+        _blocks(data, "odt")
 
     expected_empty = ""
     assert capsys.readouterr().out == expected_empty, "document content reached stdout"
@@ -74,8 +81,8 @@ def test_extracts_part_that_relies_on_implied_prefixes() -> None:
     ).encode()
     data = replace_member(create_odt(), "content.xml", content)
 
-    expected_text = "Смета на ремонт"
-    assert extract_odf(data, "odt") == expected_text, (
+    expected_blocks: list[Block] = [Paragraph("Смета на ремонт")]
+    assert _blocks(data, "odt") == expected_blocks, (
         "a part with odfpy implied prefixes was rejected"
     )
 
@@ -86,8 +93,8 @@ def test_extracts_nothing_from_part_without_namespace_declarations() -> None:
     )
     data = replace_member(create_odt(), "content.xml", content)
 
-    expected_empty = ""
-    assert extract_odf(data, "odt") == expected_empty, (
+    expected_empty: list[Block] = []
+    assert _blocks(data, "odt") == expected_empty, (
         "a part without ODF namespaces produced text"
     )
 
@@ -108,7 +115,7 @@ def test_refuses_part_with_an_external_entity(
     data = with_external_entity(create_odt(), member, target, secret)
 
     with pytest.raises(EntitiesForbidden) as caught:
-        extract_odf(data, "odt")
+        _blocks(data, "odt")
 
     assert caught.value.name == entity_name, "the external entity was not refused"
 
@@ -120,7 +127,7 @@ def test_extracts_text_of_a_package_with_a_picture() -> None:
     output = BytesIO()
     document.save(output)
 
-    text = extract_odf(output.getvalue(), "odt")
+    blocks = _blocks(output.getvalue(), "odt")
 
-    expected = "Фото отчёта №5"
-    assert text == expected, "a package with a picture lost its text"
+    expected_blocks: list[Block] = [Paragraph("Фото отчёта №5")]
+    assert blocks == expected_blocks, "a package with a picture lost its text"

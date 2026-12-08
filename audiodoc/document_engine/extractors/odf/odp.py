@@ -1,50 +1,22 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract OpenDocument Presentation slide text within the shared text budget."""
+"""Extract the slide text of an OpenDocument Presentation as blocks."""
+
+from collections.abc import Iterator
 
 from odf import teletype
 from odf.draw import Page
 
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    finish_extraction,
-    make_context,
-    odf_elements,
-    odf_text_blocks,
-)
-from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
+from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
+from audiodoc.document_engine.extractors.base import odf_elements, odf_text_blocks
 
 
-def extract_odp(document: object, *, context: ExtractContext | None = None) -> str:
-    """Extract ODP text until additional content exceeds the shared budget."""
-    ctx = make_context(context)
-    result: list[str] = []
-
-    for index, page in enumerate(odf_elements(document, Page)):
-        if _extract_page_text(page, index + 1, ctx, result):
-            break
-
-    return finish_extraction(result, ctx)
-
-
-def _extract_page_text(
-    page: object,
-    slide_number: int,
-    ctx: ExtractContext,
-    result: list[str],
-) -> bool:
-    """Add the slide label, then its headings and paragraphs; return truncation."""
-    ctx.check()
-    if add_chunk(
-        result,
-        ctx,
-        EXTRACTION_MESSAGES["odf_slide_label"].format(index=slide_number),
-    ):
-        return True
-
-    for paragraph in odf_text_blocks(page):
-        ctx.check()
-        if add_chunk(result, ctx, teletype.extractText(paragraph).strip()):
-            return True
-
-    return False
+def extract_odp(document: object, deadline: Deadline) -> Iterator[Block]:
+    """Yield a section for each slide, followed by its headings and paragraphs."""
+    for number, page in enumerate(odf_elements(document, Page), start=1):
+        deadline.check()
+        yield Section(SectionKind.SLIDE, str(number))
+        for paragraph in odf_text_blocks(page):
+            deadline.check()
+            if text := teletype.extractText(paragraph).strip():
+                yield Paragraph(text)

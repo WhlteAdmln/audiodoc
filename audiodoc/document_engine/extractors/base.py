@@ -143,9 +143,3 @@ def add_rows(
             add_chunk(chunks, context, line)
         if is_budget_spent(context):
             break
-
-
-def finish_extraction(chunks: list[str], context: ExtractContext) -> str:
-    """Check the deadline once more and join the extracted chunks."""
-    context.check()
-    return "\n".join(chunks)

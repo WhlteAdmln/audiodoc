@@ -3,12 +3,13 @@
 
 import io
 import zipfile
+from collections.abc import Generator
 
 from odf.odfmanifest import manifestlist
 from odf.opendocument import load as load_odf
 
-from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext, make_context
+from audiodoc.document_engine.blocks import Block
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.odf.odp import extract_odp
 from audiodoc.document_engine.extractors.odf.ods import extract_ods
 from audiodoc.document_engine.extractors.odf.odt import extract_odt
@@ -68,21 +69,15 @@ def _check_xml_parts(data: bytes) -> None:
 
 
 def extract_odf(
-    data: bytes,
-    filetype: str,
-    *,
-    context: ExtractContext | None = None,
-    deadline: Deadline | None = None,
-) -> str:
-    """Load an ODF package and dispatch extraction with its shared context."""
-    ctx = make_context(context, deadline=deadline)
-    ctx.check()
+    data: bytes, filetype: str, context: DocumentContext
+) -> Generator[Block]:
+    """Load an ODF package and yield the blocks of the extractor of its file type."""
+    context.deadline.check()
     _check_xml_parts(data)
     document = load_odf(io.BytesIO(data))
     extractor = _EXTRACTORS.get(filetype)
-    if extractor is None:
-        return ""
-    return extractor(document, context=ctx)
+    if extractor is not None:
+        yield from extractor(document, context.deadline)
 
 
 __all__ = ["extract_odf", "extract_odp", "extract_ods", "extract_odt"]

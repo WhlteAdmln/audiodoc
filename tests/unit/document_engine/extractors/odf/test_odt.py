@@ -3,40 +3,47 @@
 """Tests for odf odt."""
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.blocks import Block, Paragraph
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.odf import extract_odf
 from audiodoc.document_engine.extractors.odf.odt import extract_odt
-from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.document_engine.builders import create_odt, create_odt_blocks
 from tests.support.document_engine.odf_documents import load_document
 
 
-def test_odt_extracts_headings_and_paragraphs() -> None:
-    text = extract_odf(create_odt(), "odt")
+def _blocks(data: bytes) -> list[Block]:
+    return list(extract_odf(data, "odt", DocumentContext(Deadline(10), "brief.odt")))
 
-    expected_text = "ODT test\nDocument engine works!"
-    assert text == expected_text, "ODF dispatch lost headings or paragraphs"
+
+def test_odt_extracts_headings_and_paragraphs() -> None:
+    blocks = _blocks(create_odt())
+
+    expected_blocks: list[Block] = [
+        Paragraph("ODT test"),
+        Paragraph("Document engine works!"),
+    ]
+    assert blocks == expected_blocks, "ODF dispatch lost headings or paragraphs"
 
 
 def test_extract_odt_reads_a_loaded_document() -> None:
     document = load_document(create_odt())
 
-    text = extract_odt(document)
+    blocks = list(extract_odt(document, Deadline(10)))
 
-    expected_text = "ODT test\nDocument engine works!"
-    assert text == expected_text, "the ODT extractor lost headings or paragraphs"
+    expected_blocks: list[Block] = [
+        Paragraph("ODT test"),
+        Paragraph("Document engine works!"),
+    ]
+    assert blocks == expected_blocks, "the ODT extractor lost headings or paragraphs"
 
 
-def test_extract_odt_cuts_text_at_the_budget() -> None:
-    document = load_document(create_odt())
-    budget = TextBudget(3)
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
+def test_odt_skips_a_paragraph_without_text() -> None:
+    blocks = (("p", "Anlage 1"), ("p", "   "), ("h", "Schluss"))
 
-    text = extract_odt(document, context=context)
+    extracted = _blocks(create_odt_blocks(blocks))
 
-    expected = ("ODT", True)
-    actual = (text, budget.truncated)
-    assert actual == expected, "the heading was not cut at the budget"
+    expected_blocks: list[Block] = [Paragraph("Anlage 1"), Paragraph("Schluss")]
+    assert extracted == expected_blocks, "a paragraph without text became a block"
 
 
 def test_odt_keeps_headings_and_paragraphs_in_document_order() -> None:
@@ -47,16 +54,25 @@ def test_odt_keeps_headings_and_paragraphs_in_document_order() -> None:
         ("p", "Evening at Kirkwall."),
     )
 
-    text = extract_odf(create_odt_blocks(blocks), "odt")
+    extracted = _blocks(create_odt_blocks(blocks))
 
-    expected_text = "Глава первая\nУтро в Твери.\nChapter 2\nEvening at Kirkwall."
-    assert text == expected_text, "the ODT headings did not keep the document order"
+    expected_blocks: list[Block] = [
+        Paragraph("Глава первая"),
+        Paragraph("Утро в Твери."),
+        Paragraph("Chapter 2"),
+        Paragraph("Evening at Kirkwall."),
+    ]
+    assert extracted == expected_blocks, "the ODT headings lost the document order"
 
 
 def test_odt_keeps_a_list_item_between_the_headings_around_it() -> None:
     blocks = (("h", "Zutaten"), ("li", "200 g Mehl"), ("h", "Zubereitung"))
 
-    text = extract_odf(create_odt_blocks(blocks), "odt")
+    extracted = _blocks(create_odt_blocks(blocks))
 
-    expected_text = "Zutaten\n200 g Mehl\nZubereitung"
-    assert text == expected_text, "the ODT list item did not keep the document order"
+    expected_blocks: list[Block] = [
+        Paragraph("Zutaten"),
+        Paragraph("200 g Mehl"),
+        Paragraph("Zubereitung"),
+    ]
+    assert extracted == expected_blocks, "the ODT list item lost the document order"
