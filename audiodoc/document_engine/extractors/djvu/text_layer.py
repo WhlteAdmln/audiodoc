@@ -3,8 +3,10 @@
 
 import codecs
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.errors.djvu import (
     DjvuNoPagesError,
     DjvuTextLayerReadError,
@@ -12,7 +14,6 @@ from audiodoc.document_engine.errors.djvu import (
     DjvuTooManyPagesError,
     InvalidDjvuPageCountError,
 )
-from audiodoc.document_engine.extractors.base import ExtractContext
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_PAGES,
     MAX_EXTRACTED_TEXT_LENGTH,
@@ -23,9 +24,16 @@ from audiodoc.document_engine.subprocess_runner import (
     SubprocessTimeoutError,
     run_limited,
 )
-from audiodoc.document_engine.text_budget import StopReason
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class TextLayer:
+    """The text layer of each page read and whether the byte cap cut it."""
+
+    pages: tuple[str, ...]
+    cut: bool
 
 
 def _decode_cut_output(output: bytes) -> str:
@@ -47,46 +55,48 @@ def _page_count(line: str) -> int:
     return count
 
 
-def _run_djvused(file_path: Path, executable: str, context: ExtractContext) -> str:
-    """Run ``djvused`` once, cutting its output at the text byte cap."""
-    context.check()
+def _run_djvused(
+    file_path: Path, executable: str, deadline: Deadline
+) -> tuple[str, bool]:
+    """Run ``djvused`` once and return its output and whether the byte cap cut it."""
+    deadline.check()
     try:
         return_code, output, stderr = run_limited(
             [executable, str(file_path), "-e", "n; print-pure-txt"],
-            timeout=min(SUBPROCESS_TIMEOUT, max(context.deadline.remaining(), 0.001)),
+            timeout=min(SUBPROCESS_TIMEOUT, max(deadline.remaining(), 0.001)),
             max_output=MAX_EXTRACTED_TEXT_LENGTH * 4,
         )
     except SubprocessOutputLimitError as error:
-        context.check()
-        context.budget.mark_truncated(StopReason.TEXT_LIMIT)
-        return _decode_cut_output(error.output)
+        deadline.check()
+        return _decode_cut_output(error.output), True
     except SubprocessTimeoutError as error:
-        context.check()
+        deadline.check()
         raise DjvuTextLayerTimeoutError from error
     if return_code != 0:
         logger.warning(
             "djvused failed: stderr=%r", stderr.decode("utf-8", errors="replace")
         )
         raise DjvuTextLayerReadError
-    context.check()
-    return output.decode("utf-8", errors="replace")
+    deadline.check()
+    return output.decode("utf-8", errors="replace"), False
 
 
-def read_pages(file_path: Path, executable: str, context: ExtractContext) -> list[str]:
+def read_pages(file_path: Path, executable: str, deadline: Deadline) -> TextLayer:
     """Return the text layer of each page, empty for a page without one.
 
     ``djvused`` prints the page count on its first line, then the text of every
-    page followed by a form feed. Output above the byte cap is cut there, marks the
-    result truncated and yields only the pages read before the cut.
+    page followed by a form feed. Output above the byte cap is cut there and keeps
+    only the pages read before the cut.
     """
-    count_line, _, layer = _run_djvused(file_path, executable, context).partition("\n")
+    output, cut = _run_djvused(file_path, executable, deadline)
+    count_line, _, layer = output.partition("\n")
     count = _page_count(count_line)
     pages = layer.split("\f")
-    if context.budget.truncated:
-        return pages[:count]
+    if cut:
+        return TextLayer(tuple(pages[:count]), cut=True)
     if len(pages) != count + 1 or pages[-1].strip():
         logger.warning(
             "djvused printed %s text pages for %s pages", len(pages) - 1, count
         )
         raise DjvuTextLayerReadError
-    return pages[:-1]
+    return TextLayer(tuple(pages[:-1]), cut=False)

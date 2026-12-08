@@ -2,19 +2,22 @@
 """Synchronous document validation and bounded extraction pipeline."""
 
 import logging
+from collections.abc import Generator
+from contextlib import closing
 
 from audiodoc.core.deadline import Deadline, DeadlineExceededError
 from audiodoc.core.errors import BackendError, PayloadTooLargeError
 from audiodoc.core.validation import is_integer
 from audiodoc.document_engine.assembler import Assembler, Assembly
+from audiodoc.document_engine.blocks import Block
 from audiodoc.document_engine.detection import detect_format
 from audiodoc.document_engine.errors.documents import (
     DocumentRejectedError,
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )
-from audiodoc.document_engine.extractors import REGISTRY
-from audiodoc.document_engine.extractors.base import DocumentContext
+from audiodoc.document_engine.extractors import BLOCK_REGISTRY, REGISTRY
+from audiodoc.document_engine.extractors.base import BlockExtractor, DocumentContext
 from audiodoc.document_engine.extractors.legacy import adapt
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
 from audiodoc.document_engine.limits import (
@@ -160,15 +163,28 @@ def _extract_document_text(
     context: DocumentContext,
     limit: int,
 ) -> Assembly:
-    extractor = REGISTRY.get(filetype)
-    if extractor is None:
-        raise UnsupportedFormatError
-
+    extractor = _block_extractor(filetype, limit)
     assembler = Assembler(TextRenderer(), TextBudget(limit), context.deadline)
     try:
-        return assembler.assemble(adapt(extractor, limit)(data, context))
+        return _assemble(assembler, extractor(data, context))
     except (BackendError, DeadlineExceededError, MemoryError):
         raise
     except Exception as error:
         logger.exception("Document extractor failed: format=%s", filetype)
         raise _DocumentExtractionFailedError from error
+
+
+def _assemble(assembler: Assembler, blocks: Generator[Block]) -> Assembly:
+    """Assemble the blocks and close their extractor, also when assembly fails."""
+    with closing(blocks):
+        return assembler.assemble(blocks)
+
+
+def _block_extractor(filetype: str, limit: int) -> BlockExtractor:
+    """Return the block extractor of a format, adapting a string extractor."""
+    if filetype in BLOCK_REGISTRY:
+        return BLOCK_REGISTRY[filetype]
+    extractor = REGISTRY.get(filetype)
+    if extractor is None:
+        raise UnsupportedFormatError
+    return adapt(extractor, limit)

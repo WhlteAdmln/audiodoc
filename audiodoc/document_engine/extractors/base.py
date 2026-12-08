@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Shared extraction context and helpers for bounded document extractors."""
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import dataclass
 from operator import attrgetter
 from typing import TypeVar, cast
@@ -61,7 +61,7 @@ class DocumentContext:
     filename: str = ""
 
 
-BlockExtractor = Callable[[bytes, DocumentContext], Iterator[Block]]
+BlockExtractor = Callable[[bytes, DocumentContext], Generator[Block]]
 
 
 @dataclass

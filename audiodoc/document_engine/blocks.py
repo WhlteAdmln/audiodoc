@@ -84,7 +84,7 @@ class Formula:
 
 @dataclass(frozen=True)
 class Omission:
-    """A part left out because of a page, row or column cap; it renders nothing."""
+    """A part left out because of a text, row or column cap; it renders nothing."""
 
     reason: StopReason
 

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from PIL import Image
 
-from audiodoc.document_engine.extractors.djvu import extract_djvu
+from audiodoc.document_engine.pipeline import process_document_sync
 from tests.support.document_engine.builders import create_ocr_image
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ def test_scanned_djvu_is_processed_with_ocr(tmp_path: Path) -> None:
     with Image.open(BytesIO(create_ocr_image())) as image:
         djvu_path = _scanned_page(tool_paths["c44"], image, tmp_path / "scanned.djvu")
 
-    text = extract_djvu(djvu_path.read_bytes())
+    text = process_document_sync(djvu_path.read_bytes(), djvu_path.name)["text"]
 
     missing_words = [word for word in ("Document Engine", "Hello") if word not in text]
     expected_missing: list[str] = []
@@ -88,7 +88,7 @@ def test_recognizes_a_scanned_page_after_a_text_page(tmp_path: Path) -> None:
     document = tmp_path / "mixed.djvu"
     _run(tool_paths["djvm"], "-c", str(document), str(text_page), str(scanned))
 
-    text = extract_djvu(document.read_bytes())
+    text = process_document_sync(document.read_bytes(), document.name)["text"]
 
     parts = ("Глава первая", "Страница 2", "Hello")
     missing = [part for part in parts if part not in text]

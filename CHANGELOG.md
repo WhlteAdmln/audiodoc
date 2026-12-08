@@ -30,6 +30,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#403](https://github.com/WhlteAdmln/audiodoc/issues/403) The live request and lifespan helpers of the `audiodoc.main` tests move into `tests/support`, and a test checks that `/ready` of a transcription-only service reports only the model state.
 - [#432](https://github.com/WhlteAdmln/audiodoc/issues/432) import-linter forbids the transcription engine to import `audiodoc.document_engine`.
 - [#413](https://github.com/WhlteAdmln/audiodoc/issues/413) The document pipeline assembles the text from blocks with an explicit stop state and a text renderer, and a temporary adapter runs the existing extractors as block extractors.
+- [#414](https://github.com/WhlteAdmln/audiodoc/issues/414) The PDF and DJVU extractors yield page blocks instead of applying the text budget, so a document is no longer reported truncated when only blank pages follow text that fills the limit exactly.
 - [#436](https://github.com/WhlteAdmln/audiodoc/issues/436) The builders, fakes and case tables of the document pipeline tests move into `tests/support`.
 - [#438](https://github.com/WhlteAdmln/audiodoc/issues/438) The tests replace a member of a ZIP archive with one `replace_member` helper in `tests/support/document_engine/archive_rewrites.py`.
 - [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
@@ -41,6 +42,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 ### Removed
 
 - [#398](https://github.com/WhlteAdmln/audiodoc/issues/398) The router layer test, which always passed since the routers moved into their engines, is removed; the import-linter contracts check the layers.
+- [#414](https://github.com/WhlteAdmln/audiodoc/issues/414) The `page_limit` stop reason, which no extractor reports any more, is removed.
 
 ## [0.4.0] - 2026-12-05
 

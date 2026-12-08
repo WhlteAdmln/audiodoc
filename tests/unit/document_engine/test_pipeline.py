@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import logging
 import zipfile
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Never
@@ -29,7 +30,10 @@ from tests.support.document_engine.corrupt_documents import (
     corrupt_document,
     leaked_details,
 )
-from tests.support.document_engine.djvu_text_layer import prepare_djvu
+from tests.support.document_engine.djvu_text_layer import (
+    prepare_djvu,
+    prepare_djvu_pages,
+)
 from tests.support.document_engine.document_payloads import RecordingPayload
 from tests.support.document_engine.document_uploads import (
     clean_rejection,
@@ -51,7 +55,11 @@ from tests.support.document_engine.pipeline_cases import (
     TEXT_CASES,
     TOLERANT_ROWS,
 )
-from tests.support.document_engine.pymupdf_documents import FakeDocument, HugePdfPage
+from tests.support.document_engine.pymupdf_documents import (
+    FakeDocument,
+    FakePage,
+    HugePdfPage,
+)
 from tests.support.document_engine.server import fixture_document_url
 from tests.support.document_engine.unicode_documents import (
     UNICODE_TEXT,
@@ -593,3 +601,131 @@ def test_rejects_zip_with_corrupt_mimetype_member_as_unsupported() -> None:
     assert caught.value.code == expected_code, (
         "a corrupt mimetype member did not end in a client error"
     )
+
+
+def _open_pdf(monkeypatch: pytest.MonkeyPatch, *pages: FakePage) -> None:
+    monkeypatch.setattr(pipeline_module, "detect_format", lambda *_args: "pdf")
+    document = FakeDocument(pages)
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+
+
+def test_cuts_a_pdf_after_a_page_that_fills_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_pdf(monkeypatch, FakePage("Пролог\tI"), FakePage("Epilogue ii"))
+    first = "--- Страница 1 ---\nПролог\tI"
+
+    result = process_document_sync(b"%PDF-1.7", "akt.pdf", max_characters=len(first))
+
+    outcome = (result["text"], result["truncated"])
+    expected = (first, True)
+    assert outcome == expected, "the page after a full limit was not reported cut"
+
+
+def test_keeps_a_pdf_complete_when_its_last_page_fills_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_pdf(monkeypatch, FakePage("Kapitel ZWÖLF"))
+    limit = len("--- Страница 1 ---\nKapitel ZWÖLF")
+
+    result = process_document_sync(b"%PDF-1.7", "kapitel.pdf", max_characters=limit)
+
+    assert result["truncated"] is False, "a complete PDF was reported cut"
+
+
+def test_keeps_a_pdf_complete_when_only_blank_pages_follow_a_full_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_pdf(monkeypatch, FakePage("Акт 1, сцена"), FakePage(drawn=False))
+    limit = len("--- Страница 1 ---\nАкт 1, сцена")
+
+    result = process_document_sync(b"%PDF-1.7", "scena.pdf", max_characters=limit)
+
+    assert result["truncated"] is False, "a blank page was reported as cut text"
+
+
+def test_reads_one_page_after_a_page_that_fills_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_pdf(monkeypatch, FakePage("Finale №2"), FakePage(), FakePage())
+    scans: list[bytes] = []
+    monkeypatch.setattr(
+        pdf_module,
+        "extract_image_text",
+        lambda image, **_kwargs: scans.append(image) or "Скан 9",
+    )
+    limit = len("--- Страница 1 ---\nFinale №2")
+
+    process_document_sync(b"%PDF-1.7", "finale.pdf", max_characters=limit)
+
+    expected_scans = 1
+    assert len(scans) == expected_scans, "pages past a full limit were recognized"
+
+
+def test_logs_the_text_limit_when_a_page_follows_a_full_limit(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _open_pdf(monkeypatch, FakePage("Глава 5"), FakePage("Глава 6"))
+    caplog.set_level(logging.INFO, logger=pipeline_module.logger.name)
+    limit = len("--- Страница 1 ---\nГлава 5")
+
+    process_document_sync(b"%PDF-1.7", "glavy.pdf", max_characters=limit)
+
+    messages = [record.getMessage() for record in caplog.records]
+    expected = ["Document extracted: format=pdf stop_reason=text_limit"]
+    assert messages == expected, "the stop of a full limit was not logged as text"
+
+
+def test_cuts_a_djvu_after_a_page_that_fills_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepare_djvu_pages(monkeypatch, "Предисловие", "Оглавление")
+    first = "--- Страница 1 ---\nПредисловие"
+
+    result = process_document_sync(
+        b"AT&TFORM djvu", "kniga.djvu", max_characters=len(first)
+    )
+
+    outcome = (result["text"], result["truncated"])
+    expected = (first, True)
+    assert outcome == expected, "the DJVU page after a full limit was not reported cut"
+
+
+def test_keeps_a_djvu_complete_when_its_last_page_fills_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prepare_djvu_pages(monkeypatch, "Anlage 7")
+    limit = len("--- Страница 1 ---\nAnlage 7")
+
+    result = process_document_sync(
+        b"AT&TFORM djvu", "anlage.djvu", max_characters=limit
+    )
+
+    assert result["truncated"] is False, "a complete DJVU was reported cut"
+
+
+def test_closes_the_document_when_the_deadline_expires_between_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = FakeDocument([FakePage(), FakePage()])
+    monkeypatch.setattr(pipeline_module, "detect_format", lambda *_args: "pdf")
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+    expired: list[bool] = []
+    monkeypatch.setattr(
+        pdf_module,
+        "extract_image_text",
+        lambda _image, **_kwargs: expired.append(True) or "Скан 3",
+    )
+
+    def check() -> None:
+        if expired:
+            raise DeadlineExceededError
+
+    with pytest.raises(ProcessingTimeoutError) as caught:
+        process_document_sync(
+            b"%PDF-1.7", "srok.pdf", deadline=SimpleNamespace(check=check)
+        )
+
+    outcome = (caught.value.code, document.closed)
+    expected = ("processing_timeout", True)
+    assert outcome == expected, "the document stayed open after the deadline"

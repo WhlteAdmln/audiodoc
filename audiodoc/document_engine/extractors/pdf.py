@@ -1,27 +1,24 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract PDF text within the budget and mark unprocessed pages as omitted."""
+"""Extract the text of each PDF page, recognizing pages without a text layer."""
 
 import logging
 import math
+from collections.abc import Generator
 
 import pymupdf
 
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-)
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.limits import (
     MAX_DOCUMENT_PAGES,
     MAX_IMAGE_PIXELS,
     PDF_OCR_DPI,
     PDF_OCR_MIN_DPI,
 )
-from audiodoc.document_engine.messages import ERROR_MESSAGES, EXTRACTION_MESSAGES
+from audiodoc.document_engine.messages import ERROR_MESSAGES
 from audiodoc.document_engine.ocr import extract_image_text
-from audiodoc.document_engine.text_budget import StopReason
 
 logger = logging.getLogger(__name__)
 
@@ -79,59 +76,30 @@ def _has_drawn_content(page: pymupdf.Page) -> bool:
     return bool(page.get_bboxlog())
 
 
-def _page_text(page: pymupdf.Page, page_number: int, ctx: ExtractContext) -> str:
+def _page_text(page: pymupdf.Page, page_number: int, deadline: Deadline) -> str:
     """Return the page's text layer, or its OCR text when it only draws content."""
-    ctx.check()
+    deadline.check()
     text = page.get_text("text").strip()
-    ctx.check()
+    deadline.check()
     if text or not _has_drawn_content(page):
         return text
     logger.info("PDF page %s has no text layer; starting OCR", page_number)
-    ctx.check()
+    deadline.check()
     image_data = _render_page_png(page)
-    return extract_image_text(image_data, deadline=ctx.deadline).strip()
+    return extract_image_text(image_data, deadline=deadline).strip()
 
 
-def _stops_after_page(ctx: ExtractContext, *, pages_remain: bool) -> bool:
-    """Return whether extraction stops after a page, marking unread pages."""
-    if ctx.budget.truncated:
-        return True
-    if not ctx.budget.exhausted:
-        return False
-    # Remaining pages are left unread rather than OCRed only to
-    # discover whether they contain text beyond the client limit.
-    if pages_remain:
-        ctx.budget.mark_truncated(StopReason.PAGE_LIMIT)
-    return True
+def extract_pdf(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield the section and text of each page that has text, reading pages lazily.
 
-
-def extract_pdf(
-    data: bytes,
-    *,
-    context: ExtractContext | None = None,
-    deadline: Deadline | None = None,
-) -> str:
-    """Extract PDF text while bounding OCR resolution, pages, time, and output."""
-    ctx = make_context(context, deadline=deadline)
-    result: list[str] = []
-
+    A page is read before its section is yielded, so a page without text yields
+    nothing, and the next page is read only when the caller asks for more blocks.
+    """
     with pymupdf.open(stream=data, filetype="pdf") as document:
         if document.page_count > MAX_DOCUMENT_PAGES:
             raise _PdfTooManyPagesError
-
-        for index, page in enumerate(document):
-            text = _page_text(page, index + 1, ctx)
+        for number, page in enumerate(document, start=1):
+            text = _page_text(page, number, context.deadline)
             if text:
-                add_chunk(
-                    result,
-                    ctx,
-                    (
-                        EXTRACTION_MESSAGES["pdf_page_label"].format(index=index + 1)
-                        + text
-                    ),
-                    separator_length=2,
-                )
-            if _stops_after_page(ctx, pages_remain=index + 1 < document.page_count):
-                break
-
-    return "\n\n".join(result)
+                yield Section(SectionKind.PAGE, str(number))
+                yield Paragraph(text)

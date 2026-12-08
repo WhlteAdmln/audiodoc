@@ -1,10 +1,15 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Registry of Document Engine extractors with a shared bounded context."""
+"""Registry of Document Engine extractors with a shared bounded context.
+
+``BLOCK_REGISTRY`` holds the extractors that yield blocks and ``REGISTRY`` the
+extractors that still return a string; each format moves to blocks until
+``REGISTRY`` holds only block extractors.
+"""
 
 from collections.abc import Callable
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.extractors.base import BlockExtractor, ExtractContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
 from audiodoc.document_engine.extractors.djvu import extract_djvu
 from audiodoc.document_engine.extractors.docx import extract_docx
@@ -37,14 +42,17 @@ def _odf(kind: str) -> Extractor:
     return adapted
 
 
-REGISTRY: dict[str, Extractor] = {
+BLOCK_REGISTRY: dict[str, BlockExtractor] = {
     "pdf": extract_pdf,
+    "djvu": extract_djvu,
+}
+
+REGISTRY: dict[str, Extractor] = {
     "docx": extract_docx,
     "xlsx": extract_xlsx,
     "pptx": extract_pptx,
     "epub": extract_epub,
     "fb2": extract_fb2,
-    "djvu": extract_djvu,
     "odt": _odf("odt"),
     "ods": _odf("ods"),
     "odp": _odf("odp"),
@@ -56,4 +64,4 @@ REGISTRY: dict[str, Extractor] = {
     "rtf": extract_rtf,
 }
 
-__all__ = ["REGISTRY", "Extractor"]
+__all__ = ["BLOCK_REGISTRY", "REGISTRY", "Extractor"]
