@@ -1,8 +1,6 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Russian public messages of the document engine displayed to clients."""
 
-_PAGE_LABEL = "--- Страница {index} ---\n"
-
 ERROR_MESSAGES: dict[str, str] = {
     "document_rejected": "Документ не может быть обработан",
     "xml_forbidden_constructs": "XML содержит запрещённые конструкции",
@@ -49,9 +47,7 @@ EXTRACTION_MESSAGES: dict[str, str] = {
     "pptx_slide_label": "--- Слайд {slide_number} ---",
     "odf_sheet_label": "--- Лист: {name} ---",
     "xlsx_sheet_label": "--- Лист: {name} ---",
-    "ocr_page_label": _PAGE_LABEL,
-    "pdf_page_label": _PAGE_LABEL,
-    "djvu_page_label": _PAGE_LABEL,
+    "ocr_page_label": "--- Страница {index} ---\n",
 }
 
 SECTION_LABELS: dict[str, str] = {

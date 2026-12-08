@@ -75,13 +75,15 @@ class FakeDocument:
         """Store the pages and the page count, which defaults to their number."""
         self.pages = pages
         self.page_count = len(pages) if page_count is None else page_count
+        self.closed = False
 
     def __enter__(self) -> Self:
         """Return the document itself."""
         return self
 
     def __exit__(self, *_args: object) -> bool:
-        """Leave exceptions to the caller."""
+        """Record that the document was closed and leave exceptions to the caller."""
+        self.closed = True
         return False
 
     def __iter__(self) -> Iterator[object]:

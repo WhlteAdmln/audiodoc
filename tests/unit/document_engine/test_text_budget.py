@@ -88,7 +88,7 @@ def test_text_budget_keeps_joined_text_within_limit_for_any_separators(
     operations=st.lists(
         st.one_of(
             st.tuples(st.text(max_size=48), st.integers(min_value=0, max_value=4)),
-            st.sampled_from([StopReason.TEXT_LIMIT, StopReason.PAGE_LIMIT]),
+            st.sampled_from([StopReason.TEXT_LIMIT, StopReason.ROW_LIMIT]),
         ),
         max_size=24,
     ),
@@ -209,7 +209,7 @@ def test_text_budget_can_mark_source_as_incomplete_when_extraction_stops() -> No
     budget = TextBudget(5)
     budget.add("12345")
 
-    budget.mark_truncated(StopReason.PAGE_LIMIT)
+    budget.mark_truncated(StopReason.COLUMN_LIMIT)
 
     expected_state = (True, True)
     assert (budget.exhausted, budget.truncated) == expected_state, (
@@ -239,20 +239,20 @@ def test_text_budget_records_text_limit_when_a_chunk_follows_a_full_budget() -> 
     assert budget.stop_reason is StopReason.TEXT_LIMIT, "a dropped chunk was missed"
 
 
-def test_text_budget_records_page_limit_when_marked() -> None:
+def test_text_budget_records_row_limit_when_marked() -> None:
     budget = TextBudget(6)
     budget.add("Лист_1")
 
-    budget.mark_truncated(StopReason.PAGE_LIMIT)
+    budget.mark_truncated(StopReason.ROW_LIMIT)
 
-    assert budget.stop_reason is StopReason.PAGE_LIMIT, "the page limit was not kept"
+    assert budget.stop_reason is StopReason.ROW_LIMIT, "the row limit was not kept"
 
 
 def test_text_budget_keeps_the_first_stop_reason() -> None:
     budget = TextBudget(2)
     budget.add("Qwerty")
 
-    budget.mark_truncated(StopReason.PAGE_LIMIT)
+    budget.mark_truncated(StopReason.ROW_LIMIT)
 
     assert budget.stop_reason is StopReason.TEXT_LIMIT, "a later reason replaced it"
 

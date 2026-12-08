@@ -2,6 +2,7 @@
 """Isolated tests for the PDF extractor (A4 stage)."""
 
 import math
+from itertools import islice
 from types import SimpleNamespace
 
 import pymupdf
@@ -9,11 +10,11 @@ import pytest
 
 import audiodoc.document_engine.extractors.pdf as pdf_module
 from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.pdf import extract_pdf
 from audiodoc.document_engine.limits import MAX_DOCUMENT_PAGES
-from audiodoc.document_engine.text_budget import StopReason, TextBudget
 from tests.support.document_engine.builders import create_pdf
 from tests.support.document_engine.pymupdf_documents import FakeDocument, FakePage
 
@@ -32,28 +33,35 @@ def fixture_ocr_page(monkeypatch: pytest.MonkeyPatch) -> FakePage:
     return page
 
 
-@pytest.mark.parametrize(
-    "expected_fragment",
-    ["--- Страница 1 ---", "PDF document test"],
-)
-def test_pdf_extracts_existing_text_layer(expected_fragment: str) -> None:
-    text = extract_pdf(create_pdf())
+def _blocks(data: bytes) -> list[Block]:
+    return list(extract_pdf(data, DocumentContext(Deadline(10), "scan.pdf")))
 
-    assert expected_fragment in text, "the text layer and its page header must remain"
+
+def test_pdf_extracts_existing_text_layer() -> None:
+    blocks = _blocks(create_pdf())
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.PAGE, "1"),
+        Paragraph("PDF document test"),
+    ]
+    assert blocks == expected_blocks, "the text layer and its page section were lost"
 
 
 @pytest.mark.usefixtures("ocr_page")
 def test_pdf_uses_ocr_for_page_without_text_layer() -> None:
-    text = extract_pdf(b"fake-pdf")
+    blocks = _blocks(b"fake-pdf")
 
-    expected_text = "--- Страница 1 ---\nOCR result"
-    assert text == expected_text, "a page without a text layer must be recognized"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.PAGE, "1"),
+        Paragraph("OCR result"),
+    ]
+    assert blocks == expected_blocks, "a page without a text layer was not recognized"
 
 
 def test_pdf_renders_page_without_text_layer_at_default_dpi(
     ocr_page: FakePage,
 ) -> None:
-    extract_pdf(b"fake-pdf")
+    _blocks(b"fake-pdf")
 
     expected_render_arguments = {"dpi": 200, "alpha": False}
     assert ocr_page.render_arguments == expected_render_arguments, (
@@ -70,10 +78,13 @@ def test_pdf_skips_ocr_for_a_blank_page(monkeypatch: pytest.MonkeyPatch) -> None
         lambda _image_data, **_kwargs: "распознано",
     )
 
-    text = extract_pdf(b"%PDF-separator")
+    blocks = _blocks(b"%PDF-separator")
 
-    expected_text = "--- Страница 1 ---\nГлава 3"
-    assert text == expected_text, "a blank page was sent to OCR"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.PAGE, "1"),
+        Paragraph("Глава 3"),
+    ]
+    assert blocks == expected_blocks, "a blank page was sent to OCR"
 
 
 def test_pdf_reads_a_blank_page_too_large_for_ocr(
@@ -84,10 +95,31 @@ def test_pdf_reads_a_blank_page_too_large_for_ocr(
     document = FakeDocument([blank, FakePage("Anhang B")])
     monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
 
-    text = extract_pdf(b"%PDF-giant-blank")
+    blocks = _blocks(b"%PDF-giant-blank")
 
-    expected_text = "--- Страница 2 ---\nAnhang B"
-    assert text == expected_text, "a blank oversized page rejected the document"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.PAGE, "2"),
+        Paragraph("Anhang B"),
+    ]
+    assert blocks == expected_blocks, "a blank oversized page rejected the document"
+
+
+def test_pdf_reads_no_page_after_the_blocks_it_has_yielded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    second = FakePage()
+    document = FakeDocument([FakePage(), second])
+    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
+    monkeypatch.setattr(
+        pdf_module,
+        "extract_image_text",
+        lambda _image_data, **_kwargs: "Скан 4",
+    )
+    blocks = extract_pdf(b"%PDF-lazy", DocumentContext(Deadline(10), "lazy.pdf"))
+
+    list(islice(blocks, 2))
+
+    assert second.render_arguments is None, "the next page was read before it was due"
 
 
 def test_pdf_rejects_too_many_pages(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,7 +127,7 @@ def test_pdf_rejects_too_many_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
 
     with pytest.raises(DocumentRejectedError) as error:
-        extract_pdf(b"fake-pdf")
+        _blocks(b"fake-pdf")
 
     expected_message = "\u0412 PDF слишком много страниц"
     assert str(error.value) == expected_message, (
@@ -115,7 +147,7 @@ def test_pdf_reduces_render_dpi_for_oversized_page(
         "extract_image_text",
         lambda _image_data, **_kwargs: "Скан 7",
     )
-    extract_pdf(b"%PDF-oversized")
+    _blocks(b"%PDF-oversized")
     expected_render_arguments = {"dpi": 31, "alpha": False}
     assert page.render_arguments == expected_render_arguments, (
         "an oversized page must be rendered at the reduced DPI"
@@ -130,60 +162,11 @@ def test_pdf_rejects_page_that_cannot_fit_even_at_minimum_dpi(
     document = FakeDocument([page])
     monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
     with pytest.raises(DocumentRejectedError) as error:
-        extract_pdf(b"%PDF-giant")
+        _blocks(b"%PDF-giant")
     expected_message = "Страница PDF слишком велика для безопасного OCR"
     assert str(error.value) == expected_message, (
         "a page too large for the minimum DPI must be rejected"
     )
-
-
-def test_pdf_marks_output_incomplete_when_pages_remain_after_exact_fit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    document = FakeDocument([FakePage("Пролог\tI"), FakePage("Epilogue ii")])
-    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
-    first_page_text = "--- Страница 1 ---\nПролог\tI"
-    budget = TextBudget(len(first_page_text))
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
-
-    text = extract_pdf(b"fake-pdf", context=context)
-
-    expected_result = (first_page_text, True)
-    actual = (text, budget.truncated)
-    assert actual == expected_result, (
-        "the first page must fill the budget and the remaining page must truncate it"
-    )
-
-
-def test_pdf_exact_fit_on_last_page_is_not_truncated(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    document = FakeDocument([FakePage("Kapitel ZWÖLF")])
-    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
-    first_page_text = "--- Страница 1 ---\nKapitel ZWÖLF"
-    budget = TextBudget(len(first_page_text))
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
-
-    text = extract_pdf(b"fake-pdf", context=context)
-
-    expected_result = (first_page_text, False)
-    actual = (text, budget.truncated)
-    assert actual == expected_result, (
-        "a last page that exactly fits must be complete and not truncated"
-    )
-
-
-def test_pdf_records_page_limit_when_pages_remain_after_exact_fit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    document = FakeDocument([FakePage("Акт 1, сцена"), FakePage("Finale №2")])
-    monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
-    budget = TextBudget(len("--- Страница 1 ---\nАкт 1, сцена"))
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
-
-    extract_pdf(b"fake-pdf", context=context)
-
-    assert budget.stop_reason is StopReason.PAGE_LIMIT, "the page limit was missed"
 
 
 @pytest.mark.parametrize(
@@ -200,7 +183,7 @@ def test_pdf_rejects_a_page_with_an_invalid_size(
     monkeypatch.setattr(pdf_module.pymupdf, "open", lambda **_kwargs: document)
 
     with pytest.raises(DocumentRejectedError) as error:
-        extract_pdf(b"%PDF-bent")
+        _blocks(b"%PDF-bent")
 
     expected_message = "Размер страницы PDF некорректен"
     assert str(error.value) == expected_message, "an invalid page size was accepted"
@@ -215,7 +198,7 @@ def test_pdf_refuses_an_encrypted_document_without_its_password() -> None:
     document.close()
 
     with pytest.raises(ValueError, match="encrypted") as error:
-        extract_pdf(data)
+        _blocks(data)
 
     expected_message = "document closed or encrypted"
     assert str(error.value) == expected_message, "an encrypted PDF was read"
@@ -229,17 +212,20 @@ def test_pdf_reads_an_encrypted_document_with_an_empty_user_password() -> None:
     )
     document.close()
 
-    text = extract_pdf(data)
+    blocks = _blocks(data)
 
-    expected_text = "--- Страница 1 ---\nGeheim 77"
-    assert text == expected_text, "a PDF that opens without a password lost text"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.PAGE, "1"),
+        Paragraph("Geheim 77"),
+    ]
+    assert blocks == expected_blocks, "a PDF that opens without a password lost text"
 
 
 def test_pdf_raises_a_file_data_error_for_damaged_bytes() -> None:
     data = b"%PDF-1.7\n%\xe2\xe3 broken trailer 0 obj"
 
     with pytest.raises(pymupdf.FileDataError) as error:
-        extract_pdf(data)
+        _blocks(data)
 
     expected_message = "Failed to open stream"
     assert str(error.value) == expected_message, "damaged PDF bytes were opened"

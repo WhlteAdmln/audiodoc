@@ -4,13 +4,13 @@
 import logging
 from pathlib import Path
 
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.errors.djvu import (
     DjvuOutputTooLargeError,
     DjvuPageRenderError,
     DjvuPageTooLargeError,
     DjvuProcessingTimeoutError,
 )
-from audiodoc.document_engine.extractors.base import ExtractContext, make_context
 from audiodoc.document_engine.limits import (
     DJVU_RENDER_MAX_SIZE,
     MAX_DJVU_PAGE_BYTES,
@@ -28,15 +28,15 @@ logger = logging.getLogger(__name__)
 
 def _run_djvu_command(
     args: list[str],
-    context: ExtractContext,
+    deadline: Deadline,
     *,
     max_output: int = 4096,
 ) -> tuple[int, bytes, bytes]:
     """Run one DjVuLibre command under both the process and document deadlines."""
-    context.check()
-    remaining = context.deadline.remaining()
+    deadline.check()
+    remaining = deadline.remaining()
     if remaining <= 0:
-        context.check()
+        deadline.check()
     try:
         return run_limited(
             args,
@@ -46,7 +46,7 @@ def _run_djvu_command(
     except SubprocessOutputLimitError as error:
         raise DjvuOutputTooLargeError from error
     except SubprocessTimeoutError as error:
-        context.check()
+        deadline.check()
         raise DjvuProcessingTimeoutError from error
 
 
@@ -55,7 +55,7 @@ def _render_page_image(
     image_path: Path,
     ddjvu: str,
     page_number: int,
-    context: ExtractContext,
+    deadline: Deadline,
 ) -> bytes:
     """Render one DJVU page to a bounded TIFF image and return its bytes."""
     return_code, _stdout, stderr = _run_djvu_command(
@@ -67,7 +67,7 @@ def _render_page_image(
             str(file_path),
             str(image_path),
         ],
-        context,
+        deadline,
         max_output=4096,
     )
     if return_code != 0:
@@ -89,12 +89,12 @@ def _recognize_rendered_page(
     image_path: Path,
     ddjvu: str,
     page_number: int,
-    context: ExtractContext,
+    deadline: Deadline,
 ) -> str:
     """Render one DJVU page to an image and recognize its text."""
-    image_data = _render_page_image(file_path, image_path, ddjvu, page_number, context)
-    context.check()
-    return extract_image_text(image_data, deadline=context.deadline).strip()
+    image_data = _render_page_image(file_path, image_path, ddjvu, page_number, deadline)
+    deadline.check()
+    return extract_image_text(image_data, deadline=deadline).strip()
 
 
 def recognize_page(
@@ -102,12 +102,13 @@ def recognize_page(
     temp_path: Path,
     ddjvu: str,
     page_number: int,
-    context: ExtractContext | None = None,
+    deadline: Deadline,
 ) -> str:
     """Render and recognize one DJVU page, always removing the temporary image."""
-    ctx = make_context(context)
     image_path = temp_path / f"page_{page_number}.tiff"
     try:
-        return _recognize_rendered_page(file_path, image_path, ddjvu, page_number, ctx)
+        return _recognize_rendered_page(
+            file_path, image_path, ddjvu, page_number, deadline
+        )
     finally:
         image_path.unlink(missing_ok=True)

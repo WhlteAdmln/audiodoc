@@ -10,10 +10,7 @@ from tests.support.document_engine.corrupt_documents import PRIVATE_DETAIL
 
 
 def _mock_djvu(
-    monkeypatch: pytest.MonkeyPatch,
-    output: bytes = b"DJVU text layer works!",
-    *,
-    return_code: int = 0,
+    monkeypatch: pytest.MonkeyPatch, layer: bytes, *, return_code: int = 0
 ) -> None:
     """Replace DjVuLibre discovery and execution with deterministic responses."""
     tools = DjvuTools("djvused", "ddjvu")
@@ -21,11 +18,7 @@ def _mock_djvu(
     monkeypatch.setattr(
         text_layer_module,
         "run_limited",
-        lambda *_args, **_kwargs: (
-            return_code,
-            b"1\n" + output + b"\f",
-            PRIVATE_DETAIL.encode(),
-        ),
+        lambda *_args, **_kwargs: (return_code, layer, PRIVATE_DETAIL.encode()),
     )
 
 
@@ -39,4 +32,10 @@ def prepare_djvu(
     """Replace DjVuLibre only when the row under test is the DjVu format."""
     djvu_type = "djvu"
     if filetype == djvu_type:
-        _mock_djvu(monkeypatch, output, return_code=return_code)
+        _mock_djvu(monkeypatch, b"1\n" + output + b"\f", return_code=return_code)
+
+
+def prepare_djvu_pages(monkeypatch: pytest.MonkeyPatch, *pages: str) -> None:
+    """Replace DjVuLibre with tools whose text layer holds the given pages."""
+    layer = f"{len(pages)}\n" + "".join(f"{page}\f" for page in pages)
+    _mock_djvu(monkeypatch, layer.encode())

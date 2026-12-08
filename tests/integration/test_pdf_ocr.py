@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from audiodoc.document_engine.extractors.pdf import extract_pdf
+from audiodoc.document_engine.pipeline import process_document_sync
 from tests.support.document_engine.builders import create_scanned_pdf
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ def fixture_scanned_pdf_text(tmp_path: Path) -> str:
     path = tmp_path / "test_scanned.pdf"
     path.write_bytes(create_scanned_pdf())
 
-    return extract_pdf(path.read_bytes())
+    return process_document_sync(path.read_bytes(), path.name)["text"]
 
 
 @pytest.mark.parametrize(

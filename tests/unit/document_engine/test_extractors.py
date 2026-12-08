@@ -4,7 +4,7 @@
 
 import pytest
 
-from audiodoc.document_engine.extractors import REGISTRY
+from audiodoc.document_engine.extractors import BLOCK_REGISTRY, REGISTRY
 from tests.support.document_engine.extractor_matrix import MATRIX
 
 
@@ -21,7 +21,9 @@ def test_matrix_lists_each_format_once() -> None:
 def test_registered_formats_have_matrix_rows() -> None:
     matrix_formats = {row[0] for row in MATRIX}
 
-    assert set(REGISTRY) == matrix_formats, "the matrix rows differ from the registry"
+    registered = set(REGISTRY) | set(BLOCK_REGISTRY)
+
+    assert registered == matrix_formats, "the matrix rows differ from the registry"
 
 
 def test_registry_contains_all_supported_document_formats() -> None:
@@ -44,7 +46,9 @@ def test_registry_contains_all_supported_document_formats() -> None:
         "rtf",
     }
 
-    assert set(REGISTRY) == expected_formats, "the registry formats changed"
+    registered = set(REGISTRY) | set(BLOCK_REGISTRY)
+
+    assert registered == expected_formats, "the registry formats changed"
 
 
 def test_registry_reads_markdown_as_plain_text() -> None:

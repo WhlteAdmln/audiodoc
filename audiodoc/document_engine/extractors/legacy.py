@@ -5,7 +5,7 @@ The adapter is temporary: each format moves to blocks of its own, and the
 adapter goes once no extractor returns a string.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 
 from audiodoc.document_engine.blocks import Block, Omission, Paragraph
 from audiodoc.document_engine.extractors.base import (
@@ -23,7 +23,7 @@ def adapt(extractor: Callable[..., str], limit: int) -> BlockExtractor:
     reported a limit, so the result keeps its stop reason.
     """
 
-    def blocks(data: bytes, context: DocumentContext) -> Iterator[Block]:
+    def blocks(data: bytes, context: DocumentContext) -> Generator[Block]:
         """Yield the text of the wrapped extractor and the limit that stopped it."""
         budget = TextBudget(limit)
         yield Paragraph(
