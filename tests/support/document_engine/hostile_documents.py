@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from audiodoc.document_engine.guards import zip_archive as zip_guard
-from tests.support.document_engine.odf_documents import replace_member
+from tests.support.document_engine.archive_rewrites import replace_member
 
 ZipEntry = tuple[str | zipfile.ZipInfo, bytes]
 _ROOT_ELEMENT = re.compile(r"<([A-Za-z][\w:.-]*)")
