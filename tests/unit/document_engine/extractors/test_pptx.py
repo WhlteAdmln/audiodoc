@@ -9,12 +9,21 @@ from pptx import Presentation
 from pptx.util import Emu
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.blocks import (
+    Block,
+    Paragraph,
+    Section,
+    SectionKind,
+    Table,
+)
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.pptx import extract_pptx
-from audiodoc.document_engine.pipeline import process_document_sync
-from audiodoc.document_engine.text_budget import TextBudget
 from tests.support.document_engine.builders import create_pptx
 from tests.support.document_engine.hostile_documents import with_external_entity
+
+
+def _blocks(data: bytes) -> list[Block]:
+    return list(extract_pptx(data, DocumentContext(Deadline(10), "vortrag.pptx")))
 
 
 def _build_table_pptx() -> bytes:
@@ -49,59 +58,78 @@ def test_pptx_skips_a_table_row_of_empty_cells() -> None:
     output = BytesIO()
     presentation.save(output)
 
-    text = extract_pptx(output.getvalue())
+    blocks = _blocks(output.getvalue())
 
-    expected_text = "--- Слайд 1 ---\nOst | 9c"
-    assert text == expected_text, "an empty table row became a separator line"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Table((("Ost", "9c"),)),
+    ]
+    assert blocks == expected_blocks, "an empty table row became a table row"
 
 
 def test_pptx_extracts_text_inside_nested_group_shapes() -> None:
-    text = extract_pptx(_build_grouped_pptx())
+    blocks = _blocks(_build_grouped_pptx())
 
-    expected_text = "--- Слайд 1 ---\nВложенная подпись 4b"
-    assert text == expected_text, "the text of a grouped shape was lost"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Paragraph("Вложенная подпись 4b"),
+    ]
+    assert blocks == expected_blocks, "the text of a grouped shape was lost"
 
 
 def test_pptx_extracts_table_rows() -> None:
-    data = _build_table_pptx()
+    blocks = _blocks(_build_table_pptx())
 
-    text = process_document_sync(data, "table.pptx")["text"]
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Table((("Name", "Value"),)),
+    ]
+    assert blocks == expected_blocks, "the table row was not extracted"
 
-    table_row = "Name | Value"
-    assert table_row in text, "the table row was not extracted"
 
+def test_pptx_yields_the_rows_of_a_table_in_one_block() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    table = slide.shapes.add_table(2, 1, 0, 0, 3_000_000, 500_000).table
+    table.cell(0, 0).text = "Квартал"
+    table.cell(1, 0).text = "Q4/26"
+    output = BytesIO()
+    presentation.save(output)
 
-def test_pptx_truncates_table_text() -> None:
-    data = _build_table_pptx()
-    budget = TextBudget(20)
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
+    blocks = _blocks(output.getvalue())
 
-    extract_pptx(data, context=context)
-
-    assert budget.truncated is True, "table text over the budget was not truncated"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Table((("Квартал",), ("Q4/26",))),
+    ]
+    assert blocks == expected_blocks, "the rows of a table were split into blocks"
 
 
 def test_pptx_extracts_slide_heading_and_text() -> None:
-    text = extract_pptx(create_pptx())
+    blocks = _blocks(create_pptx())
 
-    expected_text = "--- Слайд 1 ---\nPPTX test\nDocument engine works!"
-    assert text == expected_text, "the slide heading or text was not extracted"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Paragraph("PPTX test"),
+        Paragraph("Document engine works!"),
+    ]
+    assert blocks == expected_blocks, "the slide heading or text was not extracted"
 
 
-def test_pptx_cuts_the_slide_label_at_the_budget() -> None:
+def test_pptx_yields_a_section_for_each_slide() -> None:
     presentation = Presentation()
     presentation.slides.add_slide(presentation.slide_layouts[6])
     presentation.slides.add_slide(presentation.slide_layouts[6])
     output = BytesIO()
     presentation.save(output)
-    budget = TextBudget(5)
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
 
-    text = extract_pptx(output.getvalue(), context=context)
+    blocks = _blocks(output.getvalue())
 
-    expected = ("--- С", True)
-    actual = (text, budget.truncated)
-    assert actual == expected, "the slide label was not cut at the budget"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Section(SectionKind.SLIDE, "2"),
+    ]
+    assert blocks == expected_blocks, "a slide without text lost its section"
 
 
 def test_pptx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> None:
@@ -111,7 +139,10 @@ def test_pptx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> N
         create_pptx(), "ppt/slides/slide1.xml", "Document engine works!", secret
     )
 
-    text = extract_pptx(data)
+    blocks = _blocks(data)
 
-    expected = "--- Слайд 1 ---\nPPTX test"
-    assert text == expected, "an external entity was resolved into the slide text"
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Paragraph("PPTX test"),
+    ]
+    assert blocks == expected_blocks, "an external entity was resolved into the text"

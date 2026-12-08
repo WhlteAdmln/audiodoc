@@ -31,6 +31,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#432](https://github.com/WhlteAdmln/audiodoc/issues/432) import-linter forbids the transcription engine to import `audiodoc.document_engine`.
 - [#413](https://github.com/WhlteAdmln/audiodoc/issues/413) The document pipeline assembles the text from blocks with an explicit stop state and a text renderer, and a temporary adapter runs the existing extractors as block extractors.
 - [#414](https://github.com/WhlteAdmln/audiodoc/issues/414) The PDF and DJVU extractors yield page blocks instead of applying the text budget, so a document is no longer reported truncated when only blank pages follow text that fills the limit exactly.
+- [#415](https://github.com/WhlteAdmln/audiodoc/issues/415) The DOCX, XLSX, PPTX, ODT, ODS and ODP extractors yield blocks instead of applying the text budget, so a text cut inside a table ends with the last whole row, and XLSX cells lose the spaces around their text like the cells of the other formats.
 - [#436](https://github.com/WhlteAdmln/audiodoc/issues/436) The builders, fakes and case tables of the document pipeline tests move into `tests/support`.
 - [#438](https://github.com/WhlteAdmln/audiodoc/issues/438) The tests replace a member of a ZIP archive with one `replace_member` helper in `tests/support/document_engine/archive_rewrites.py`.
 - [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
@@ -43,6 +44,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 
 - [#398](https://github.com/WhlteAdmln/audiodoc/issues/398) The router layer test, which always passed since the routers moved into their engines, is removed; the import-linter contracts check the layers.
 - [#414](https://github.com/WhlteAdmln/audiodoc/issues/414) The `page_limit` stop reason, which no extractor reports any more, is removed.
+- [#415](https://github.com/WhlteAdmln/audiodoc/issues/415) The slide and sheet label messages of the Office and OpenDocument extractors, which the section labels replace, and the `finish_extraction` helper, which nothing calls any more, are removed.
 
 ## [0.4.0] - 2026-12-05
 

@@ -1,62 +1,38 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract slide and table text from PowerPoint within the shared text budget."""
+"""Extract the slide text and tables of a PowerPoint presentation as blocks."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from io import BytesIO
 from typing import TYPE_CHECKING, cast
 
 from pptx import Presentation
 from pptx.shapes.base import BaseShape
 from pptx.shapes.group import GroupShape
-from pptx.slide import Slide
 
 if TYPE_CHECKING:
     from pptx.shapes.autoshape import Shape
     from pptx.shapes.graphfrm import GraphicFrame
 
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
+from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import (
+    Block,
+    Paragraph,
+    Section,
+    SectionKind,
+    Table,
 )
-from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
+from audiodoc.document_engine.extractors.base import DocumentContext
 
 
-def extract_pptx(data: bytes, *, context: ExtractContext | None = None) -> str:
-    """Extract PPTX slide text without repeatedly summing the growing result."""
-    ctx = make_context(context)
+def extract_pptx(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield a section for each slide, followed by the text and tables of its shapes."""
     presentation = Presentation(BytesIO(data))
-    result: list[str] = []
-
-    for index, slide in enumerate(presentation.slides):
-        if _extract_slide_text(slide, index + 1, ctx, result):
-            break
-
-    ctx.check()
-    return "\n".join(result)
-
-
-def _extract_slide_text(
-    slide: Slide,
-    slide_number: int,
-    ctx: ExtractContext,
-    result: list[str],
-) -> bool:
-    ctx.check()
-    if add_chunk(
-        result,
-        ctx,
-        EXTRACTION_MESSAGES["pptx_slide_label"].format(slide_number=slide_number),
-    ):
-        return True
-
-    for shape in _iter_shapes(slide.shapes):
-        ctx.check()
-        _extract_shape_text(shape, ctx, result)
-        if ctx.budget.truncated:
-            return True
-
-    return False
+    for number, slide in enumerate(presentation.slides, start=1):
+        context.deadline.check()
+        yield Section(SectionKind.SLIDE, str(number))
+        for shape in _iter_shapes(slide.shapes):
+            context.deadline.check()
+            yield from _shape_blocks(shape, context.deadline)
 
 
 def _iter_shapes(shapes: Iterable[BaseShape]) -> Iterator[BaseShape]:
@@ -72,39 +48,23 @@ def _iter_shapes(shapes: Iterable[BaseShape]) -> Iterator[BaseShape]:
             yield shape
 
 
-def _extract_shape_text(
-    shape: BaseShape,
-    ctx: ExtractContext,
-    result: list[str],
-) -> None:
+def _shape_blocks(shape: BaseShape, deadline: Deadline) -> Iterator[Block]:
+    """Yield the stripped text of a shape's text frame and its table."""
     if shape.has_text_frame:
-        _extract_text_frame(shape, ctx, result)
-
-    if shape.has_table and not ctx.budget.truncated:
-        _extract_table_rows(shape, ctx, result)
-
-
-def _extract_text_frame(
-    shape: BaseShape,
-    ctx: ExtractContext,
-    result: list[str],
-) -> None:
-    """Add the stripped text of a shape's text frame when it is not empty."""
-    text_shape: Shape = cast("Shape", shape)
-    text = text_shape.text.strip()
-    if text:
-        add_chunk(result, ctx, text)
+        text_shape: Shape = cast("Shape", shape)
+        if text := text_shape.text.strip():
+            yield Paragraph(text)
+    if shape.has_table:
+        table_shape: GraphicFrame = cast("GraphicFrame", shape)
+        yield _table(table_shape, deadline)
 
 
-def _extract_table_rows(
-    shape: BaseShape,
-    ctx: ExtractContext,
-    result: list[str],
-) -> None:
-    """Add the table rows of a shape until the budget is truncated."""
-    table_shape: GraphicFrame = cast("GraphicFrame", shape)
+def _table(table_shape: "GraphicFrame", deadline: Deadline) -> Table:
+    """Return the rows of a table that have at least one cell with text."""
+    rows: list[tuple[str, ...]] = []
     for row in table_shape.table.rows:
-        ctx.check()
-        cells = [cell.text.strip() for cell in row.cells]
-        if any(cells) and add_chunk(result, ctx, " | ".join(cells)):
-            break
+        deadline.check()
+        cells = tuple(cell.text.strip() for cell in row.cells)
+        if any(cells):
+            rows.append(cells)
+    return Table(tuple(rows))

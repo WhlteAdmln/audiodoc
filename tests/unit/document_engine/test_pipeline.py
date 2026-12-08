@@ -21,7 +21,9 @@ from audiodoc.document_engine.errors.documents import (
 )
 from audiodoc.document_engine.extractors import pdf as pdf_module
 from audiodoc.document_engine.pipeline import process_document_sync
+from tests.support.document_engine.block_extractors import RecordingExtractor
 from tests.support.document_engine.builders import (
+    create_docx,
     create_docx_with_embedded_workbook,
     create_long_pptx,
     create_pptx,
@@ -312,6 +314,15 @@ def test_labels_presentation_slides() -> None:
     assert slide_header in result["text"], "the slide header is missing"
 
 
+def test_ends_a_text_cut_inside_a_table_with_the_last_whole_row() -> None:
+    limit = len("DOCX test\nDocument engine works!\nName")
+
+    result = process_document_sync(create_docx(), "kurzfassung.docx", limit)
+
+    expected_text = "DOCX test\nDocument engine works!"
+    assert result["text"] == expected_text, "a part of a table row was returned"
+
+
 @pytest.mark.parametrize(
     ("data", "name", "expected_format", "expected_text"),
     TEXT_CASES,
@@ -398,9 +409,9 @@ def test_validates_zip_before_calling_extractor(
         lambda _data: events.append("validated"),
     )
     monkeypatch.setitem(
-        pipeline_module.REGISTRY,
+        pipeline_module.BLOCK_REGISTRY,
         "docx",
-        lambda _data, **_kwargs: events.append("extracted") or "word",
+        RecordingExtractor(events, "extracted", "word"),
     )
 
     result = pipeline_module.process_document_sync(b"zip payload", "note.docx")
@@ -425,9 +436,9 @@ def test_runs_document_pipeline_steps_in_order(
         lambda _data: events.append("validated zip"),
     )
     monkeypatch.setitem(
-        pipeline_module.REGISTRY,
+        pipeline_module.BLOCK_REGISTRY,
         "odt",
-        lambda _data, **_kwargs: events.append("extracted text") or "Отчёт за Q3",
+        RecordingExtractor(events, "extracted text", "Отчёт за Q3"),
     )
     payload = RecordingPayload(b"PK\x03\x04 office payload", events)
 

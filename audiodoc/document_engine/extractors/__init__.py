@@ -6,10 +6,10 @@ extractors that still return a string; each format moves to blocks until
 ``REGISTRY`` holds only block extractors.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 
-from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import BlockExtractor, ExtractContext
+from audiodoc.document_engine.blocks import Block
+from audiodoc.document_engine.extractors.base import BlockExtractor, DocumentContext
 from audiodoc.document_engine.extractors.csv_text import extract_csv
 from audiodoc.document_engine.extractors.djvu import extract_djvu
 from audiodoc.document_engine.extractors.docx import extract_docx
@@ -27,35 +27,30 @@ from audiodoc.document_engine.extractors.xml_text import extract_xml_text
 Extractor = Callable[..., str]
 
 
-def _odf(kind: str) -> Extractor:
-    """Create an ODF adapter that binds the package's public file type."""
+def _odf(kind: str) -> BlockExtractor:
+    """Create an ODF block extractor that binds the package's public file type."""
 
-    def adapted(
-        data: bytes,
-        *,
-        context: ExtractContext | None = None,
-        deadline: Deadline | None = None,
-    ) -> str:
-        """Dispatch this adapted extractor to the selected ODF format."""
-        return extract_odf(data, kind, context=context, deadline=deadline)
+    def bound(data: bytes, context: DocumentContext) -> Generator[Block]:
+        """Yield the blocks of the selected ODF format."""
+        return extract_odf(data, kind, context)
 
-    return adapted
+    return bound
 
 
 BLOCK_REGISTRY: dict[str, BlockExtractor] = {
     "pdf": extract_pdf,
     "djvu": extract_djvu,
-}
-
-REGISTRY: dict[str, Extractor] = {
     "docx": extract_docx,
     "xlsx": extract_xlsx,
     "pptx": extract_pptx,
-    "epub": extract_epub,
-    "fb2": extract_fb2,
     "odt": _odf("odt"),
     "ods": _odf("ods"),
     "odp": _odf("odp"),
+}
+
+REGISTRY: dict[str, Extractor] = {
+    "epub": extract_epub,
+    "fb2": extract_fb2,
     "txt": extract_plain,
     "md": extract_plain,
     "csv": extract_csv,

@@ -4,7 +4,9 @@
 
 import pytest
 
+from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.extractors import BLOCK_REGISTRY, REGISTRY
+from audiodoc.document_engine.extractors.base import DocumentContext
 from tests.support.document_engine.extractor_matrix import MATRIX
 
 
@@ -63,10 +65,10 @@ def test_odf_registry_entries_dispatch_to_the_correct_type(
     def fake_extract_odf(
         data: object,
         filetype: object,
-        **_kwargs: object,
+        _context: object,
     ) -> object:
         calls.append((data, filetype))
-        return ""
+        return iter(())
 
     monkeypatch.setattr(
         "audiodoc.document_engine.extractors.extract_odf",
@@ -74,7 +76,7 @@ def test_odf_registry_entries_dispatch_to_the_correct_type(
     )
 
     for kind in ("odt", "ods", "odp"):
-        REGISTRY[kind](b"odf")
+        BLOCK_REGISTRY[kind](b"odf", DocumentContext(Deadline(10), "plan.odf"))
 
     expected = [(b"odf", "odt"), (b"odf", "ods"), (b"odf", "odp")]
     assert calls == expected, "each ODF registry entry must pass its own file type"

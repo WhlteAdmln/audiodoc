@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract paragraphs and table rows from Microsoft Word documents in body order."""
+"""Extract paragraphs and tables from Microsoft Word documents in body order."""
 
+from collections.abc import Generator
 from io import BytesIO
 from typing import TypeAlias
 
@@ -8,14 +9,11 @@ from docx import Document
 from docx.document import Document as WordDocument
 from docx.oxml.simpletypes import ST_Merge
 from docx.oxml.table import CT_Row, CT_Tbl, CT_Tc
-from docx.oxml.text.paragraph import CT_P
 
+from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph, Table
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-)
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
 from audiodoc.document_engine.messages import ERROR_MESSAGES
 
@@ -28,44 +26,27 @@ class _TableRowTooWideError(DocumentRejectedError):
     public_message = ERROR_MESSAGES["docx_table_row_too_wide"]
 
 
-def extract_docx(data: bytes, *, context: ExtractContext | None = None) -> str:
-    """Extract DOCX paragraphs and table rows while respecting the text budget."""
-    ctx = make_context(context)
+def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield the body paragraphs with text and the tables in body order."""
     document = Document(BytesIO(data))
-    _validate_table_row_widths(document, ctx)
-    result: list[str] = []
-
-    for block in document.element.body.inner_content_elements:
-        if _extract_block(block, ctx, result):
-            break
-    return "\n".join(result)
-
-
-def _extract_block(
-    block: CT_P | CT_Tbl, ctx: ExtractContext, result: list[str]
-) -> bool:
-    """Add a body paragraph or table and return whether the budget is truncated."""
-    if isinstance(block, CT_P):
-        ctx.check()
-        text = block.text.strip()
-        if text:
-            add_chunk(result, ctx, text)
-        return ctx.budget.truncated
-    return _extract_table_rows(block, ctx, result)
+    _validate_table_row_widths(document, context.deadline)
+    for element in document.element.body.inner_content_elements:
+        context.deadline.check()
+        if isinstance(element, CT_Tbl):
+            yield _table(element, context.deadline)
+        elif text := element.text.strip():
+            yield Paragraph(text)
 
 
-def _extract_table_rows(table: CT_Tbl, ctx: ExtractContext, result: list[str]) -> bool:
-    """Add the non-blank table rows and return whether the budget is truncated."""
+def _table(table: CT_Tbl, deadline: Deadline) -> Table:
+    """Return every row of a table with the cells python-docx `row.cells` gives."""
+    rows: list[tuple[str, ...]] = []
     row_above: _RowStarts = {}
     for row in table.tr_lst:
-        ctx.check()
+        deadline.check()
         cells, row_above = _row_cells(row, row_above)
-        line = " | ".join(cells)
-        if line.strip():
-            add_chunk(result, ctx, line)
-        if ctx.budget.truncated:
-            return True
-    return False
+        rows.append(tuple(cells))
+    return Table(tuple(rows))
 
 
 def _row_cells(row: CT_Row, row_above: _RowStarts) -> tuple[list[str], _RowStarts]:
@@ -100,14 +81,14 @@ def _cell_text(tc: CT_Tc) -> str:
     return "\n".join(paragraph.text for paragraph in tc.p_lst).strip()
 
 
-def _validate_table_row_widths(document: WordDocument, ctx: ExtractContext) -> None:
+def _validate_table_row_widths(document: WordDocument, deadline: Deadline) -> None:
     """Reject rows whose cells span more grid columns than the limit.
 
     python-docx yields a spanned cell once per grid column it spans, so the
     span sum bounds the size of `row.cells`.
     """
     for row in document.element.xpath(".//w:tr"):
-        ctx.check()
+        deadline.check()
         width = sum(cell.grid_span for cell in row.tc_lst)
         if width > MAX_TABLE_ROW_CELLS:
             raise _TableRowTooWideError

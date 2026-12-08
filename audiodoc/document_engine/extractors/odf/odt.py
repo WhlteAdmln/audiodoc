@@ -1,37 +1,28 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract ODT headings and paragraphs within the shared character budget."""
+"""Extract the headings and paragraphs of an ODT document as paragraph blocks."""
 
+from collections.abc import Iterator
 from itertools import chain
 from operator import attrgetter
 
 from odf import teletype
 
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-    odf_text_blocks,
-)
+from audiodoc.core.deadline import Deadline
+from audiodoc.document_engine.blocks import Block, Paragraph
+from audiodoc.document_engine.extractors.base import odf_text_blocks
 
 
-def extract_odt(document: object, *, context: ExtractContext | None = None) -> str:
-    """Extract ODT headings and paragraphs in order, stopping when the budget fills.
+def extract_odt(document: object, deadline: Deadline) -> Iterator[Block]:
+    """Yield a paragraph for each ODT heading and paragraph with text in order.
 
     The body comes first; the page headers and footers of the styles follow it.
     """
-    ctx = make_context(context)
-    result: list[str] = []
     for element in chain.from_iterable(
         odf_text_blocks(part) for part in _parts(document)
     ):
-        ctx.check()
-        text = teletype.extractText(element).strip()
-        if text:
-            add_chunk(result, ctx, text)
-        if ctx.budget.truncated:
-            return "\n".join(result)
-    ctx.check()
-    return "\n".join(result)
+        deadline.check()
+        if text := teletype.extractText(element).strip():
+            yield Paragraph(text)
 
 
 def _parts(document: object) -> list[object]:
