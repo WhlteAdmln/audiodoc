@@ -4,11 +4,9 @@
 from types import MappingProxyType
 
 from audiodoc.core.errors import BackendError
-from tests.support.document_engine.archive_rewrites import (
-    corrupt_archive_crc,
-    rewrite_archive,
-)
+from tests.support.document_engine.archive_rewrites import rewrite_archive
 from tests.support.document_engine.extractor_matrix import Builder
+from tests.support.document_engine.zip_archives import corrupt_archive_crc
 
 PRIVATE_DETAIL = "PRIVATE_PARSER_DETAIL"
 
