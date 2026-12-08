@@ -102,7 +102,7 @@ def test_renders_the_header_of_a_table_with_its_delimiter_row() -> None:
 
 
 def test_renders_each_body_row_of_a_table_as_a_whole_line() -> None:
-    table = Table((("Stadt", "Tage"), ("Kyiv", "7"), ("Lviv", "12")))
+    table = Table((("Stadt", "Grad"), ("Kyiv", "7"), ("Lviv", "12")))
     rows = tuple(MarkdownRenderer().render(table))[1:]
     expected = (
         Fragment("| Kyiv | 7 |", "\n", whole=True),

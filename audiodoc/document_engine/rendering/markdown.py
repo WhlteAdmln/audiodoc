@@ -21,12 +21,14 @@ from audiodoc.document_engine.rendering import Fragment
 
 _BLOCK_SEPARATOR = "\n\n"
 _ROW_SEPARATOR = "\n"
+_COMMENT = "<!-- {} -->"
+_HEADING = "## {}"
 _SECTION_MARKUP = {
-    SectionKind.PAGE: "<!-- {} -->",
-    SectionKind.SLIDE: "<!-- {} -->",
-    SectionKind.SHEET: "## {}",
-    SectionKind.CHAPTER: "## {}",
-    SectionKind.FILE: "## {}",
+    SectionKind.PAGE: _COMMENT,
+    SectionKind.SLIDE: _COMMENT,
+    SectionKind.SHEET: _HEADING,
+    SectionKind.CHAPTER: _HEADING,
+    SectionKind.FILE: _HEADING,
 }
 
 
