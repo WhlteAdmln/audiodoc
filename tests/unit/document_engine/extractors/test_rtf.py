@@ -2,35 +2,32 @@
 
 """Tests for extractors rtf."""
 
-from importlib import import_module
-
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.blocks import Block, Paragraph
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.rtf import extract_rtf
-from audiodoc.document_engine.text_budget import TextBudget
+
+
+def _blocks(data: bytes) -> list[Block]:
+    return list(extract_rtf(data, DocumentContext(Deadline(10), "brief.rtf")))
 
 
 def test_rtf_extractor_preserves_plain_text() -> None:
-    rtf_module = import_module("audiodoc.document_engine.extractors.rtf")
-    plain_text = "RTF test"
-    assert plain_text in rtf_module.extract_rtf(b"{\\rtf1 RTF test}"), (
-        "plain RTF text must be preserved"
-    )
+    blocks = _blocks(rb"{\rtf1 RTF test}")
+
+    expected_blocks: list[Block] = [Paragraph("RTF test")]
+    assert blocks == expected_blocks, "plain RTF text must be preserved"
 
 
-def test_rtf_cuts_text_at_the_budget() -> None:
-    budget = TextBudget(3)
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
+def test_rtf_yields_nothing_for_a_document_without_text() -> None:
+    blocks = _blocks(rb"{\rtf1}")
 
-    text = extract_rtf(rb"{\rtf1 Wort und Satz}", context=context)
-
-    expected = ("Wor", True)
-    actual = (text, budget.truncated)
-    assert actual == expected, "the RTF text was not cut"
+    expected_empty: list[Block] = []
+    assert blocks == expected_empty, "an RTF document without text yielded a block"
 
 
 def test_rtf_decodes_hex_escaped_characters() -> None:
-    text = extract_rtf(rb"{\rtf1\ansi\ansicpg1252 \'e9t\'e9 \'e0 Paris}")
+    blocks = _blocks(rb"{\rtf1\ansi\ansicpg1252 \'e9t\'e9 \'e0 Paris}")
 
-    expected = "été à Paris"
-    assert text == expected, "hex-escaped RTF characters were not decoded"
+    expected_blocks: list[Block] = [Paragraph("été à Paris")]
+    assert blocks == expected_blocks, "hex-escaped RTF characters were not decoded"

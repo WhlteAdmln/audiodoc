@@ -3,17 +3,15 @@
 
 import io
 import re
+from collections.abc import Generator
 from pathlib import Path
 from xml.parsers import expat
 
 from bs4 import BeautifulSoup
 from ebooklib import ITEM_DOCUMENT, epub
 
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-)
+from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
+from audiodoc.document_engine.extractors.base import DocumentContext
 
 NAV_ITEM_NAME = "nav"
 
@@ -106,14 +104,14 @@ def _reading_order(book: epub.EpubBook) -> list[epub.EpubItem]:
     )
 
 
-def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
-    """Extract EPUB content incrementally, skipping navigation and service items."""
-    ctx = make_context(context)
-    book = epub.read_epub(io.BytesIO(data))
-    result: list[str] = []
+def extract_epub(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield an unlabeled chapter section and a paragraph for each chapter with text.
 
+    Navigation and service items are skipped.
+    """
+    book = epub.read_epub(io.BytesIO(data))
     for item in _reading_order(book):
-        ctx.check()
+        context.deadline.check()
         name = item.get_name().lower()
         if isinstance(item, epub.EpubNav) or NAV_ITEM_NAME in Path(name).stem.lower():
             continue
@@ -121,9 +119,6 @@ def extract_epub(data: bytes, *, context: ExtractContext | None = None) -> str:
         soup = BeautifulSoup(_chapter_markup(item), "html.parser")
         for element in soup(["script", "style", "nav"]):
             element.decompose()
-        text = soup.get_text(separator="\n", strip=True)
-        if text:
-            add_chunk(result, ctx, text, separator_length=2)
-        if ctx.budget.truncated:
-            break
-    return "\n\n".join(result)
+        if text := soup.get_text(separator="\n", strip=True):
+            yield Section(SectionKind.CHAPTER, "")
+            yield Paragraph(text)

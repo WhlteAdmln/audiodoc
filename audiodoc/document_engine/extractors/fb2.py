@@ -2,14 +2,11 @@
 """Extract text blocks from FictionBook 2 documents."""
 
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 
+from audiodoc.document_engine.blocks import Block, Paragraph
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-)
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.guards.xml_safe import parse_xml
 from audiodoc.document_engine.messages import ERROR_MESSAGES
 
@@ -52,19 +49,13 @@ def _push_contents(pending: list[ET.Element | str], element: ET.Element) -> None
         pending.append(element.text.strip())
 
 
-def extract_fb2(data: bytes, *, context: ExtractContext | None = None) -> str:
-    """Extract FB2 block text, checking the deadline and budget as it walks."""
-    ctx = make_context(context)
+def extract_fb2(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield a paragraph for each text block of the bodies in document order."""
     root = parse_xml(data)
     bodies = [item for item in root.iter() if item.tag.split("}")[-1] == BODY_TAG]
     if not bodies:
         raise _MissingFb2BodyError
-
-    result: list[str] = []
     for body in bodies:
         for text in _iter_text_blocks(body):
-            ctx.check()
-            add_chunk(result, ctx, text)
-            if ctx.budget.truncated:
-                return "\n".join(result)
-    return "\n".join(result)
+            context.deadline.check()
+            yield Paragraph(text)

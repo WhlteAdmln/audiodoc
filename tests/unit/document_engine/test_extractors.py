@@ -5,7 +5,7 @@
 import pytest
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors import BLOCK_REGISTRY, REGISTRY
+from audiodoc.document_engine.extractors import REGISTRY
 from audiodoc.document_engine.extractors.base import DocumentContext
 from tests.support.document_engine.extractor_matrix import MATRIX
 
@@ -23,7 +23,7 @@ def test_matrix_lists_each_format_once() -> None:
 def test_registered_formats_have_matrix_rows() -> None:
     matrix_formats = {row[0] for row in MATRIX}
 
-    registered = set(REGISTRY) | set(BLOCK_REGISTRY)
+    registered = set(REGISTRY)
 
     assert registered == matrix_formats, "the matrix rows differ from the registry"
 
@@ -48,7 +48,7 @@ def test_registry_contains_all_supported_document_formats() -> None:
         "rtf",
     }
 
-    registered = set(REGISTRY) | set(BLOCK_REGISTRY)
+    registered = set(REGISTRY)
 
     assert registered == expected_formats, "the registry formats changed"
 
@@ -76,7 +76,7 @@ def test_odf_registry_entries_dispatch_to_the_correct_type(
     )
 
     for kind in ("odt", "ods", "odp"):
-        BLOCK_REGISTRY[kind](b"odf", DocumentContext(Deadline(10), "plan.odf"))
+        REGISTRY[kind](b"odf", DocumentContext(Deadline(10), "plan.odf"))
 
     expected = [(b"odf", "odt"), (b"odf", "ods"), (b"odf", "odp")]
     assert calls == expected, "each ODF registry entry must pass its own file type"

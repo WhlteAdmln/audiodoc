@@ -323,6 +323,16 @@ def test_ends_a_text_cut_inside_a_table_with_the_last_whole_row() -> None:
     assert result["text"] == expected_text, "a part of a table row was returned"
 
 
+def test_ends_a_csv_cut_by_the_text_limit_with_the_last_whole_row() -> None:
+    data = b"Ort;Einwohner\nKiel;247000\n"
+    limit = len("Ort | Einwohner\nKiel")
+
+    result = process_document_sync(data, "orte.csv", limit)
+
+    expected = ("Ort | Einwohner", True)
+    assert (result["text"], result["truncated"]) == expected, "a CSV row was split"
+
+
 @pytest.mark.parametrize(
     ("data", "name", "expected_format", "expected_text"),
     TEXT_CASES,
@@ -384,7 +394,7 @@ def test_dispatches_registered_extractor_and_builds_result(
     monkeypatch.setitem(
         pipeline_module.REGISTRY,
         "txt",
-        lambda _data, **_kwargs: "  extracted text  ",
+        RecordingExtractor([], "extracted", "  extracted text  "),
     )
 
     result = pipeline_module.process_document_sync(b"payload", "note.txt")
@@ -409,7 +419,7 @@ def test_validates_zip_before_calling_extractor(
         lambda _data: events.append("validated"),
     )
     monkeypatch.setitem(
-        pipeline_module.BLOCK_REGISTRY,
+        pipeline_module.REGISTRY,
         "docx",
         RecordingExtractor(events, "extracted", "word"),
     )
@@ -436,7 +446,7 @@ def test_runs_document_pipeline_steps_in_order(
         lambda _data: events.append("validated zip"),
     )
     monkeypatch.setitem(
-        pipeline_module.BLOCK_REGISTRY,
+        pipeline_module.REGISTRY,
         "odt",
         RecordingExtractor(events, "extracted text", "Отчёт за Q3"),
     )
@@ -539,7 +549,7 @@ def test_hides_unexpected_extractor_exception(
 ) -> None:
     monkeypatch.setattr(pipeline_module, "detect_format", lambda _data, _name: "txt")
 
-    def fail_extractor(_data: object, **_kwargs: object) -> Never:
+    def fail_extractor(_data: object, _context: object) -> Never:
         error_message = "/private/path/to/parser-internal-error"
         raise RuntimeError(error_message)
 
@@ -591,7 +601,7 @@ def test_maps_a_parser_resource_failure_to_its_error_code(
 ) -> None:
     monkeypatch.setattr(pipeline_module, "detect_format", lambda *_args: "txt")
 
-    def fail(_data: object, **_kwargs: object) -> Never:
+    def fail(_data: object, _context: object) -> Never:
         raise failure
 
     monkeypatch.setitem(pipeline_module.REGISTRY, "txt", fail)
