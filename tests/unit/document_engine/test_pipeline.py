@@ -329,8 +329,9 @@ def test_ends_a_csv_cut_by_the_text_limit_with_the_last_whole_row() -> None:
 
     result = process_document_sync(data, "orte.csv", limit)
 
+    outcome = (result["text"], result["truncated"])
     expected = ("Ort | Einwohner", True)
-    assert (result["text"], result["truncated"]) == expected, "a CSV row was split"
+    assert outcome == expected, "a CSV row was split"
 
 
 @pytest.mark.parametrize(
