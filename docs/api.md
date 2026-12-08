@@ -96,7 +96,7 @@ Response `200`:
 
 ## `POST /process-document`
 
-Extracts text from a supported document. Authentication key: `AUDIODOC_DOCUMENT_KEY`.
+Extracts the text of a supported document as Markdown. Authentication key: `AUDIODOC_DOCUMENT_KEY`.
 
 Request without the optional text budget:
 
@@ -124,6 +124,8 @@ Response `200`:
 ```
 
 `format`, `text`, and `characters` are the required fields of the response. `truncated` is an additional boolean field; clients written before it may ignore it. `characters` is the length of the returned text.
+
+`text` is Markdown: CommonMark with GFM tables. Blocks are separated by a blank line, and text outside tables is not escaped. A table is a GFM table whose first row is the header; a `|` in a cell is escaped and a line break in a cell becomes a space. A page and a slide start with the HTML comments `<!-- Страница N -->` and `<!-- Слайд N -->`, and a sheet, a chapter with a title and a file start with a second-level heading `## <label>`. `characters` and `max_characters` count the Markdown characters, and a cut never splits a table row.
 
 | Status | Meaning |
 | ---: | --- |
@@ -156,7 +158,7 @@ A client may send an identifier containing 8–64 ASCII letters, digits, dots, u
 
 ## Contract version and compatibility
 
-The HTTP contract is the OpenAPI document `contract/openapi.json` in the repository. Its `info.version` is the contract version, currently `1`. The contract tests check that the service matches this document, so a change of the API changes the document in the same pull request.
+The HTTP contract is the OpenAPI document `contract/openapi.json` in the repository. Its `info.version` is the contract version, currently `2`. Version `2` returns the `text` of `/process-document` as Markdown instead of plain text. The contract tests check that the service matches this document, so a change of the API changes the document in the same pull request.
 
 Within one contract version:
 

@@ -9,7 +9,7 @@ FastAPI-сервис с версионированным HTTP-контракто
 ## Возможности
 
 - Распознавание речи с помощью `faster-whisper`.
-- Извлечение текста из PDF (включая OCR), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (включая OCR), TXT, Markdown, HTML, XML, CSV и RTF.
+- Извлечение текста в формате Markdown из PDF (включая OCR), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (включая OCR), TXT, Markdown, HTML, XML, CSV и RTF.
 - Отдельные Bearer-ключи для Whisper и Document Engine.
 - Ограничения размера загрузок, времени обработки, извлечённого текста и очередей задач.
 - Диагностика зависимостей через `/ready`, корреляция логов через `X-Request-ID`, фильтрация секретов.

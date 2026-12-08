@@ -5,8 +5,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.blocks import Block, Omission, Table
-from audiodoc.document_engine.rendering import Renderer
+from audiodoc.document_engine.blocks import Block, Omission
+from audiodoc.document_engine.rendering import Fragment, Renderer
 from audiodoc.document_engine.text_budget import StopReason, TextBudget
 
 
@@ -36,11 +36,10 @@ class Assembler:
     """Pull the blocks of one document and join their rendered text.
 
     The assembler checks the deadline between blocks, counts characters with a
-    text budget and stops pulling blocks at the first one that does not fit. A
-    paragraph is cut at the last character that fits, a table at the last row
-    that fits. An omission renders nothing and only records its reason. The
-    separator before a block is the longest one of the blocks since the last
-    rendered text, so a section without a label still separates its content.
+    text budget and stops pulling blocks at the first fragment that does not fit.
+    A fragment is cut at the last character that fits, unless the renderer marks it
+    whole, as a table row, which is then dropped. An omission renders nothing and
+    only records its reason.
     """
 
     def __init__(
@@ -51,7 +50,6 @@ class Assembler:
         self._budget = budget
         self._deadline = deadline
         self._parts: list[str] = []
-        self._gap = ""
         self._state: Collecting | Stopped = Collecting()
 
     def assemble(self, blocks: Iterable[Block]) -> Assembly:
@@ -65,30 +63,24 @@ class Assembler:
         return Assembly("".join(self._parts), self._reason())
 
     def _take(self, block: Block) -> None:
-        match block:
-            case Omission(reason=reason):
-                self._omit(reason)
-            case Table(rows=rows):
-                for row in rows:
-                    self._add(self._renderer.render(Table((row,))), block, whole=True)
-                    if isinstance(self._state, Stopped):
-                        break
-            case _:
-                self._add(self._renderer.render(block), block, whole=False)
-
-    def _add(self, text: str, block: Block, *, whole: bool) -> None:
-        self._gap = max(self._gap, self._renderer.separator(block), key=len)
-        if not text:
+        if isinstance(block, Omission):
+            self._omit(block.reason)
             return
-        lead = self._gap if self._parts else ""
-        if whole and len(lead) + len(text) > self._budget.limit - self._budget.used:
+        for fragment in self._renderer.render(block):
+            self._add(fragment)
+            if isinstance(self._state, Stopped):
+                break
+
+    def _add(self, fragment: Fragment) -> None:
+        lead = fragment.separator if self._parts else ""
+        room = self._budget.limit - self._budget.used
+        if fragment.whole and len(lead) + len(fragment.text) > room:
             self._stop()
             return
-        piece = self._budget.add(text, separator_length=len(lead))
+        piece = self._budget.add(fragment.text, separator_length=len(lead))
         if piece:
             self._parts.append(lead + piece)
-            self._gap = ""
-        if len(piece) < len(text):
+        if len(piece) < len(fragment.text):
             self._stop()
 
     def _omit(self, reason: StopReason) -> None:

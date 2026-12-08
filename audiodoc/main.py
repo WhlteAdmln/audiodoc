@@ -25,7 +25,7 @@ from audiodoc.logging_setup import configure_logging, split_secrets
 from audiodoc.transcription_engine.engine import TranscriptionEngine
 
 # Increment this on every breaking API change.
-API_VERSION = "1"
+API_VERSION = "2"
 
 
 @asynccontextmanager

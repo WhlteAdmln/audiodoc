@@ -11,7 +11,7 @@ Document flow:
 3. `core/http/admission.py` validates the dedicated Bearer key and reserves one of the requests in flight that the document queue can hold before FastAPI reads the multipart body; a missing or wrong key gets `401` and a full limit gets `503` (`server_busy`) without reading the body.
 4. FastAPI then reads the multipart body and spools a file larger than 1 MiB to the system temporary directory; `document_engine/http/router.py` waits for a slot in the bounded document queue and reads the `file` field into memory with the file-size limit.
 5. `document_engine/runner.py` runs synchronous extraction in a child process with a memory cap, kills it when the deadline expires and keeps the slot until the child has exited.
-6. `pipeline.py` checks input size/type, validates ZIP containers, and runs the extractor of the format from `extractors.REGISTRY` in the block pipeline: the extractor yields blocks (`blocks.py`), and `assembler.py` pulls them one by one, checks the deadline between them, renders each with `rendering/text.py` and stops when the `TextBudget` is full.
+6. `pipeline.py` checks input size/type, validates ZIP containers, and runs the extractor of the format from `extractors.REGISTRY` in the block pipeline: the extractor yields blocks (`blocks.py`), and `assembler.py` pulls them one by one, checks the deadline between them, renders each as Markdown with `rendering/markdown.py` and stops when the `TextBudget` is full.
 7. `result.py` creates the JSON response.
 
 Audio flow:

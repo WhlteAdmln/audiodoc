@@ -310,27 +310,27 @@ def test_extracts_text_of_a_document_with_an_embedded_workbook() -> None:
 def test_labels_presentation_slides() -> None:
     result = process_document_sync(create_pptx(), "deck.pptx")
 
-    slide_header = "--- Слайд 1 ---"
+    slide_header = "<!-- Слайд 1 -->"
     assert slide_header in result["text"], "the slide header is missing"
 
 
 def test_ends_a_text_cut_inside_a_table_with_the_last_whole_row() -> None:
-    limit = len("DOCX test\nDocument engine works!\nName")
+    limit = len("DOCX test\n\nDocument engine works!\n\n| Name")
 
     result = process_document_sync(create_docx(), "kurzfassung.docx", limit)
 
-    expected_text = "DOCX test\nDocument engine works!"
+    expected_text = "DOCX test\n\nDocument engine works!"
     assert result["text"] == expected_text, "a part of a table row was returned"
 
 
 def test_ends_a_csv_cut_by_the_text_limit_with_the_last_whole_row() -> None:
     data = b"Ort;Einwohner\nKiel;247000\n"
-    limit = len("Ort | Einwohner\nKiel")
+    limit = len("| Ort | Einwohner |\n| --- | --- |\n| Kiel")
 
     result = process_document_sync(data, "orte.csv", limit)
 
     outcome = (result["text"], result["truncated"])
-    expected = ("Ort | Einwohner", True)
+    expected = ("| Ort | Einwohner |\n| --- | --- |", True)
     assert outcome == expected, "a CSV row was split"
 
 
@@ -635,7 +635,7 @@ def test_cuts_a_pdf_after_a_page_that_fills_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _open_pdf(monkeypatch, FakePage("Пролог\tI"), FakePage("Epilogue ii"))
-    first = "--- Страница 1 ---\nПролог\tI"
+    first = "<!-- Страница 1 -->\n\nПролог\tI"
 
     result = process_document_sync(b"%PDF-1.7", "akt.pdf", max_characters=len(first))
 
@@ -648,7 +648,7 @@ def test_keeps_a_pdf_complete_when_its_last_page_fills_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _open_pdf(monkeypatch, FakePage("Kapitel ZWÖLF"))
-    limit = len("--- Страница 1 ---\nKapitel ZWÖLF")
+    limit = len("<!-- Страница 1 -->\n\nKapitel ZWÖLF")
 
     result = process_document_sync(b"%PDF-1.7", "kapitel.pdf", max_characters=limit)
 
@@ -659,7 +659,7 @@ def test_keeps_a_pdf_complete_when_only_blank_pages_follow_a_full_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _open_pdf(monkeypatch, FakePage("Акт 1, сцена"), FakePage(drawn=False))
-    limit = len("--- Страница 1 ---\nАкт 1, сцена")
+    limit = len("<!-- Страница 1 -->\n\nАкт 1, сцена")
 
     result = process_document_sync(b"%PDF-1.7", "scena.pdf", max_characters=limit)
 
@@ -676,7 +676,7 @@ def test_reads_one_page_after_a_page_that_fills_the_limit(
         "extract_image_text",
         lambda image, **_kwargs: scans.append(image) or "Скан 9",
     )
-    limit = len("--- Страница 1 ---\nFinale №2")
+    limit = len("<!-- Страница 1 -->\n\nFinale №2")
 
     process_document_sync(b"%PDF-1.7", "finale.pdf", max_characters=limit)
 
@@ -689,7 +689,7 @@ def test_logs_the_text_limit_when_a_page_follows_a_full_limit(
 ) -> None:
     _open_pdf(monkeypatch, FakePage("Глава 5"), FakePage("Глава 6"))
     caplog.set_level(logging.INFO, logger=pipeline_module.logger.name)
-    limit = len("--- Страница 1 ---\nГлава 5")
+    limit = len("<!-- Страница 1 -->\n\nГлава 5")
 
     process_document_sync(b"%PDF-1.7", "glavy.pdf", max_characters=limit)
 
@@ -702,7 +702,7 @@ def test_cuts_a_djvu_after_a_page_that_fills_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     prepare_djvu_pages(monkeypatch, "Предисловие", "Оглавление")
-    first = "--- Страница 1 ---\nПредисловие"
+    first = "<!-- Страница 1 -->\n\nПредисловие"
 
     result = process_document_sync(
         b"AT&TFORM djvu", "kniga.djvu", max_characters=len(first)
@@ -717,7 +717,7 @@ def test_keeps_a_djvu_complete_when_its_last_page_fills_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     prepare_djvu_pages(monkeypatch, "Anlage 7")
-    limit = len("--- Страница 1 ---\nAnlage 7")
+    limit = len("<!-- Страница 1 -->\n\nAnlage 7")
 
     result = process_document_sync(
         b"AT&TFORM djvu", "anlage.djvu", max_characters=limit

@@ -46,10 +46,12 @@ EXTRACTION_MESSAGES: dict[str, str] = {
     "ocr_page_label": "--- Страница {index} ---\n",
 }
 
+_BARE_LABEL = "{label}"
+
 SECTION_LABELS: dict[str, str] = {
-    "page": "--- Страница {label} ---",
-    "slide": "--- Слайд {label} ---",
-    "sheet": "--- Лист: {label} ---",
-    "chapter": "{label}",
-    "file": "{label}",
+    "page": "Страница {label}",
+    "slide": "Слайд {label}",
+    "sheet": _BARE_LABEL,
+    "chapter": _BARE_LABEL,
+    "file": _BARE_LABEL,
 }

@@ -25,7 +25,7 @@ from audiodoc.document_engine.limits import (
     MAX_EXTRACTED_TEXT_LENGTH,
 )
 from audiodoc.document_engine.messages import ERROR_MESSAGES
-from audiodoc.document_engine.rendering.text import TextRenderer
+from audiodoc.document_engine.rendering.markdown import MarkdownRenderer
 from audiodoc.document_engine.result import (
     DocumentResult,
     ExtractionOutcome,
@@ -165,7 +165,7 @@ def _extract_document_text(
     extractor = REGISTRY.get(filetype)
     if extractor is None:
         raise UnsupportedFormatError
-    assembler = Assembler(TextRenderer(), TextBudget(limit), context.deadline)
+    assembler = Assembler(MarkdownRenderer(), TextBudget(limit), context.deadline)
     try:
         return _assemble(assembler, extractor(data, context))
     except (BackendError, DeadlineExceededError, MemoryError):
