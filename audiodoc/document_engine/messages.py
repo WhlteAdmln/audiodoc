@@ -47,9 +47,9 @@ EXTRACTION_MESSAGES: dict[str, str] = {
 }
 
 SECTION_LABELS: dict[str, str] = {
-    "page": "--- Страница {label} ---",
-    "slide": "--- Слайд {label} ---",
-    "sheet": "--- Лист: {label} ---",
+    "page": "Страница {label}",
+    "slide": "Слайд {label}",
+    "sheet": "{label}",
     "chapter": "{label}",
     "file": "{label}",
 }

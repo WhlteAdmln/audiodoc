@@ -9,7 +9,7 @@ This documentation describes the `main` branch, which can hold changes listed un
 ## Features
 
 - Speech recognition with `faster-whisper`.
-- Text extraction from PDF (including OCR), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (including OCR), TXT, Markdown, HTML, XML, CSV, and RTF.
+- Text extraction as Markdown from PDF (including OCR), DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, DJVU (including OCR), TXT, Markdown, HTML, XML, CSV, and RTF.
 - Separate Bearer keys for Whisper and Document Engine.
 - Bounded upload sizes, processing time, extracted text, and work queues.
 - Dependency diagnostics at `/ready`, request correlation with `X-Request-ID`, and log-secret redaction.

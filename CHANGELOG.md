@@ -36,6 +36,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#436](https://github.com/WhlteAdmln/audiodoc/issues/436) The builders, fakes and case tables of the document pipeline tests move into `tests/support`.
 - [#438](https://github.com/WhlteAdmln/audiodoc/issues/438) The tests replace a member of a ZIP archive with one `replace_member` helper in `tests/support/document_engine/archive_rewrites.py`.
 - [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
+- [#417](https://github.com/WhlteAdmln/audiodoc/issues/417) `/process-document` returns its `text` as Markdown with GFM tables, which breaks the contract and raises its version to `2`.
 
 ### Fixed
 
@@ -47,6 +48,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#414](https://github.com/WhlteAdmln/audiodoc/issues/414) The `page_limit` stop reason, which no extractor reports any more, is removed.
 - [#415](https://github.com/WhlteAdmln/audiodoc/issues/415) The slide and sheet label messages of the Office and OpenDocument extractors, which the section labels replace, and the `finish_extraction` helper, which nothing calls any more, are removed.
 - [#416](https://github.com/WhlteAdmln/audiodoc/issues/416) The temporary adapter of string extractors, the separate block registry and the budget helpers and budget field of the extraction context are removed.
+- [#417](https://github.com/WhlteAdmln/audiodoc/issues/417) The plain text renderer `TextRenderer`, which the Markdown renderer replaces, is removed.
 
 ## [0.4.0] - 2026-12-05
 
