@@ -16,9 +16,8 @@ from audiodoc.document_engine.errors.documents import (
     ProcessingTimeoutError,
     UnsupportedFormatError,
 )
-from audiodoc.document_engine.extractors import BLOCK_REGISTRY, REGISTRY
-from audiodoc.document_engine.extractors.base import BlockExtractor, DocumentContext
-from audiodoc.document_engine.extractors.legacy import adapt
+from audiodoc.document_engine.extractors import REGISTRY
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.guards.zip_archive import validate_zip_archive
 from audiodoc.document_engine.limits import (
     DOCUMENT_PROCESSING_TIMEOUT,
@@ -163,7 +162,9 @@ def _extract_document_text(
     context: DocumentContext,
     limit: int,
 ) -> Assembly:
-    extractor = _block_extractor(filetype, limit)
+    extractor = REGISTRY.get(filetype)
+    if extractor is None:
+        raise UnsupportedFormatError
     assembler = Assembler(TextRenderer(), TextBudget(limit), context.deadline)
     try:
         return _assemble(assembler, extractor(data, context))
@@ -178,13 +179,3 @@ def _assemble(assembler: Assembler, blocks: Generator[Block]) -> Assembly:
     """Assemble the blocks and close their extractor, also when assembly fails."""
     with closing(blocks):
         return assembler.assemble(blocks)
-
-
-def _block_extractor(filetype: str, limit: int) -> BlockExtractor:
-    """Return the block extractor of a format, adapting a string extractor."""
-    if filetype in BLOCK_REGISTRY:
-        return BLOCK_REGISTRY[filetype]
-    extractor = REGISTRY.get(filetype)
-    if extractor is None:
-        raise UnsupportedFormatError
-    return adapt(extractor, limit)

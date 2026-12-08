@@ -3,32 +3,31 @@
 """Tests for extractors plain."""
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.extractors.base import ExtractContext
+from audiodoc.document_engine.blocks import Block, Paragraph
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.plain import extract_plain
-from audiodoc.document_engine.text_budget import TextBudget
+
+
+def _blocks(data: bytes) -> list[Block]:
+    return list(extract_plain(data, DocumentContext(Deadline(10), "notiz.txt")))
 
 
 def test_plain_extracts_utf8_and_removes_bom() -> None:
-    expected_extract_plain = "Hello\nworld"
-    assert extract_plain(b"\xef\xbb\xbfHello\nworld") == expected_extract_plain, (
-        "the BOM must be removed from UTF-8 text"
-    )
+    blocks = _blocks(b"\xef\xbb\xbfHello\nworld")
+
+    expected_blocks: list[Block] = [Paragraph("Hello\nworld")]
+    assert blocks == expected_blocks, "the BOM must be removed from UTF-8 text"
 
 
 def test_plain_decodes_windows_1251_text() -> None:
-    data = "Заметка: купить хлеб".encode("cp1251")
-    expected = "Заметка: купить хлеб"
-    assert extract_plain(data) == expected, (
-        "windows-1251 text became replacement characters"
-    )
+    blocks = _blocks("Заметка: купить хлеб".encode("cp1251"))
+
+    expected_blocks: list[Block] = [Paragraph("Заметка: купить хлеб")]
+    assert blocks == expected_blocks, "windows-1251 text became replacement characters"
 
 
-def test_plain_cuts_text_at_the_budget() -> None:
-    budget = TextBudget(4)
-    context = ExtractContext(budget=budget, deadline=Deadline(10))
+def test_plain_yields_nothing_for_an_empty_file() -> None:
+    blocks = _blocks(b"")
 
-    text = extract_plain("Утро, 6:40".encode(), context=context)
-
-    expected = ("Утро", True)
-    actual = (text, budget.truncated)
-    assert actual == expected, "the plain text was not cut"
+    expected_empty: list[Block] = []
+    assert blocks == expected_empty, "an empty file yielded a block"

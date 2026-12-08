@@ -1,23 +1,17 @@
 # Copyright (c) 2026 Nikolai Zelensky
-"""Extract non-empty text nodes from XML within the shared text budget."""
+"""Extract non-empty text nodes from XML."""
 
-from audiodoc.document_engine.extractors.base import (
-    ExtractContext,
-    add_chunk,
-    make_context,
-)
+from collections.abc import Generator
+
+from audiodoc.document_engine.blocks import Block, Paragraph
+from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.guards.xml_safe import parse_xml
 
 
-def extract_xml_text(data: bytes, *, context: ExtractContext | None = None) -> str:
-    """Extract XML text nodes in document order with deadline checks."""
-    ctx = make_context(context)
+def extract_xml_text(data: bytes, context: DocumentContext) -> Generator[Block]:
+    """Yield a paragraph for each stripped text node in document order."""
     root = parse_xml(data)
-    result: list[str] = []
     for text in root.itertext():
-        ctx.check()
-        if text.strip():
-            add_chunk(result, ctx, text.strip())
-        if ctx.budget.truncated:
-            break
-    return "\n".join(result)
+        context.deadline.check()
+        if stripped := text.strip():
+            yield Paragraph(stripped)
