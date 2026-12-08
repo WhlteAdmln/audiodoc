@@ -11,6 +11,7 @@ import pytest
 
 from audiodoc.document_engine.guards import zip_archive as zip_guard
 from tests.support.document_engine.archive_rewrites import replace_member
+from tests.support.document_engine.zip_archives import lie_about_declared_size
 
 ZipEntry = tuple[str | zipfile.ZipInfo, bytes]
 _ROOT_ELEMENT = re.compile(r"<([A-Za-z][\w:.-]*)")
@@ -43,17 +44,6 @@ def write_zip(document: bytes, entries: list[ZipEntry]) -> bytes:
         for name, payload in entries:
             archive.writestr(name, payload)
     return output.getvalue()
-
-
-def lie_about_declared_size(data: bytes) -> bytes:
-    """Change the central-directory size without changing member contents."""
-    corrupted = bytearray(data)
-    position = data.find(b"PK\x01\x02")
-    if position < 0:
-        message = "the archive has no central directory record"
-        raise AssertionError(message)
-    corrupted[position + 24 : position + 28] = (1).to_bytes(4, "little")
-    return bytes(corrupted)
 
 
 def billion_laughs_payload() -> bytes:

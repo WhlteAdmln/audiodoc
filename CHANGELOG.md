@@ -32,6 +32,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#413](https://github.com/WhlteAdmln/audiodoc/issues/413) The document pipeline assembles the text from blocks with an explicit stop state and a text renderer, and a temporary adapter runs the existing extractors as block extractors.
 - [#436](https://github.com/WhlteAdmln/audiodoc/issues/436) The builders, fakes and case tables of the document pipeline tests move into `tests/support`.
 - [#438](https://github.com/WhlteAdmln/audiodoc/issues/438) The tests replace a member of a ZIP archive with one `replace_member` helper in `tests/support/document_engine/archive_rewrites.py`.
+- [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
 
 ### Fixed
 
