@@ -315,11 +315,11 @@ def test_labels_presentation_slides() -> None:
 
 
 def test_ends_a_text_cut_inside_a_table_with_the_last_whole_row() -> None:
-    limit = len("DOCX test\n\nDocument engine works!\n\n| Name")
+    limit = len("# DOCX test\n\nDocument engine works!\n\n| Name")
 
     result = process_document_sync(create_docx(), "kurzfassung.docx", limit)
 
-    expected_text = "DOCX test\n\nDocument engine works!"
+    expected_text = "# DOCX test\n\nDocument engine works!"
     assert result["text"] == expected_text, "a part of a table row was returned"
 
 

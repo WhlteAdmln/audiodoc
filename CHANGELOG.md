@@ -39,6 +39,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#417](https://github.com/WhlteAdmln/audiodoc/issues/417) `/process-document` returns its `text` as Markdown with GFM tables, which breaks the contract and raises its version to `2`.
 - [#449](https://github.com/WhlteAdmln/audiodoc/issues/449) OCR no longer puts a plain text page label before each frame of a multi-frame image, so only the Markdown renderer marks pages.
 - [#418](https://github.com/WhlteAdmln/audiodoc/issues/418) HTML, EPUB and FB2 documents keep their headings, lists, tables and quotations as Markdown, inline elements no longer split a sentence and an HTML page title no longer appears twice.
+- [#419](https://github.com/WhlteAdmln/audiodoc/issues/419) DOCX and ODT documents keep their headings and their bulleted and numbered lists, nested by level, as Markdown.
 - [#451](https://github.com/WhlteAdmln/audiodoc/issues/451) A list nested in an HTML or EPUB list keeps its own type, so an `ul` inside an `ol` keeps its bullets and an `ol` inside an `ul` its numbers.
 
 ### Fixed

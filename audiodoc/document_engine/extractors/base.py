@@ -24,21 +24,31 @@ def odf_elements(document: object, element_type: object) -> Iterable[object]:
     return getter(element_type)
 
 
-def odf_text_blocks(node: object) -> Iterator[object]:
-    """Yield the ODF headings and paragraphs under a node in document order.
+def odf_text_blocks(
+    node: object, units: frozenset[tuple[str, str]] = frozenset()
+) -> Iterator[object]:
+    """Yield the ODF headings, paragraphs and unit elements under a node in order.
 
     A paragraph nested in another one, as in a frame anchored to it, follows it.
+    A unit element is yielded whole instead of its contents.
     """
     stack = [node]
     while stack:
         element = stack.pop()
-        if attrgetter("qname")(element) in _ODF_TEXT_BLOCKS:
+        qname = attrgetter("qname")(element)
+        if qname in _ODF_TEXT_BLOCKS or qname in units:
             yield element
-        stack.extend(
-            child
-            for child in reversed(attrgetter("childNodes")(element))
-            if attrgetter("nodeType")(child) == Node.ELEMENT_NODE
-        )
+        if qname not in units:
+            stack.extend(odf_children(element))
+
+
+def odf_children(element: object) -> list[object]:
+    """Return the child elements of an ODF element, last child first."""
+    return [
+        child
+        for child in reversed(attrgetter("childNodes")(element))
+        if attrgetter("nodeType")(child) == Node.ELEMENT_NODE
+    ]
 
 
 def odf_attribute(element: object, name: str) -> object:
