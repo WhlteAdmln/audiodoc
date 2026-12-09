@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
+from audiodoc.document_engine.blocks import (
+    Block,
+    Heading,
+    Paragraph,
+    Section,
+    SectionKind,
+)
 from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.epub import extract_epub
 from tests.support.document_engine.archive_rewrites import replace_member
@@ -26,11 +32,25 @@ def _chapter(text: str) -> list[Block]:
     return [Section(SectionKind.CHAPTER, ""), Paragraph(text)]
 
 
-def test_epub_yields_an_unlabeled_section_and_a_paragraph_for_a_chapter() -> None:
+def test_epub_yields_an_unlabeled_section_and_the_blocks_of_a_chapter() -> None:
     blocks = _blocks(create_epub())
+    expected_blocks: list[Block] = [
+        Section(SectionKind.CHAPTER, ""),
+        Heading(1, "EPUB test"),
+        Paragraph("Document engine works!"),
+    ]
+    assert blocks == expected_blocks, "the chapter was not a section and its blocks"
 
-    expected_blocks = _chapter("EPUB test\nDocument engine works!")
-    assert blocks == expected_blocks, "the chapter was not a section and a paragraph"
+
+def test_epub_ignores_the_title_of_a_chapter() -> None:
+    chapter = (
+        b"<html><head><title>Unknown</title></head>"
+        b"<body><p>Ebbe in Cuxhaven</p></body></html>"
+    )
+    data = replace_member(create_epub(), "EPUB/chapter1.xhtml", chapter)
+    blocks = _blocks(data)
+    expected_blocks = _chapter("Ebbe in Cuxhaven")
+    assert blocks == expected_blocks, "the chapter title became a heading"
 
 
 def test_epub_skips_a_chapter_without_text() -> None:
@@ -92,7 +112,10 @@ def test_epub_drops_an_internal_subset_and_its_unresolved_entity(
 
     blocks = _blocks(data)
 
-    expected_blocks = _chapter("EPUB test")
+    expected_blocks: list[Block] = [
+        Section(SectionKind.CHAPTER, ""),
+        Heading(1, "EPUB test"),
+    ]
     assert blocks == expected_blocks, "the DOCTYPE or the entity reference added text"
 
 

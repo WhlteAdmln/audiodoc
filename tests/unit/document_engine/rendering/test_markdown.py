@@ -13,6 +13,7 @@ from audiodoc.document_engine.blocks import (
     Note,
     Omission,
     Paragraph,
+    Quote,
     Section,
     SectionKind,
     Table,
@@ -32,10 +33,19 @@ from audiodoc.document_engine.text_budget import StopReason
             "> Speaker: pause here\n> then smile",
         ),
         (Note("Erstens\n\nZweitens"), "> Erstens\n>\n> Zweitens"),
+        (Quote("Wer wagt,\ngewinnt."), "> Wer wagt,\n> gewinnt."),
         (Formula(r"\frac{a}{b}"), r"$$\frac{a}{b}$$"),
         (Paragraph("*не* | _экранируется_"), "*не* | _экранируется_"),
     ],
-    ids=["paragraph", "heading", "note", "note-with-blank-line", "formula", "raw"],
+    ids=[
+        "paragraph",
+        "heading",
+        "note",
+        "note-with-blank-line",
+        "quote",
+        "formula",
+        "raw",
+    ],
 )
 def test_renders_a_block_as_markdown(block: Block, expected: str) -> None:
     fragments = tuple(MarkdownRenderer().render(block))
