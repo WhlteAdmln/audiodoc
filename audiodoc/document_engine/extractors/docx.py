@@ -38,6 +38,7 @@ BODY_TEXT_OUTLINE = 9
 NO_LIST = "0"
 UNNUMBERED_FORMATS = frozenset({"bullet", "none"})
 DEFAULT_NUMBER_FORMAT = "decimal"
+ABSTRACT_NUMBER = "w:abstractNumId"
 HEADING_STYLES = {
     "title": 0,
     **{f"heading {level}": level - 1 for level in range(1, 10)},
@@ -208,30 +209,51 @@ def _style_traits(styles: Sequence[BaseOxmlElement]) -> dict[str, _Traits]:
     A heading style name sets the outline level of its level. Each style is
     resolved once, and a chain of based-on styles that loops ends at the loop.
     """
-    own: dict[str, _Traits] = {}
-    parent: dict[str, str] = {}
-    for style in styles:
-        key = style.get(qn("w:styleId")) or ""
-        name = (_value(style, "w:name") or "").lower()
-        traits = _own_traits(style)
-        own[key] = _Traits(
-            HEADING_STYLES.get(name, traits.outline), traits.number, traits.level
-        )
-        if (base := _value(style, "w:basedOn")) is not None:
-            parent[key] = base
+    own = {_style_id(style): _declared_traits(style) for style in styles}
+    parent = {
+        _style_id(style): base
+        for style in styles
+        if (base := _value(style, "w:basedOn")) is not None
+    }
     resolved: dict[str, _Traits] = {}
     for key in own:
-        chain: list[str] = []
-        seen: set[str] = set()
-        current: str | None = key
-        while current in own and current not in resolved and current not in seen:
-            chain.append(current)
-            seen.add(current)
-            current = parent.get(current)
-        traits = resolved.get(current or "", _Traits())
+        chain, end = _chain(key, own, parent, resolved)
+        traits = resolved.get(end or "", _Traits())
         for link in reversed(chain):
             traits = resolved[link] = own[link].over(traits)
     return resolved
+
+
+def _style_id(style: BaseOxmlElement) -> str:
+    """Return the identifier of a style, empty if it has none."""
+    return style.get(qn("w:styleId")) or ""
+
+
+def _declared_traits(style: BaseOxmlElement) -> _Traits:
+    """Return the traits a style sets itself, its heading name setting the outline."""
+    name = (_value(style, "w:name") or "").lower()
+    traits = _own_traits(style)
+    return _Traits(
+        HEADING_STYLES.get(name, traits.outline), traits.number, traits.level
+    )
+
+
+def _chain(
+    key: str,
+    own: dict[str, _Traits],
+    parent: dict[str, str],
+    resolved: dict[str, _Traits],
+) -> tuple[list[str], str | None]:
+    """Return the unresolved styles from a style up its based-on chain and the end.
+
+    The chain ends at a resolved style, a missing style, the top or a loop.
+    """
+    chain: dict[str, None] = {}
+    current: str | None = key
+    while current in own and current not in resolved and current not in chain:
+        chain[current] = None
+        current = parent.get(current)
+    return list(chain), current
 
 
 def _numbering(document: WordDocument) -> BaseOxmlElement | None:
@@ -252,7 +274,7 @@ def _list_definitions(numbering: BaseOxmlElement | None) -> dict[str, str]:
     if numbering is None:
         return {}
     return {
-        number.get(qn("w:numId")) or "": _value(number, "w:abstractNumId") or ""
+        number.get(qn("w:numId")) or "": _value(number, ABSTRACT_NUMBER) or ""
         for number in numbering.findall(qn("w:num"))
     }
 
@@ -262,7 +284,7 @@ def _style_links(numbering: BaseOxmlElement | None) -> dict[str, str]:
     if numbering is None:
         return {}
     return {
-        abstract.get(qn("w:abstractNumId")) or "": link
+        abstract.get(qn(ABSTRACT_NUMBER)) or "": link
         for abstract in numbering.findall(qn("w:abstractNum"))
         if (link := _value(abstract, "w:numStyleLink")) is not None
     }
@@ -274,7 +296,7 @@ def _ordered_levels(numbering: BaseOxmlElement | None) -> dict[tuple[str, int], 
         return {}
     return {
         (
-            abstract.get(qn("w:abstractNumId")) or "",
+            abstract.get(qn(ABSTRACT_NUMBER)) or "",
             int(level.get(qn("w:ilvl")) or 0),
         ): _numbered(level)
         for abstract in numbering.findall(qn("w:abstractNum"))
