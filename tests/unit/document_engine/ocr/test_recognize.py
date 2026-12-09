@@ -40,22 +40,24 @@ def _rejection(image: object) -> str:
     return str(caught.value)
 
 
-def test_labels_each_page_of_a_multi_page_image(tesseract: FakeTesseract) -> None:
+def test_joins_the_frames_of_a_multi_page_image_without_labels(
+    tesseract: FakeTesseract,
+) -> None:
     tesseract.configure(pages=[b" page one \n", b"\tpage two "])
 
     text = _recognize_tiff(2)
 
-    expected_text = "--- Страница 1 ---\npage one\n\n--- Страница 2 ---\npage two"
-    assert text == expected_text, "pages lost their labels or order"
+    expected_text = "page one\n\npage two"
+    assert text == expected_text, "frames got labels or lost their order"
 
 
-def test_does_not_label_a_single_page(tesseract: FakeTesseract) -> None:
+def test_strips_the_text_of_a_single_page(tesseract: FakeTesseract) -> None:
     tesseract.configure(pages=[b"  alone\n"])
 
     text = _recognize_tiff(1)
 
     expected_text = "alone"
-    assert text == expected_text, "a single page got a label"
+    assert text == expected_text, "a single page kept its surrounding whitespace"
 
 
 def test_skips_pages_without_text(tesseract: FakeTesseract) -> None:
@@ -63,7 +65,7 @@ def test_skips_pages_without_text(tesseract: FakeTesseract) -> None:
 
     text = _recognize_tiff(2)
 
-    expected_text = "--- Страница 2 ---\nsecond"
+    expected_text = "second"
     assert text == expected_text, "an empty page reached the result"
 
 
@@ -106,19 +108,19 @@ def test_rejects_an_oversized_frame_before_copying_it(
 def test_cuts_the_text_at_the_extraction_limit(
     tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(recognize_module, "MAX_EXTRACTED_TEXT_LENGTH", 21)
+    monkeypatch.setattr(recognize_module, "MAX_EXTRACTED_TEXT_LENGTH", 2)
     tesseract.configure(pages=[b"abcdef", b"ghi"])
 
     text = _recognize_tiff(2)
 
-    expected_text = "--- Страница 1 ---\nab"
+    expected_text = "ab"
     assert text == expected_text, "the text limit was not applied"
 
 
 def test_stops_recognizing_after_the_extraction_limit(
     tesseract: FakeTesseract, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(recognize_module, "MAX_EXTRACTED_TEXT_LENGTH", 21)
+    monkeypatch.setattr(recognize_module, "MAX_EXTRACTED_TEXT_LENGTH", 4)
     tesseract.configure(pages=[b"abcdef", b"ghi"])
 
     _recognize_tiff(2)

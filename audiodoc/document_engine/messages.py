@@ -42,10 +42,6 @@ ERROR_MESSAGES: dict[str, str] = {
     "pdf_too_many_pages": "\u0412 PDF слишком много страниц",
 }
 
-EXTRACTION_MESSAGES: dict[str, str] = {
-    "ocr_page_label": "--- Страница {index} ---\n",
-}
-
 _BARE_LABEL = "{label}"
 
 SECTION_LABELS: dict[str, str] = {
