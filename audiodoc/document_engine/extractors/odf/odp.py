@@ -27,7 +27,6 @@ from audiodoc.document_engine.extractors.odf.lists import LIST, LISTS, OdfLists
 FRAME = ("urn:oasis:names:tc:opendocument:xmlns:drawing:1.0", "frame")
 NOTES = ("urn:oasis:names:tc:opendocument:xmlns:presentation:1.0", "notes")
 UNITS = frozenset({FRAME, NOTES})
-NO_UNITS: frozenset[tuple[str, str]] = frozenset()
 TITLE_CLASS = "title"
 OUTLINE_CLASS = "outline"
 
@@ -48,16 +47,14 @@ def extract_odp(document: object, deadline: Deadline) -> Iterator[Block]:
 
 
 def _blocks(element: object, lists: OdfLists) -> Iterator[Block]:
-    """Yield the blocks of a frame, of speaker notes, of a list or of a paragraph."""
+    """Yield the blocks of a frame, of speaker notes or of a paragraph."""
     qname = attrgetter("qname")(element)
     if qname == FRAME:
         yield from _frame(element, lists)
     elif qname == NOTES:
         yield from _note(element)
-    elif qname == LIST:
-        yield from lists.blocks(element)
-    elif text := teletype.extractText(element).strip():
-        yield Paragraph(text)
+    else:
+        yield from _paragraph(element)
 
 
 def _frame(frame: object, lists: OdfLists) -> Iterator[Block]:
@@ -69,10 +66,19 @@ def _frame(frame: object, lists: OdfLists) -> Iterator[Block]:
     kind = odf_attribute(frame, "class")
     if kind == TITLE_CLASS:
         yield from _title(frame)
+    elif kind == OUTLINE_CLASS:
+        for part in odf_text_blocks(frame, LISTS):
+            listed = attrgetter("qname")(part) == LIST
+            yield from lists.blocks(part) if listed else _paragraph(part)
     else:
-        units = LISTS if kind == OUTLINE_CLASS else NO_UNITS
-        for part in odf_text_blocks(frame, units):
-            yield from _blocks(part, lists)
+        for part in odf_text_blocks(frame):
+            yield from _paragraph(part)
+
+
+def _paragraph(element: object) -> Iterator[Paragraph]:
+    """Yield a heading or paragraph with text as a paragraph."""
+    if text := teletype.extractText(element).strip():
+        yield Paragraph(text)
 
 
 def _title(frame: object) -> Iterator[Heading]:
