@@ -276,3 +276,18 @@ def test_pptx_skips_speaker_notes_without_text() -> None:
 
     expected_blocks: list[Block] = [Section(SectionKind.SLIDE, "1")]
     assert blocks == expected_blocks, "speaker notes without text became a note"
+
+
+def test_pptx_keeps_a_line_break_of_a_paragraph_as_a_newline() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    box = slide.shapes.add_textbox(Emu(0), Emu(0), Emu(900_000), Emu(300_000))
+    box.text_frame.text = "Stand 08/26\vohne Gewähr"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Paragraph("Stand 08/26\nohne Gewähr"),
+    ]
+    assert blocks == expected_blocks, "a line break of a paragraph kept a vertical tab"

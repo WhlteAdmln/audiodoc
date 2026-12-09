@@ -653,3 +653,15 @@ def test_docx_keeps_a_paragraph_of_a_list_linked_to_itself_as_text() -> None:
 
     expected_blocks: list[Block] = [Paragraph("Ring 0")]
     assert blocks == expected_blocks, "a list linked to itself became a list"
+
+
+def test_docx_keeps_a_line_break_inside_a_paragraph() -> None:
+    document = Document()
+    paragraph = document.add_paragraph("Hafenstraße 12")
+    paragraph.add_run().add_break()
+    paragraph.add_run("20457 Hamburg")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Paragraph("Hafenstraße 12\n20457 Hamburg")]
+    assert blocks == expected_blocks, "a line break inside a paragraph was lost"

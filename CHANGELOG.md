@@ -46,6 +46,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 ### Fixed
 
 - [#435](https://github.com/WhlteAdmln/audiodoc/issues/435) A deadline that expires during document extraction answers `processing_timeout` instead of `document_rejected` and is no longer logged as an extractor failure.
+- [#460](https://github.com/WhlteAdmln/audiodoc/issues/460) A line break inside a heading or a list item becomes a space in the Markdown of every format, and a line break inside a PPTX paragraph becomes a newline instead of a vertical tab.
 
 ### Removed
 

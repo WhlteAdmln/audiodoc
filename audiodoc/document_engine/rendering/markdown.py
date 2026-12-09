@@ -39,8 +39,9 @@ class MarkdownRenderer:
     Blocks are separated by a blank line and their text is not escaped. Pages and
     slides become HTML comments, so they do not compete with the headings of the
     document, while sheets, chapters and files become second-level headings. A
-    nested list is numbered or bulleted by its own type and indented by the width of
-    its parent marker, as CommonMark requires. A table yields its header with the
+    heading, a list item and a table cell keep to one line, each line break a space.
+    A nested list is numbered or bulleted by its own type and indented by the width
+    of its parent marker, as CommonMark requires. A table yields its header with the
     delimiter row and then each body row as whole fragments, so a cut never splits a
     row.
     """
@@ -57,7 +58,7 @@ class MarkdownRenderer:
     def _text(self, block: Block) -> str:
         match block:
             case Heading(level=level, text=text):
-                markup = f"{'#' * level} {text}"
+                markup = f"{'#' * level} {_line(text)}"
             case Paragraph(text=text):
                 markup = text
             case Note(text=text) | Quote(text=text):
@@ -81,7 +82,7 @@ def _list(block: ListBlock, indent: str) -> Iterator[str]:
     """Yield the line of each item, followed by the lists nested under it."""
     for number, item in enumerate(block.items, start=1):
         marker = f"{number}." if block.ordered else "-"
-        yield f"{indent}{marker} {item.text}"
+        yield f"{indent}{marker} {_line(item.text)}"
         for nested in item.lists:
             yield from _list(nested, indent + " " * (len(marker) + 1))
 
@@ -106,4 +107,9 @@ def _row(cells: tuple[str, ...], width: int) -> str:
 
 def _cell(text: str) -> str:
     """Escape the vertical bars of a cell and replace its line breaks by spaces."""
-    return " ".join(text.replace("|", "\\|").splitlines())
+    return _line(text.replace("|", "\\|"))
+
+
+def _line(text: str) -> str:
+    """Return a text with each line break replaced by a space."""
+    return " ".join(text.splitlines())

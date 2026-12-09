@@ -44,6 +44,7 @@ BODIES = frozenset(
         PP_PLACEHOLDER.VERTICAL_OBJECT,
     }
 )
+VERTICAL_TAB = "\v"
 
 
 def extract_pptx(data: bytes, context: DocumentContext) -> Generator[Block]:
@@ -83,7 +84,7 @@ def _shape_blocks(shape: BaseShape, deadline: Deadline) -> Iterator[Block]:
 def _text_blocks(shape: Shape) -> Iterator[Block]:
     """Yield a title as a heading, a body as a list nested by paragraph level.
 
-    The text of any other shape is one paragraph.
+    The text of any other shape is one paragraph, its line breaks as newlines.
     """
     kind = shape.placeholder_format.type if shape.is_placeholder else None
     if kind in TITLES:
@@ -97,7 +98,7 @@ def _text_blocks(shape: Shape) -> Iterator[Block]:
             ]
         )
     elif text := shape.text.strip():
-        yield Paragraph(text)
+        yield Paragraph(text.replace(VERTICAL_TAB, "\n"))
 
 
 def _title(text: str) -> Iterator[Heading]:
