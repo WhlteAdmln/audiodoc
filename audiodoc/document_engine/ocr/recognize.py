@@ -16,7 +16,6 @@ from audiodoc.document_engine.limits import (
     MAX_IMAGE_PIXELS,
     OCR_PAGE_TIMEOUT,
 )
-from audiodoc.document_engine.messages import EXTRACTION_MESSAGES
 from audiodoc.document_engine.ocr.preprocessing import _prepare_image
 from audiodoc.document_engine.ocr.tesseract import pytesseract
 from audiodoc.document_engine.subprocess_runner import SubprocessTimeoutError
@@ -39,7 +38,6 @@ def recognize_pages(
         accepted = _recognize_page(
             image,
             page_index,
-            page_count,
             languages,
             deadline,
             MAX_EXTRACTED_TEXT_LENGTH - total_characters,
@@ -82,7 +80,6 @@ def _run_tesseract(
 def _recognize_page(
     image: Image.Image,
     page_index: int,
-    page_count: int,
     languages: str,
     deadline: Deadline | None,
     remaining_characters: int,
@@ -101,13 +98,4 @@ def _recognize_page(
     finally:
         prepared.close()
 
-    text = text.strip()
-    if not text:
-        return ""
-
-    prefix = (
-        EXTRACTION_MESSAGES["ocr_page_label"].format(index=page_index + 1)
-        if page_count > 1
-        else ""
-    )
-    return (prefix + text)[:remaining_characters]
+    return text.strip()[:remaining_characters]

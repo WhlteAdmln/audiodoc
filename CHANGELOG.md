@@ -37,6 +37,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#438](https://github.com/WhlteAdmln/audiodoc/issues/438) The tests replace a member of a ZIP archive with one `replace_member` helper in `tests/support/document_engine/archive_rewrites.py`.
 - [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
 - [#417](https://github.com/WhlteAdmln/audiodoc/issues/417) `/process-document` returns its `text` as Markdown with GFM tables, which breaks the contract and raises its version to `2`.
+- [#449](https://github.com/WhlteAdmln/audiodoc/issues/449) OCR no longer puts a plain text page label before each frame of a multi-frame image, so only the Markdown renderer marks pages.
 
 ### Fixed
 
