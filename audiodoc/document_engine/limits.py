@@ -7,6 +7,7 @@ MAX_DOCUMENT_PAGES = 500
 
 # Extraction output
 MAX_EXTRACTED_TEXT_LENGTH = 2_000_000
+MAX_LIST_DEPTH = 16
 
 # Tabular formats and document tables: protection against oversized and sparse ranges
 MAX_SHEET_ROWS = 100_000

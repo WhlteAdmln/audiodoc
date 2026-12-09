@@ -12,6 +12,7 @@ from audiodoc.document_engine.blocks import (
     ListItem,
     Note,
     Paragraph,
+    Quote,
     Section,
     SectionKind,
     Table,
@@ -59,7 +60,7 @@ class MarkdownRenderer:
                 markup = f"{'#' * level} {text}"
             case Paragraph(text=text):
                 markup = text
-            case Note(text=text):
+            case Note(text=text) | Quote(text=text):
                 markup = "\n".join(
                     f"> {line}" if line else ">" for line in text.split("\n")
                 )

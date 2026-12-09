@@ -38,6 +38,7 @@ Each entry is one short sentence that starts with a link to its issue or pull re
 - [#439](https://github.com/WhlteAdmln/audiodoc/issues/439) The test helpers that patch ZIP records move into `tests/support/document_engine/zip_archives.py` and share one walk over the central directory with named offsets.
 - [#417](https://github.com/WhlteAdmln/audiodoc/issues/417) `/process-document` returns its `text` as Markdown with GFM tables, which breaks the contract and raises its version to `2`.
 - [#449](https://github.com/WhlteAdmln/audiodoc/issues/449) OCR no longer puts a plain text page label before each frame of a multi-frame image, so only the Markdown renderer marks pages.
+- [#418](https://github.com/WhlteAdmln/audiodoc/issues/418) HTML, EPUB and FB2 documents keep their headings, lists, tables and quotations as Markdown, inline elements no longer split a sentence and an HTML page title no longer appears twice.
 
 ### Fixed
 

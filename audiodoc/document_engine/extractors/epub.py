@@ -10,8 +10,9 @@ from xml.parsers import expat
 from bs4 import BeautifulSoup
 from ebooklib import ITEM_DOCUMENT, epub
 
-from audiodoc.document_engine.blocks import Block, Paragraph, Section, SectionKind
+from audiodoc.document_engine.blocks import Block, Section, SectionKind
 from audiodoc.document_engine.extractors.base import DocumentContext
+from audiodoc.document_engine.extractors.html import markup_blocks
 
 NAV_ITEM_NAME = "nav"
 
@@ -105,9 +106,10 @@ def _reading_order(book: epub.EpubBook) -> list[epub.EpubItem]:
 
 
 def extract_epub(data: bytes, context: DocumentContext) -> Generator[Block]:
-    """Yield an unlabeled chapter section and a paragraph for each chapter with text.
+    """Yield an unlabeled chapter section and the blocks of each chapter with text.
 
-    Navigation and service items are skipped.
+    Navigation and service items are skipped, and the title of a chapter document
+    is not part of its text.
     """
     book = epub.read_epub(io.BytesIO(data))
     for item in _reading_order(book):
@@ -117,8 +119,8 @@ def extract_epub(data: bytes, context: DocumentContext) -> Generator[Block]:
             continue
 
         soup = BeautifulSoup(_chapter_markup(item), "html.parser")
-        for element in soup(["script", "style", "nav"]):
-            element.decompose()
-        if text := soup.get_text(separator="\n", strip=True):
+        blocks = markup_blocks(soup.body or soup, context.deadline)
+        if (first := next(blocks, None)) is not None:
             yield Section(SectionKind.CHAPTER, "")
-            yield Paragraph(text)
+            yield first
+            yield from blocks

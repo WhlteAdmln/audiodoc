@@ -76,6 +76,13 @@ class Note:
 
 
 @dataclass(frozen=True)
+class Quote:
+    """A quotation, such as a blockquote, a citation or an epigraph."""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class Formula:
     """A formula in LaTeX."""
 
@@ -89,4 +96,14 @@ class Omission:
     reason: StopReason
 
 
-Block = Heading | Paragraph | ListBlock | Table | Section | Note | Formula | Omission
+Block = (
+    Heading
+    | Paragraph
+    | ListBlock
+    | Table
+    | Section
+    | Note
+    | Quote
+    | Formula
+    | Omission
+)
