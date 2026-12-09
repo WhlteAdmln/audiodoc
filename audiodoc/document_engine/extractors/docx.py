@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Extract headings, lists, paragraphs and tables from Word documents in body order."""
 
-from collections.abc import Generator, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from itertools import groupby
@@ -131,7 +131,12 @@ def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
     entries: list[LeveledItem] = []
     for element in document.element.body.inner_content_elements:
         context.deadline.check()
-        for block in _blocks(element, outline, context.deadline):
+        blocks: Iterable[Block | LeveledItem] = (
+            (_table(element, context.deadline),)
+            if isinstance(element, CT_Tbl)
+            else _paragraph(element, outline)
+        )
+        for block in blocks:
             if isinstance(block, LeveledItem):
                 entries.append(block)
                 continue
@@ -141,29 +146,24 @@ def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
     yield from nested_lists(entries)
 
 
-def _blocks(
-    element: CT_P | CT_Tbl, outline: _Outline, deadline: Deadline
-) -> Iterator[Block | LeveledItem]:
-    """Yield the table a table is, or the blocks of a paragraph in their order.
+def _paragraph(paragraph: CT_P, outline: _Outline) -> Iterator[Block | LeveledItem]:
+    """Yield the blocks of a paragraph in their order.
 
     A display formula (m:oMathPara) yields a formula for each of its lines and
     splits the text of its paragraph around it, while an inline formula
     (m:oMath) stays in the text between dollar signs.
     """
-    if isinstance(element, CT_Tbl):
-        yield _table(element, deadline)
-        return
     for display, children in groupby(
-        element, key=lambda child: child.tag == qn("m:oMathPara")
+        paragraph, key=lambda child: child.tag == qn("m:oMathPara")
     ):
         if display:
             yield from (
                 Formula(formula)
-                for paragraph in children
-                for formula in _formulas(paragraph)
+                for element in children
+                for formula in _formulas(element)
             )
         elif text := "".join(_inline(child) for child in children).strip():
-            yield outline.block(element, text)
+            yield outline.block(paragraph, text)
 
 
 def _inline(element: BaseOxmlElement) -> str:
@@ -174,11 +174,15 @@ def _inline(element: BaseOxmlElement) -> str:
     """
     if isinstance(element, CT_R | CT_Hyperlink):
         return element.text
-    if element.tag == qn("m:oMath") and (formula := latex(element)):
-        return f"${formula}$"
     if element.tag == qn("m:oMathPara"):
         return " ".join(f"$${formula}$$" for formula in _formulas(element))
-    return ""
+    return _formula(element)
+
+
+def _formula(element: BaseOxmlElement) -> str:
+    """Return an inline formula between dollar signs, empty for anything else."""
+    formula = latex(element) if element.tag == qn("m:oMath") else ""
+    return f"${formula}$" if formula else ""
 
 
 def _formulas(paragraph: BaseOxmlElement) -> Iterator[str]:
