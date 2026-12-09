@@ -104,12 +104,16 @@ def _node_blocks(node: _Node) -> Iterator[Block]:
     if tag == TABLE_TAG:
         yield from _table(node.element)
     elif lines := _lines(node.element):
-        if tag in QUOTE_TAGS:
-            yield Quote("\n".join(lines))
-        elif tag == TITLE_TAG and node.level:
-            yield Heading(node.level, " ".join(lines))
-        else:
-            yield Paragraph(" ".join(lines))
+        yield _text_block(tag, node.level, lines)
+
+
+def _text_block(tag: str, level: int, lines: list[str]) -> Block:
+    """Return the quote, heading or paragraph of the lines of an element."""
+    if tag in QUOTE_TAGS:
+        return Quote("\n".join(lines))
+    if tag == TITLE_TAG and level:
+        return Heading(level, " ".join(lines))
+    return Paragraph(" ".join(lines))
 
 
 def _body_blocks(body: ET.Element) -> Iterator[Block]:

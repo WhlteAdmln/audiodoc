@@ -12,7 +12,7 @@ from bs4 import (
     ProcessingInstruction,
     Tag,
 )
-from bs4.element import NavigableString, PageElement
+from bs4.element import PageElement
 
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.blocks import (
@@ -91,6 +91,26 @@ class _Break(Enum):
 _Event = str | _Break | Tag
 
 
+def _expansion(tag: Tag) -> list[PageElement | _Break]:
+    """Return what replaces an element on the walk stack, last node first.
+
+    A line break becomes a break, a hidden element nothing, and a block element
+    its contents between two block boundaries.
+    """
+    if tag.name == LINE_BREAK_TAG:
+        return [_Break.LINE]
+    contents = [] if tag.name in HIDDEN_TAGS else [*reversed(tag.contents)]
+    edge = [_Break.BLOCK] if tag.name in BLOCK_TAGS else []
+    return [*edge, *contents, *edge]
+
+
+def _event(node: PageElement | _Break) -> _Event | None:
+    """Return the event of a break, a unit element or a text node, if any."""
+    if isinstance(node, (_Break, Tag)):
+        return node
+    return None if isinstance(node, _MARKUP_STRINGS) else str(node)
+
+
 def _events(root: Tag, units: frozenset[str]) -> Iterator[_Event]:
     """Yield the text, the breaks and the unit elements under a root in order.
 
@@ -100,20 +120,10 @@ def _events(root: Tag, units: frozenset[str]) -> Iterator[_Event]:
     pending: list[PageElement | _Break] = [*reversed(root.contents)]
     while pending:
         node = pending.pop()
-        match node:
-            case _Break():
-                yield node
-            case Tag() if node.name in units:
-                yield node
-            case Tag() if node.name == LINE_BREAK_TAG:
-                yield _Break.LINE
-            case Tag() if node.name in BLOCK_TAGS:
-                yield _Break.BLOCK
-                pending.extend((_Break.BLOCK, *reversed(node.contents)))
-            case Tag() if node.name not in HIDDEN_TAGS:
-                pending.extend(reversed(node.contents))
-            case NavigableString() if not isinstance(node, _MARKUP_STRINGS):
-                yield str(node)
+        if isinstance(node, Tag) and node.name not in units:
+            pending.extend(_expansion(node))
+        elif (event := _event(node)) is not None:
+            yield event
 
 
 def _lines(events: Iterable[_Event]) -> list[str]:
@@ -175,24 +185,37 @@ def _rows(table: Tag) -> Iterator[Tag]:
             yield from child.find_all(ROW_TAG, recursive=False)
 
 
+def _cells(row: Tag) -> list[Tag]:
+    """Return the header and data cells of a row."""
+    return row.find_all(("th", "td"), recursive=False)
+
+
+def _table_rows(table: Tag) -> tuple[tuple[str, ...], ...]:
+    """Return the cell texts of the rows with text, header cells first.
+
+    The first row whose cells are all header cells moves to the top.
+    """
+    rows = [
+        (cells, tuple(_text(cell) for cell in cells))
+        for cells in (_cells(row) for row in _rows(table))
+    ]
+    filled = [(cells, texts) for cells, texts in rows if any(texts)]
+    header = next(
+        (row for row in filled if all(cell.name == HEADER_CELL_TAG for cell in row[0])),
+        None,
+    )
+    return tuple(
+        texts for _, texts in sorted(filled, key=lambda row: row is not header)
+    )
+
+
 def _table(table: Tag) -> Iterator[Block]:
     """Yield the caption and the table, its first row of header cells first."""
     for caption in table.find_all("caption", recursive=False):
         if text := _text(caption):
             yield Paragraph(text)
-    header: list[tuple[str, ...]] = []
-    body: list[tuple[str, ...]] = []
-    for row in _rows(table):
-        cells = row.find_all(("th", "td"), recursive=False)
-        texts = tuple(_text(cell) for cell in cells)
-        if not any(texts):
-            continue
-        if not header and all(cell.name == HEADER_CELL_TAG for cell in cells):
-            header.append(texts)
-        else:
-            body.append(texts)
-    if header or body:
-        yield Table((*header, *body))
+    if rows := _table_rows(table):
+        yield Table(rows)
 
 
 def _list(tag: Tag) -> Iterator[Block]:
