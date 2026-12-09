@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Extract headings, lists, paragraphs and tables from Word documents in body order."""
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
+from itertools import groupby
 from typing import TypeAlias
 
 from docx import Document
@@ -13,13 +14,16 @@ from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml.ns import qn
 from docx.oxml.simpletypes import ST_Merge
 from docx.oxml.table import CT_Row, CT_Tbl, CT_Tc
+from docx.oxml.text.hyperlink import CT_Hyperlink
 from docx.oxml.text.paragraph import CT_P
+from docx.oxml.text.run import CT_R
 from docx.oxml.xmlchemy import BaseOxmlElement
 
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.blocks import (
     MAX_HEADING_LEVEL,
     Block,
+    Formula,
     Heading,
     Paragraph,
     Table,
@@ -27,6 +31,7 @@ from audiodoc.document_engine.blocks import (
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.lists import LeveledItem, nested_lists
+from audiodoc.document_engine.extractors.omml import latex
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
 from audiodoc.document_engine.messages import ERROR_MESSAGES
 
@@ -115,7 +120,7 @@ class _Outline:
 
 
 def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
-    """Yield the headings, lists, paragraphs with text and tables in body order.
+    """Yield the headings, lists, paragraphs with text, formulas and tables in order.
 
     Consecutive list paragraphs form lists; a paragraph without text does not
     end a list.
@@ -126,19 +131,63 @@ def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
     entries: list[LeveledItem] = []
     for element in document.element.body.inner_content_elements:
         context.deadline.check()
-        if isinstance(element, CT_Tbl):
-            block: Block | LeveledItem = _table(element, context.deadline)
-        elif text := element.text.strip():
-            block = outline.block(element, text)
-        else:
-            continue
-        if isinstance(block, LeveledItem):
-            entries.append(block)
-            continue
-        yield from nested_lists(entries)
-        entries = []
-        yield block
+        for block in _blocks(element, outline, context.deadline):
+            if isinstance(block, LeveledItem):
+                entries.append(block)
+                continue
+            yield from nested_lists(entries)
+            entries = []
+            yield block
     yield from nested_lists(entries)
+
+
+def _blocks(
+    element: CT_P | CT_Tbl, outline: _Outline, deadline: Deadline
+) -> Iterator[Block | LeveledItem]:
+    """Yield the table a table is, or the blocks of a paragraph in their order.
+
+    A display formula (m:oMathPara) yields a formula for each of its lines and
+    splits the text of its paragraph around it, while an inline formula
+    (m:oMath) stays in the text between dollar signs.
+    """
+    if isinstance(element, CT_Tbl):
+        yield _table(element, deadline)
+        return
+    for display, children in groupby(
+        element, key=lambda child: child.tag == qn("m:oMathPara")
+    ):
+        if display:
+            yield from (
+                Formula(formula)
+                for paragraph in children
+                for formula in _formulas(paragraph)
+            )
+        elif text := "".join(_inline(child) for child in children).strip():
+            yield outline.block(element, text)
+
+
+def _inline(element: BaseOxmlElement) -> str:
+    """Return the text of a run or a link, or a formula as text in dollar signs.
+
+    An inline formula takes single dollar signs and each line of a display
+    formula double ones, separated by spaces.
+    """
+    if isinstance(element, CT_R | CT_Hyperlink):
+        return element.text
+    if element.tag == qn("m:oMath") and (formula := latex(element)):
+        return f"${formula}$"
+    if element.tag == qn("m:oMathPara"):
+        return " ".join(f"$${formula}$$" for formula in _formulas(element))
+    return ""
+
+
+def _formulas(paragraph: BaseOxmlElement) -> Iterator[str]:
+    """Yield the LaTeX of each line of a display formula that shows something."""
+    return (
+        formula
+        for line in paragraph.iterchildren(qn("m:oMath"))
+        if (formula := latex(line))
+    )
 
 
 def _value(element: BaseOxmlElement, path: str) -> str | None:
@@ -330,8 +379,13 @@ def _row_cells(row: CT_Row, row_above: _RowStarts) -> tuple[list[str], _RowStart
 
 
 def _cell_text(tc: CT_Tc) -> str:
-    """Return the stripped text of a cell, its paragraphs joined by line breaks."""
-    return "\n".join(paragraph.text for paragraph in tc.p_lst).strip()
+    """Return the stripped text of a cell, its paragraphs joined by line breaks.
+
+    A cell keeps to one line in Markdown, so its formulas stay in its text.
+    """
+    return "\n".join(
+        "".join(_inline(child) for child in paragraph) for paragraph in tc.p_lst
+    ).strip()
 
 
 def _validate_table_row_widths(document: WordDocument, deadline: Deadline) -> None:

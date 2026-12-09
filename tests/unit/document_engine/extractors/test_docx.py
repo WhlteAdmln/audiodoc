@@ -15,6 +15,7 @@ from docx.enum.style import WD_STYLE_TYPE
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.blocks import (
     Block,
+    Formula,
     Heading,
     ListBlock,
     ListItem,
@@ -83,6 +84,26 @@ def _docx_with_spanned_cell(span: int, text: str) -> bytes:
         saved.getvalue(),
         b'<w:gridSpan w:val="2"/>',
         f'<w:gridSpan w:val="{span}"/>'.encode(),
+    )
+
+
+def _docx_with_paragraph(content: str) -> bytes:
+    document = Document()
+    document.add_paragraph("slot-7")
+    return _replace_in_document_part(
+        _saved(document),
+        b"<w:p><w:r><w:t>slot-7</w:t></w:r></w:p>",
+        f"<w:p>{content}</w:p>".encode(),
+    )
+
+
+def _docx_with_cell(content: str) -> bytes:
+    document = Document()
+    document.add_table(rows=1, cols=1).cell(0, 0).text = "slot-9"
+    return _replace_in_document_part(
+        _saved(document),
+        b"<w:p><w:r><w:t>slot-9</w:t></w:r></w:p>",
+        f"<w:p>{content}</w:p>".encode(),
     )
 
 
@@ -665,3 +686,91 @@ def test_docx_keeps_a_line_break_inside_a_paragraph() -> None:
 
     expected_blocks: list[Block] = [Paragraph("Hafenstraße 12\n20457 Hamburg")]
     assert blocks == expected_blocks, "a line break inside a paragraph was lost"
+
+
+def test_docx_keeps_an_inline_formula_inside_its_paragraph() -> None:
+    data = _docx_with_paragraph(
+        '<w:r><w:t xml:space="preserve">For </w:t></w:r>'
+        "<m:oMath><m:r><m:t>m=1</m:t></m:r></m:oMath>"
+        '<w:r><w:t xml:space="preserve">, the slit is narrow</w:t></w:r>'
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("For $m=1$, the slit is narrow")]
+    assert blocks == expected_blocks, "an inline formula was dropped from its paragraph"
+
+
+def test_docx_yields_a_display_formula_as_a_formula() -> None:
+    data = _docx_with_paragraph(
+        "<m:oMathPara><m:oMath><m:func><m:fName><m:r><m:t>sin</m:t></m:r></m:fName>"
+        "<m:e><m:r><m:t>θ</m:t></m:r></m:e></m:func>"
+        "<m:r><m:t>=mλ/a</m:t></m:r></m:oMath></m:oMathPara>"
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Formula(r"\sin{θ}=mλ/a")]
+    assert blocks == expected_blocks, "a display formula did not become a formula"
+
+
+def test_docx_keeps_the_text_around_a_display_formula_in_order() -> None:
+    data = _docx_with_paragraph(
+        "<w:r><w:t>Dann gilt</w:t></w:r>"
+        "<m:oMathPara><m:oMath><m:r><m:t>q=4</m:t></m:r></m:oMath></m:oMathPara>"
+        "<w:r><w:t>und weiter</w:t></w:r>"
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        Paragraph("Dann gilt"),
+        Formula("q=4"),
+        Paragraph("und weiter"),
+    ]
+    assert blocks == expected_blocks, "the text around a display formula lost its order"
+
+
+def test_docx_yields_a_formula_for_each_line_of_a_display_formula() -> None:
+    data = _docx_with_paragraph(
+        "<m:oMathPara><m:oMath><m:r><m:t>a=1</m:t></m:r></m:oMath>"
+        "<m:oMath><m:r><m:t>b=22</m:t></m:r></m:oMath></m:oMathPara>"
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Formula("a=1"), Formula("b=22")]
+    assert blocks == expected_blocks, "display formula lines were merged"
+
+
+def test_docx_skips_an_empty_formula() -> None:
+    data = _docx_with_paragraph("<m:oMathPara><m:oMath/></m:oMathPara><m:oMath/>")
+
+    blocks = _blocks(data)
+
+    expected_empty: list[Block] = []
+    assert blocks == expected_empty, "an empty formula became a block"
+
+
+def test_docx_keeps_an_inline_formula_in_a_table_cell() -> None:
+    data = _docx_with_cell(
+        '<w:r><w:t xml:space="preserve">Kraft </w:t></w:r>'
+        "<m:oMath><m:r><m:t>F=ma</m:t></m:r></m:oMath>"
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Table((("Kraft $F=ma$",),))]
+    assert blocks == expected_blocks, "an inline formula was dropped from a table cell"
+
+
+def test_docx_keeps_a_display_formula_in_a_table_cell_between_double_dollars() -> None:
+    data = _docx_with_cell(
+        "<m:oMathPara><m:oMath><m:r><m:t>v=s/t</m:t></m:r></m:oMath>"
+        "<m:oMath><m:r><m:t>p=mv</m:t></m:r></m:oMath></m:oMathPara>"
+    )
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Table((("$$v=s/t$$ $$p=mv$$",),))]
+    assert blocks == expected_blocks, "a display formula was dropped from a table cell"
