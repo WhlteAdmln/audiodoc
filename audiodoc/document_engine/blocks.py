@@ -39,10 +39,10 @@ class Paragraph:
 
 @dataclass(frozen=True)
 class ListItem:
-    """An item of a list with the items nested under it."""
+    """An item of a list with the lists nested under it, each of its own type."""
 
     text: str
-    items: tuple["ListItem", ...] = ()
+    lists: tuple["ListBlock", ...] = ()
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,6 @@ from audiodoc.document_engine.blocks import (
     Formula,
     Heading,
     ListBlock,
-    ListItem,
     Note,
     Paragraph,
     Quote,
@@ -40,9 +39,10 @@ class MarkdownRenderer:
     Blocks are separated by a blank line and their text is not escaped. Pages and
     slides become HTML comments, so they do not compete with the headings of the
     document, while sheets, chapters and files become second-level headings. A
-    nested list item is indented by the width of its parent marker, as CommonMark
-    requires. A table yields its header with the delimiter row and then each body
-    row as whole fragments, so a cut never splits a row.
+    nested list is numbered or bulleted by its own type and indented by the width of
+    its parent marker, as CommonMark requires. A table yields its header with the
+    delimiter row and then each body row as whole fragments, so a cut never splits a
+    row.
     """
 
     labels: Mapping[str, str] = field(default_factory=lambda: SECTION_LABELS)
@@ -70,21 +70,20 @@ class MarkdownRenderer:
                 markup = _SECTION_MARKUP[kind].format(
                     self.labels[kind].format(label=label)
                 )
-            case ListBlock(items=items, ordered=ordered):
-                markup = "\n".join(_items(items, ordered=ordered, indent=""))
+            case ListBlock():
+                markup = "\n".join(_list(block, ""))
             case _:
                 markup = ""
         return markup
 
 
-def _items(items: tuple[ListItem, ...], *, ordered: bool, indent: str) -> Iterator[str]:
-    """Yield the line of each item, followed by the lines nested under it."""
-    for number, item in enumerate(items, start=1):
-        marker = f"{number}." if ordered else "-"
+def _list(block: ListBlock, indent: str) -> Iterator[str]:
+    """Yield the line of each item, followed by the lists nested under it."""
+    for number, item in enumerate(block.items, start=1):
+        marker = f"{number}." if block.ordered else "-"
         yield f"{indent}{marker} {item.text}"
-        yield from _items(
-            item.items, ordered=ordered, indent=indent + " " * (len(marker) + 1)
-        )
+        for nested in item.lists:
+            yield from _list(nested, indent + " " * (len(marker) + 1))
 
 
 def _table(rows: tuple[tuple[str, ...], ...]) -> Iterator[Fragment]:
