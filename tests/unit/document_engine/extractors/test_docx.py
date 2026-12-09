@@ -9,14 +9,29 @@ from pathlib import Path
 
 import pytest
 from docx import Document
+from docx.document import Document as WordDocument
+from docx.enum.style import WD_STYLE_TYPE
 
 from audiodoc.core.deadline import Deadline
-from audiodoc.document_engine.blocks import Block, Paragraph, Table
+from audiodoc.document_engine.blocks import (
+    Block,
+    Heading,
+    ListBlock,
+    ListItem,
+    Paragraph,
+    Table,
+)
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.extractors.docx import extract_docx
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
-from tests.support.document_engine.builders import create_docx
+from tests.support.document_engine.builders import (
+    create_docx,
+    create_docx_body,
+    create_docx_numbering,
+    docx_numbered,
+    docx_outlined,
+)
 from tests.support.document_engine.hostile_documents import with_external_entity
 
 
@@ -71,6 +86,12 @@ def _docx_with_spanned_cell(span: int, text: str) -> bytes:
     )
 
 
+def _saved(document: WordDocument) -> bytes:
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 def _blocks(data: bytes) -> list[Block]:
     return list(extract_docx(data, DocumentContext(Deadline(10), "bericht.docx")))
 
@@ -79,7 +100,7 @@ def test_docx_extracts_paragraphs_and_table_cells() -> None:
     blocks = _blocks(create_docx())
 
     expected_blocks: list[Block] = [
-        Paragraph("DOCX test"),
+        Heading(1, "DOCX test"),
         Paragraph("Document engine works!"),
         Table((("Name", "Value"),)),
     ]
@@ -237,7 +258,7 @@ def test_docx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> N
     blocks = _blocks(data)
 
     expected_blocks: list[Block] = [
-        Paragraph("DOCX test"),
+        Heading(1, "DOCX test"),
         Table((("Name", "Value"),)),
     ]
     assert blocks == expected_blocks, "an external entity was resolved into the text"
@@ -261,3 +282,374 @@ def test_docx_keeps_a_table_between_the_paragraphs_around_it() -> None:
         Paragraph("After the table"),
     ]
     assert blocks == expected_blocks, "the DOCX table did not keep the body order"
+
+
+def test_docx_yields_a_heading_of_the_level_of_its_heading_style() -> None:
+    document = Document()
+    document.add_heading("Marktüberblick 2031", level=3)
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Heading(3, "Marktüberblick 2031")]
+    assert blocks == expected_blocks, "a heading style did not give its level"
+
+
+def test_docx_yields_a_first_level_heading_for_the_title_style() -> None:
+    document = Document()
+    document.add_heading("Годовой отчёт", level=0)
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Heading(1, "Годовой отчёт")]
+    assert blocks == expected_blocks, "the title style did not give a first heading"
+
+
+def test_docx_caps_a_heading_below_the_sixth_level() -> None:
+    document = Document()
+    document.add_heading("Anhang C.4", level=8)
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Heading(6, "Anhang C.4")]
+    assert blocks == expected_blocks, "a deep heading was not capped at level six"
+
+
+def test_docx_yields_a_heading_for_a_style_based_on_a_heading_style() -> None:
+    document = Document()
+    style = document.styles.add_style("Kapitel Nord", WD_STYLE_TYPE.PARAGRAPH)
+    style.base_style = document.styles["Heading 2"]
+    document.add_paragraph("Fjorde und Inseln", style="Kapitel Nord")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Heading(2, "Fjorde und Inseln")]
+    assert blocks == expected_blocks, "a style did not inherit the heading level"
+
+
+def test_docx_yields_a_heading_for_the_outline_level_of_a_paragraph() -> None:
+    data = create_docx_body((docx_outlined("Раздел 4", 1),), ())
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Heading(2, "Раздел 4")]
+    assert blocks == expected_blocks, "a paragraph outline level did not give a heading"
+
+
+def test_docx_keeps_a_paragraph_of_the_body_text_outline_level() -> None:
+    data = create_docx_body((docx_outlined("Fließtext 9", 9),), ())
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Fließtext 9")]
+    assert blocks == expected_blocks, "the body text outline level gave a heading"
+
+
+def test_docx_reads_a_style_based_on_itself() -> None:
+    document = Document()
+    style = document.styles.add_style("Schleife", WD_STYLE_TYPE.PARAGRAPH)
+    style.base_style = style
+    document.add_paragraph("Kreislauf 8", style="Schleife")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [Paragraph("Kreislauf 8")]
+    assert blocks == expected_blocks, "a style based on itself was not read"
+
+
+def test_docx_yields_a_bulleted_list_for_the_list_bullet_style() -> None:
+    document = Document()
+    document.add_paragraph("Äpfel", style="List Bullet")
+    document.add_paragraph("Birnen ×3", style="List Bullet")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Äpfel"), ListItem("Birnen ×3")), ordered=False)
+    ]
+    assert blocks == expected_blocks, "bulleted paragraphs did not become a list"
+
+
+def test_docx_yields_an_ordered_list_for_the_list_number_style() -> None:
+    document = Document()
+    document.add_paragraph("Включить насос", style="List Number")
+    document.add_paragraph("Open valve V-12", style="List Number")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [
+        ListBlock(
+            (ListItem("Включить насос"), ListItem("Open valve V-12")), ordered=True
+        )
+    ]
+    assert blocks == expected_blocks, "numbered paragraphs did not become a list"
+
+
+def test_docx_numbers_a_list_by_a_style_based_on_a_list_style() -> None:
+    document = Document()
+    style = document.styles.add_style("Prüfschritt", WD_STYLE_TYPE.PARAGRAPH)
+    style.base_style = document.styles["List Number"]
+    document.add_paragraph("Sichtprüfung", style="Prüfschritt")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Sichtprüfung"),), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a style did not inherit the list numbering"
+
+
+def test_docx_nests_a_list_item_under_the_item_of_the_level_above() -> None:
+    paragraphs = (
+        docx_numbered("Schritt 1", 0),
+        docx_numbered("Detail a", 1),
+        docx_numbered("Schritt 2", 0),
+    )
+    data = create_docx_body(paragraphs, ("decimal", "lowerLetter"))
+
+    blocks = _blocks(data)
+
+    nested = ListBlock((ListItem("Detail a"),), ordered=True)
+    expected_blocks: list[Block] = [
+        ListBlock(
+            (ListItem("Schritt 1", (nested,)), ListItem("Schritt 2")), ordered=True
+        )
+    ]
+    assert blocks == expected_blocks, "a list item was not nested by its level"
+
+
+def test_docx_bullets_a_nested_level_with_the_bullet_format() -> None:
+    paragraphs = (docx_numbered("Глава 1", 0), docx_numbered("пункт ✓", 1))
+    data = create_docx_body(paragraphs, ("upperRoman", "bullet"))
+
+    blocks = _blocks(data)
+
+    nested = ListBlock((ListItem("пункт ✓"),), ordered=False)
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Глава 1", (nested,)),), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a bullet level did not keep its type"
+
+
+def test_docx_bullets_a_level_without_a_number() -> None:
+    data = create_docx_body((docx_numbered("Ohne Nummer", 0),), ("none",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Ohne Nummer"),), ordered=False)
+    ]
+    assert blocks == expected_blocks, "a level without a number became ordered"
+
+
+def test_docx_keeps_a_list_item_above_the_first_level_at_the_top() -> None:
+    paragraphs = (docx_numbered("tief 3", 2), docx_numbered("oben 1", 0))
+    data = create_docx_body(paragraphs, ("decimal", "decimal", "decimal"))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("tief 3"), ListItem("oben 1")), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a list did not start at its first item"
+
+
+def test_docx_nests_a_level_above_the_ninth_like_the_ninth() -> None:
+    paragraphs = (docx_numbered("neun", 8), docx_numbered("dreizehn", 12))
+    data = create_docx_body(paragraphs, ("decimal",) * 13)
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("neun"), ListItem("dreizehn")), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a level above the ninth was not capped"
+
+
+def test_docx_splits_a_list_where_the_type_of_its_level_changes() -> None:
+    document = Document()
+    document.add_paragraph("Milch", style="List Bullet")
+    document.add_paragraph("Rühren", style="List Number")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Milch"),), ordered=False),
+        ListBlock((ListItem("Rühren"),), ordered=True),
+    ]
+    assert blocks == expected_blocks, "items of two types shared one list"
+
+
+def test_docx_ends_a_list_at_the_paragraph_after_it() -> None:
+    paragraphs = (
+        docx_numbered("Erstens", 0),
+        "<w:p><w:r><w:t>Zwischentext 5</w:t></w:r></w:p>",
+        docx_numbered("Zweitens", 0),
+    )
+    data = create_docx_body(paragraphs, ("decimal",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Erstens"),), ordered=True),
+        Paragraph("Zwischentext 5"),
+        ListBlock((ListItem("Zweitens"),), ordered=True),
+    ]
+    assert blocks == expected_blocks, "a list did not end at the paragraph after it"
+
+
+def test_docx_ends_a_list_at_the_table_after_it() -> None:
+    document = Document()
+    document.add_paragraph("Vorher", style="List Bullet")
+    document.add_table(rows=1, cols=1).cell(0, 0).text = "Zelle 6"
+    document.add_paragraph("Nachher", style="List Bullet")
+
+    blocks = _blocks(_saved(document))
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Vorher"),), ordered=False),
+        Table((("Zelle 6",),)),
+        ListBlock((ListItem("Nachher"),), ordered=False),
+    ]
+    assert blocks == expected_blocks, "a list did not end at the table after it"
+
+
+def test_docx_keeps_a_list_across_an_empty_paragraph() -> None:
+    paragraphs = (
+        docx_numbered("Anfang", 0),
+        "<w:p/>",
+        docx_numbered("Zuletzt", 0),
+    )
+    data = create_docx_body(paragraphs, ("decimal",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Anfang"), ListItem("Zuletzt")), ordered=True)
+    ]
+    assert blocks == expected_blocks, "an empty paragraph split a list"
+
+
+def test_docx_keeps_a_paragraph_of_list_zero_as_text() -> None:
+    data = create_docx_body((docx_numbered("Nullliste", 0, "0"),), ("decimal",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Nullliste")]
+    assert blocks == expected_blocks, "a paragraph with numbering removed became a list"
+
+
+def test_docx_keeps_a_paragraph_of_an_undefined_list_as_text() -> None:
+    data = create_docx_body((docx_numbered("Phantom 7", 0, "7"),), ("decimal",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Phantom 7")]
+    assert blocks == expected_blocks, "a paragraph of an undefined list became a list"
+
+
+def test_docx_keeps_a_paragraph_of_an_undefined_level_as_text() -> None:
+    data = create_docx_body((docx_numbered("Ebene 4", 3),), ("decimal",))
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Ebene 4")]
+    assert blocks == expected_blocks, "a paragraph of an undefined level became a list"
+
+
+def test_docx_keeps_a_numbered_paragraph_without_a_numbering_part_as_text() -> None:
+    data = create_docx_body((docx_numbered("Ohne Teil", 0),), ())
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Ohne Teil")]
+    assert blocks == expected_blocks, "a paragraph without numbering became a list"
+
+
+def test_docx_numbers_a_level_its_list_overrides() -> None:
+    numbering = (
+        '<w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0">'
+        '<w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">'
+        '<w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:lvlOverride>'
+        "</w:num>"
+    )
+    data = create_docx_numbering((docx_numbered("Überschrieben 1", 0),), numbering)
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Überschrieben 1"),), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a level override did not set the list type"
+
+
+def test_docx_keeps_the_format_of_a_level_whose_override_only_restarts_it() -> None:
+    numbering = (
+        '<w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0">'
+        '<w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0">'
+        '<w:startOverride w:val="4"/></w:lvlOverride></w:num>'
+    )
+    data = create_docx_numbering((docx_numbered("Neustart", 0),), numbering)
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [ListBlock((ListItem("Neustart"),), ordered=False)]
+    assert blocks == expected_blocks, "a start override changed the list type"
+
+
+def test_docx_reads_the_levels_of_a_list_linked_to_a_numbering_style() -> None:
+    numbering = (
+        '<w:abstractNum w:abstractNumId="5"><w:numStyleLink w:val="Gliederung"/>'
+        '</w:abstractNum><w:abstractNum w:abstractNumId="6">'
+        '<w:styleLink w:val="Gliederung"/><w:lvl w:ilvl="0">'
+        '<w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1">'
+        '<w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="5"/></w:num>'
+        '<w:num w:numId="2"><w:abstractNumId w:val="6"/></w:num>'
+    )
+    styles = (
+        '<w:style w:type="numbering" w:styleId="Gliederung">'
+        '<w:name w:val="Gliederung"/><w:pPr><w:numPr><w:numId w:val="2"/>'
+        "</w:numPr></w:pPr></w:style>"
+    )
+    paragraphs = (docx_numbered("Ziel", 0), docx_numbered("Teilziel 2b", 1))
+    data = create_docx_numbering(paragraphs, numbering, styles)
+
+    blocks = _blocks(data)
+
+    nested = ListBlock((ListItem("Teilziel 2b"),), ordered=False)
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Ziel", (nested,)),), ordered=True)
+    ]
+    assert blocks == expected_blocks, "a list linked to a numbering style was lost"
+
+
+def test_docx_keeps_a_paragraph_of_a_list_linked_to_a_missing_style_as_text() -> None:
+    numbering = (
+        '<w:abstractNum w:abstractNumId="5"><w:numStyleLink w:val="Fehlt"/>'
+        '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="5"/></w:num>'
+    )
+    data = create_docx_numbering((docx_numbered("Verwaist", 0),), numbering)
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Verwaist")]
+    assert blocks == expected_blocks, "a list linked to a missing style became a list"
+
+
+def test_docx_keeps_a_paragraph_of_a_list_linked_to_itself_as_text() -> None:
+    numbering = (
+        '<w:abstractNum w:abstractNumId="5"><w:numStyleLink w:val="Kreis"/>'
+        '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="5"/></w:num>'
+    )
+    styles = (
+        '<w:style w:type="numbering" w:styleId="Kreis"><w:name w:val="Kreis"/>'
+        '<w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>'
+    )
+    data = create_docx_numbering((docx_numbered("Ring 0", 0),), numbering, styles)
+
+    blocks = _blocks(data)
+
+    expected_blocks: list[Block] = [Paragraph("Ring 0")]
+    assert blocks == expected_blocks, "a list linked to itself became a list"

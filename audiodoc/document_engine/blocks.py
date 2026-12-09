@@ -11,6 +11,8 @@ from enum import StrEnum
 
 from audiodoc.document_engine.text_budget import StopReason
 
+MAX_HEADING_LEVEL = 6
+
 
 class SectionKind(StrEnum):
     """The kind of document part a section starts."""

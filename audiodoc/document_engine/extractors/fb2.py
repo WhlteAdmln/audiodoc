@@ -5,7 +5,14 @@ import xml.etree.ElementTree as ET
 from collections.abc import Generator, Iterator
 from dataclasses import dataclass
 
-from audiodoc.document_engine.blocks import Block, Heading, Paragraph, Quote, Table
+from audiodoc.document_engine.blocks import (
+    MAX_HEADING_LEVEL,
+    Block,
+    Heading,
+    Paragraph,
+    Quote,
+    Table,
+)
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import DocumentContext
 from audiodoc.document_engine.guards.xml_safe import parse_xml
@@ -21,7 +28,6 @@ BOOK_TITLE_TAG = "book-title"
 QUOTE_TAGS = frozenset({"epigraph", "cite"})
 LINE_TAGS = frozenset({"p", "v", "subtitle", "text-author", "date"})
 PARAGRAPH_TAGS = LINE_TAGS | {TITLE_TAG}
-MAX_HEADING_LEVEL = 6
 
 
 class _MissingFb2BodyError(DocumentRejectedError):

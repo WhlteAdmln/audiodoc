@@ -8,7 +8,10 @@ in an isolated pytest temporary directory (tmp_path).
 import csv
 from importlib import import_module
 from io import BytesIO, StringIO
+from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile
+
+from tests.support.document_engine.archive_rewrites import replace_member
 
 
 def create_txt() -> bytes:
@@ -284,6 +287,130 @@ def create_odt_blocks(blocks: tuple[tuple[str, str], ...]) -> bytes:
     output = BytesIO()
     document.save(output)
     return output.getvalue()
+
+
+WORD_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+DOCUMENT_RELATIONSHIPS = "word/_rels/document.xml.rels"
+CONTENT_TYPES = "[Content_Types].xml"
+STYLES_PART = "word/styles.xml"
+
+
+def docx_numbered(text: str, level: int, number: str = "1") -> str:
+    """Return the XML of a DOCX paragraph numbered by a list at a level."""
+    return (
+        f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="{number}"/>'
+        f"</w:numPr></w:pPr><w:r><w:t>{escape(text)}</w:t></w:r></w:p>"
+    )
+
+
+def docx_outlined(text: str, outline: int) -> str:
+    """Return the XML of a DOCX paragraph with a direct outline level."""
+    return (
+        f'<w:p><w:pPr><w:outlineLvl w:val="{outline}"/></w:pPr>'
+        f"<w:r><w:t>{escape(text)}</w:t></w:r></w:p>"
+    )
+
+
+def create_docx_body(paragraphs: tuple[str, ...], formats: tuple[str, ...]) -> bytes:
+    """Create a DOCX document of paragraph XML numbered by one multilevel list.
+
+    The list has the number ``1`` and a level for each number format in order;
+    without formats the document has no numbering part.
+    """
+    if not formats:
+        return _docx_without_numbering(paragraphs, "")
+    levels = "".join(
+        f'<w:lvl w:ilvl="{level}"><w:numFmt w:val="{form}"/></w:lvl>'
+        for level, form in enumerate(formats)
+    )
+    numbering = (
+        f'<w:abstractNum w:abstractNumId="3">{levels}</w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="3"/></w:num>'
+    )
+    return create_docx_numbering(paragraphs, numbering)
+
+
+def create_docx_numbering(
+    paragraphs: tuple[str, ...], numbering: str, styles: str = ""
+) -> bytes:
+    """Create a DOCX document of paragraph XML with the XML of its numbering part.
+
+    The numbering is the content of ``w:numbering``, and the styles are added to
+    the styles of the python-docx template.
+    """
+    numbering_part = (
+        f'<w:numbering xmlns:w="{WORD_NAMESPACE}">{numbering}</w:numbering>'
+    )
+    return _with_numbering(
+        _docx_without_numbering(paragraphs, styles), numbering_part.encode()
+    )
+
+
+def _docx_without_numbering(paragraphs: tuple[str, ...], styles: str) -> bytes:
+    """Create a DOCX document of paragraph XML and extra styles without numbering."""
+    docx = import_module("docx")
+    document = docx.Document()
+    part = document.part
+    for key, relationship in list(part.rels.items()):
+        if relationship.reltype.endswith("/numbering"):
+            part.drop_rel(key)
+    output = BytesIO()
+    document.save(output)
+    body = (
+        f'<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>'
+        f"{''.join(paragraphs)}</w:body></w:document>"
+    )
+    data = replace_member(output.getvalue(), "word/document.xml", body.encode())
+    with ZipFile(BytesIO(data)) as archive:
+        style_part = archive.read(STYLES_PART)
+    return replace_member(
+        data,
+        STYLES_PART,
+        style_part.replace(b"</w:styles>", f"{styles}</w:styles>".encode()),
+    )
+
+
+def _with_numbering(data: bytes, numbering: bytes) -> bytes:
+    """Return a DOCX package with a numbering part related to its document."""
+    relationship = (
+        '<Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
+    )
+    content_type = (
+        '<Override PartName="/word/numbering.xml" ContentType="application/'
+        'vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+    )
+    output = BytesIO()
+    with ZipFile(BytesIO(data)) as source, ZipFile(output, "w") as target:
+        for item in source.infolist():
+            member = source.read(item)
+            if item.filename == DOCUMENT_RELATIONSHIPS:
+                member = member.replace(
+                    b"</Relationships>", f"{relationship}</Relationships>".encode()
+                )
+            elif item.filename == CONTENT_TYPES:
+                member = member.replace(b"</Types>", f"{content_type}</Types>".encode())
+            target.writestr(item, member)
+        target.writestr("word/numbering.xml", numbering)
+    return output.getvalue()
+
+
+ODF_CONTENT_NAMESPACES = (
+    'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+    'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+    'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"'
+)
+
+
+def create_odt_content(body: str, styles: str = "") -> bytes:
+    """Create an ODT document from the XML of its text body and automatic styles."""
+    content = (
+        f"<office:document-content {ODF_CONTENT_NAMESPACES}>"
+        f"<office:automatic-styles>{styles}</office:automatic-styles>"
+        f"<office:body><office:text>{body}</office:text></office:body>"
+        "</office:document-content>"
+    )
+    return replace_member(create_odt(), "content.xml", content.encode())
 
 
 _ODS_ROWS = (("Name", "Value"), ("Document engine", "Works!"))
