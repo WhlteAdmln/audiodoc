@@ -125,7 +125,7 @@ Response `200`:
 
 `format`, `text`, and `characters` are the required fields of the response. `truncated` is an additional boolean field; clients written before it may ignore it. `characters` is the length of the returned text.
 
-`text` is Markdown: CommonMark with GFM tables. Blocks are separated by a blank line, and text outside tables is not escaped. A table is a GFM table whose first row is the header; a `|` in a cell is escaped and a line break in a cell becomes a space. A page and a slide start with the HTML comments `<!-- Страница N -->` and `<!-- Слайд N -->`, and a sheet, a chapter with a title and a file start with a second-level heading `## <label>`. `characters` and `max_characters` count the Markdown characters, and a cut never splits a table row.
+`text` is Markdown: CommonMark with GFM tables. Blocks are separated by a blank line, and text outside tables is not escaped. A line break inside a heading or a list item becomes a space. A table is a GFM table whose first row is the header; a `|` in a cell is escaped and a line break in a cell becomes a space. A page and a slide start with the HTML comments `<!-- Страница N -->` and `<!-- Слайд N -->`, and a sheet, a chapter with a title and a file start with a second-level heading `## <label>`. `characters` and `max_characters` count the Markdown characters, and a cut never splits a table row.
 
 | Status | Meaning |
 | ---: | --- |

@@ -28,6 +28,7 @@ from audiodoc.document_engine.text_budget import StopReason
     [
         (Paragraph("Ваш лист від 3 травня"), "Ваш лист від 3 травня"),
         (Heading(3, "Einleitung"), "### Einleitung"),
+        (Heading(1, "Erste\nzweite Fassung"), "# Erste zweite Fassung"),
         (
             Note("Speaker: pause here\nthen smile"),
             "> Speaker: pause here\n> then smile",
@@ -40,6 +41,7 @@ from audiodoc.document_engine.text_budget import StopReason
     ids=[
         "paragraph",
         "heading",
+        "heading-with-line-break",
         "note",
         "note-with-blank-line",
         "quote",
@@ -121,6 +123,14 @@ def test_numbers_an_ordered_list_nested_in_an_unordered_list() -> None:
     text = next(iter(MarkdownRenderer().render(block))).text
     expected = "- Зібрати\n  1. Пашпорт\n  2. Квиток"
     assert text == expected, "the nested ordered list lost its numbers"
+
+
+def test_joins_the_lines_of_a_list_item_with_a_space() -> None:
+    nested = (ListBlock((ListItem("Склад 14\nвторой этаж"),), ordered=False),)
+    block = ListBlock((ListItem("Lager\nNord", nested),), ordered=True)
+    text = next(iter(MarkdownRenderer().render(block))).text
+    expected = "1. Lager Nord\n   - Склад 14 второй этаж"
+    assert text == expected, "a line break split the text of a list item"
 
 
 def test_renders_each_list_nested_in_one_item_by_its_own_type() -> None:
