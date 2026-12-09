@@ -4,7 +4,6 @@
 from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
-from itertools import groupby
 from typing import TypeAlias
 
 from docx import Document
@@ -22,18 +21,16 @@ from audiodoc.document_engine.blocks import (
     MAX_HEADING_LEVEL,
     Block,
     Heading,
-    ListBlock,
-    ListItem,
     Paragraph,
     Table,
 )
 from audiodoc.document_engine.errors.documents import DocumentRejectedError
 from audiodoc.document_engine.extractors.base import DocumentContext
+from audiodoc.document_engine.extractors.lists import LeveledItem, nested_lists
 from audiodoc.document_engine.limits import MAX_TABLE_ROW_CELLS
 from audiodoc.document_engine.messages import ERROR_MESSAGES
 
 _RowStarts: TypeAlias = dict[int, tuple[str, int]]
-MAX_LIST_LEVEL = 8
 BODY_TEXT_OUTLINE = 9
 NO_LIST = "0"
 UNNUMBERED_FORMATS = frozenset({"bullet", "none"})
@@ -71,15 +68,6 @@ class _Traits:
         )
 
 
-@dataclass(frozen=True)
-class _Entry:
-    """A list paragraph with the list level and type its numbering gives it."""
-
-    level: int
-    ordered: bool
-    text: str
-
-
 class _Outline:
     """The heading levels and list types that styles and numbering give paragraphs.
 
@@ -98,7 +86,7 @@ class _Outline:
         self._ordered = _ordered_levels(numbering)
         self._overrides = _overridden_levels(numbering)
 
-    def block(self, paragraph: CT_P, text: str) -> Heading | Paragraph | _Entry:
+    def block(self, paragraph: CT_P, text: str) -> Heading | Paragraph | LeveledItem:
         """Return the heading, list entry or paragraph a paragraph with text is."""
         style = self._styles.get(paragraph.style or self._default, _Traits())
         traits = _own_traits(paragraph).over(style)
@@ -108,7 +96,7 @@ class _Outline:
         ordered = self._list_type(traits.number or NO_LIST, level)
         if ordered is None:
             return Paragraph(text)
-        return _Entry(min(max(level, 0), MAX_LIST_LEVEL), ordered, text)
+        return LeveledItem(level, ordered, text)
 
     def _list_type(self, number: str, level: int) -> bool | None:
         """Return whether a level of a list is numbered, or None if it is undefined.
@@ -135,51 +123,22 @@ def extract_docx(data: bytes, context: DocumentContext) -> Generator[Block]:
     document = Document(BytesIO(data))
     _validate_table_row_widths(document, context.deadline)
     outline = _Outline(document)
-    entries: list[_Entry] = []
+    entries: list[LeveledItem] = []
     for element in document.element.body.inner_content_elements:
         context.deadline.check()
         if isinstance(element, CT_Tbl):
-            block: Block | _Entry = _table(element, context.deadline)
+            block: Block | LeveledItem = _table(element, context.deadline)
         elif text := element.text.strip():
             block = outline.block(element, text)
         else:
             continue
-        if isinstance(block, _Entry):
+        if isinstance(block, LeveledItem):
             entries.append(block)
             continue
-        yield from _lists(entries)
+        yield from nested_lists(entries)
         entries = []
         yield block
-    yield from _lists(entries)
-
-
-def _lists(entries: Sequence[_Entry]) -> tuple[ListBlock, ...]:
-    """Return the lists of entries, each entry nested under the last one above it.
-
-    An entry nests under the last earlier entry of a lower level; one without
-    such an entry stays at the top. Items of one type in a row share a list.
-    The level cap bounds the recursion.
-    """
-    items: list[tuple[bool, ListItem]] = []
-    start = 0
-    while start < len(entries):
-        head = entries[start]
-        end = next(
-            (
-                index
-                for index in range(start + 1, len(entries))
-                if entries[index].level <= head.level
-            ),
-            len(entries),
-        )
-        items.append(
-            (head.ordered, ListItem(head.text, _lists(entries[start + 1 : end])))
-        )
-        start = end
-    return tuple(
-        ListBlock(tuple(item for _, item in group), ordered)
-        for ordered, group in groupby(items, key=lambda pair: pair[0])
-    )
+    yield from nested_lists(entries)
 
 
 def _value(element: BaseOxmlElement, path: str) -> str | None:

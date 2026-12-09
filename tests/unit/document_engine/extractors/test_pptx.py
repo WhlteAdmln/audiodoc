@@ -6,11 +6,16 @@ from io import BytesIO
 from pathlib import Path
 
 from pptx import Presentation
+from pptx.presentation import Presentation as PresentationType
 from pptx.util import Emu
 
 from audiodoc.core.deadline import Deadline
 from audiodoc.document_engine.blocks import (
     Block,
+    Heading,
+    ListBlock,
+    ListItem,
+    Note,
     Paragraph,
     Section,
     SectionKind,
@@ -24,6 +29,12 @@ from tests.support.document_engine.hostile_documents import with_external_entity
 
 def _blocks(data: bytes) -> list[Block]:
     return list(extract_pptx(data, DocumentContext(Deadline(10), "vortrag.pptx")))
+
+
+def _saved(presentation: PresentationType) -> bytes:
+    output = BytesIO()
+    presentation.save(output)
+    return output.getvalue()
 
 
 def _build_table_pptx() -> bytes:
@@ -110,8 +121,8 @@ def test_pptx_extracts_slide_heading_and_text() -> None:
 
     expected_blocks: list[Block] = [
         Section(SectionKind.SLIDE, "1"),
-        Paragraph("PPTX test"),
-        Paragraph("Document engine works!"),
+        Heading(2, "PPTX test"),
+        ListBlock((ListItem("Document engine works!"),), ordered=False),
     ]
     assert blocks == expected_blocks, "the slide heading or text was not extracted"
 
@@ -143,6 +154,125 @@ def test_pptx_keeps_external_entity_content_out_of_the_text(tmp_path: Path) -> N
 
     expected_blocks: list[Block] = [
         Section(SectionKind.SLIDE, "1"),
-        Paragraph("PPTX test"),
+        Heading(2, "PPTX test"),
     ]
     assert blocks == expected_blocks, "an external entity was resolved into the text"
+
+
+def test_pptx_yields_a_centered_title_as_a_second_level_heading() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[0])
+    slide.shapes.title.text = "Jahresbericht 2026"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Heading(2, "Jahresbericht 2026"),
+    ]
+    assert blocks == expected_blocks, "a centered title did not become a heading"
+
+
+def test_pptx_joins_the_lines_of_a_title_with_spaces() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    frame = slide.shapes.title.text_frame
+    frame.text = "Erste Zeile"
+    frame.paragraphs[0].add_line_break()
+    frame.add_paragraph().text = "zweite №2"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Heading(2, "Erste Zeile zweite №2"),
+    ]
+    assert blocks == expected_blocks, "the lines of a title were not joined"
+
+
+def test_pptx_skips_a_title_without_text() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = " \t "
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [Section(SectionKind.SLIDE, "1")]
+    assert blocks == expected_blocks, "a title without text became a heading"
+
+
+def test_pptx_keeps_a_subtitle_as_a_paragraph() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[0])
+    slide.placeholders[1].text = "Untertitel 7b"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Paragraph("Untertitel 7b"),
+    ]
+    assert blocks == expected_blocks, "a subtitle did not stay a paragraph"
+
+
+def test_pptx_nests_a_body_paragraph_under_the_paragraph_of_the_level_above() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+    frame = slide.placeholders[1].text_frame
+    frame.text = "Risiken"
+    detail = frame.add_paragraph()
+    detail.text = "Lieferzeit +3 Wochen"
+    detail.level = 1
+    frame.add_paragraph().text = "Chancen"
+
+    blocks = _blocks(_saved(presentation))
+
+    nested = ListBlock((ListItem("Lieferzeit +3 Wochen"),), ordered=False)
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        ListBlock((ListItem("Risiken", (nested,)), ListItem("Chancen")), ordered=False),
+    ]
+    assert blocks == expected_blocks, "a body paragraph did not nest by its level"
+
+
+def test_pptx_skips_a_body_paragraph_without_text() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+    frame = slide.placeholders[1].text_frame
+    frame.text = "Punkt Ω"
+    frame.add_paragraph().text = "   "
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        ListBlock((ListItem("Punkt Ω"),), ordered=False),
+    ]
+    assert blocks == expected_blocks, "a body paragraph without text became an item"
+
+
+def test_pptx_yields_the_speaker_notes_as_a_note_after_the_shapes() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "Agenda"
+    slide.notes_slide.notes_text_frame.text = "Pause nach 20 min\nFragen sammeln"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [
+        Section(SectionKind.SLIDE, "1"),
+        Heading(2, "Agenda"),
+        Note("Pause nach 20 min\nFragen sammeln"),
+    ]
+    assert blocks == expected_blocks, "the speaker notes did not follow the slide"
+
+
+def test_pptx_skips_speaker_notes_without_text() -> None:
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    slide.notes_slide.notes_text_frame.text = "\n  \n"
+
+    blocks = _blocks(_saved(presentation))
+
+    expected_blocks: list[Block] = [Section(SectionKind.SLIDE, "1")]
+    assert blocks == expected_blocks, "speaker notes without text became a note"

@@ -12,6 +12,7 @@ from enum import StrEnum
 from audiodoc.document_engine.text_budget import StopReason
 
 MAX_HEADING_LEVEL = 6
+SLIDE_TITLE_LEVEL = 2
 
 
 class SectionKind(StrEnum):

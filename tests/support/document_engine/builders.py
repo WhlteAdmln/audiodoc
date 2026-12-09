@@ -554,6 +554,24 @@ def create_odp_blocks(blocks: tuple[tuple[str, str], ...]) -> bytes:
     return output.getvalue()
 
 
+ODP_CONTENT_NAMESPACES = (
+    f"{ODF_CONTENT_NAMESPACES} "
+    'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+    'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"'
+)
+
+
+def create_odp_content(pages: str, styles: str = "") -> bytes:
+    """Create an ODP presentation from the XML of its pages and automatic styles."""
+    content = (
+        f"<office:document-content {ODP_CONTENT_NAMESPACES}>"
+        f"<office:automatic-styles>{styles}</office:automatic-styles>"
+        "<office:body><office:presentation>"
+        f"{pages}</office:presentation></office:body></office:document-content>"
+    )
+    return replace_member(create_odp(), "content.xml", content.encode())
+
+
 def create_scanned_pdf() -> bytes:
     """Create a PDF with a text page and a scanned image page."""
     pymupdf = import_module("pymupdf")
