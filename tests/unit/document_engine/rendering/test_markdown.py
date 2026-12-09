@@ -83,7 +83,8 @@ def test_renders_an_omission_as_nothing() -> None:
 
 
 def test_renders_an_unordered_list_with_nested_items() -> None:
-    items = (ListItem("Äpfel", (ListItem("Boskop"),)), ListItem("Birnen"))
+    nested = (ListBlock((ListItem("Boskop"),), ordered=False),)
+    items = (ListItem("Äpfel", nested), ListItem("Birnen"))
     fragments = tuple(MarkdownRenderer().render(ListBlock(items, ordered=False)))
     expected = (Fragment("- Äpfel\n  - Boskop\n- Birnen", "\n\n"),)
     assert fragments == expected, "the unordered list markup changed"
@@ -97,11 +98,40 @@ def test_numbers_the_items_of_an_ordered_list() -> None:
 
 
 def test_indents_nested_items_by_the_width_of_their_marker() -> None:
-    tail = ListItem("Schritt 10", (ListItem("Kontrolle", (ListItem("Bericht"),)),))
+    deepest = (ListBlock((ListItem("Bericht"),), ordered=True),)
+    nested = (ListBlock((ListItem("Kontrolle", deepest),), ordered=True),)
+    tail = ListItem("Schritt 10", nested)
     items = (*(ListItem(f"Schritt {number}") for number in range(1, 10)), tail)
     text = next(iter(MarkdownRenderer().render(ListBlock(items, ordered=True)))).text
     expected = "10. Schritt 10\n    1. Kontrolle\n       1. Bericht"
     assert text.endswith(expected), "a nested item is not indented under its marker"
+
+
+def test_bullets_an_unordered_list_nested_in_an_ordered_list() -> None:
+    nested = (ListBlock((ListItem("Salz"), ListItem("Kümmel")), ordered=False),)
+    block = ListBlock((ListItem("Teig würzen", nested),), ordered=True)
+    text = next(iter(MarkdownRenderer().render(block))).text
+    expected = "1. Teig würzen\n   - Salz\n   - Kümmel"
+    assert text == expected, "the nested unordered list was numbered"
+
+
+def test_numbers_an_ordered_list_nested_in_an_unordered_list() -> None:
+    nested = (ListBlock((ListItem("Пашпорт"), ListItem("Квиток")), ordered=True),)
+    block = ListBlock((ListItem("Зібрати", nested),), ordered=False)
+    text = next(iter(MarkdownRenderer().render(block))).text
+    expected = "- Зібрати\n  1. Пашпорт\n  2. Квиток"
+    assert text == expected, "the nested ordered list lost its numbers"
+
+
+def test_renders_each_list_nested_in_one_item_by_its_own_type() -> None:
+    nested = (
+        ListBlock((ListItem("Hammer"),), ordered=True),
+        ListBlock((ListItem("Nägel"),), ordered=False),
+    )
+    block = ListBlock((ListItem("Werkbank", nested),), ordered=False)
+    text = next(iter(MarkdownRenderer().render(block))).text
+    expected = "- Werkbank\n  1. Hammer\n  - Nägel"
+    assert text == expected, "a second nested list took the type of the first"
 
 
 def test_renders_the_header_of_a_table_with_its_delimiter_row() -> None:

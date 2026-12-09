@@ -142,16 +142,22 @@ def _text(tag: Tag) -> str:
     return " ".join(_lines(_events(tag, NO_UNITS)))
 
 
-def _item(tag: Tag, depth: int) -> ListItem:
-    """Return a list item with the lists under it as nested items."""
-    events = list(_events(tag, LIST_TAGS))
-    nested = tuple(
-        item
-        for event in events
-        if isinstance(event, Tag)
-        for item in _items(event, depth + 1)
+def _lists(tags: Iterable[Tag], depth: int) -> tuple[ListBlock, ...]:
+    """Return the lists of the tags at a depth, each of its own type, with items."""
+    return tuple(
+        block
+        for tag in tags
+        if (
+            block := ListBlock(_items(tag, depth), ordered=tag.name == ORDERED_LIST_TAG)
+        ).items
     )
-    return ListItem(" ".join(_lines(events)), nested)
+
+
+def _item(tag: Tag, depth: int) -> ListItem:
+    """Return a list item with the lists under it."""
+    events = list(_events(tag, LIST_TAGS))
+    lists = _lists((event for event in events if isinstance(event, Tag)), depth + 1)
+    return ListItem(" ".join(_lines(events)), lists)
 
 
 def _items(tag: Tag, depth: int) -> tuple[ListItem, ...]:
@@ -166,12 +172,12 @@ def _items(tag: Tag, depth: int) -> tuple[ListItem, ...]:
     items: list[ListItem] = []
     for child in tag.find_all((ITEM_TAG, *LIST_TAGS), recursive=False):
         if child.name != ITEM_TAG:
-            nested = _items(child, depth + 1)
             if items:
-                items[-1] = ListItem(items[-1].text, items[-1].items + nested)
+                lists = items[-1].lists + _lists((child,), depth + 1)
+                items[-1] = ListItem(items[-1].text, lists)
             else:
-                items.extend(nested)
-        elif (item := _item(child, depth)).text or item.items:
+                items.extend(_items(child, depth + 1))
+        elif (item := _item(child, depth)).text or item.lists:
             items.append(item)
     return tuple(items)
 
@@ -219,9 +225,8 @@ def _table(table: Tag) -> Iterator[Block]:
 
 
 def _list(tag: Tag) -> Iterator[Block]:
-    """Yield the list with its nested items, if it has any."""
-    if items := _items(tag, 1):
-        yield ListBlock(items, ordered=tag.name == ORDERED_LIST_TAG)
+    """Yield the list with its nested lists, if it has items."""
+    yield from _lists((tag,), 1)
 
 
 def _preformatted(tag: Tag) -> Iterator[Block]:

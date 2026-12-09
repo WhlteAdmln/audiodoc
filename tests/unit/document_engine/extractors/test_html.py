@@ -105,7 +105,14 @@ def test_html_turns_an_unordered_list_into_nested_items() -> None:
     expected_blocks: list[Block] = [
         ListBlock(
             (
-                ListItem("Obst", (ListItem("Boskop"), ListItem("Elstar"))),
+                ListItem(
+                    "Obst",
+                    (
+                        ListBlock(
+                            (ListItem("Boskop"), ListItem("Elstar")), ordered=False
+                        ),
+                    ),
+                ),
                 ListItem("Brot"),
             ),
             ordered=False,
@@ -127,7 +134,10 @@ def test_html_turns_an_ordered_list_into_an_ordered_list_block() -> None:
 def test_html_nests_a_list_placed_directly_in_a_list_under_the_previous_item() -> None:
     blocks = _blocks(b"<ul><li>Werkzeug</li><ul><li>Zange</li></ul></ul>")
     expected_blocks: list[Block] = [
-        ListBlock((ListItem("Werkzeug", (ListItem("Zange"),)),), ordered=False)
+        ListBlock(
+            (ListItem("Werkzeug", (ListBlock((ListItem("Zange"),), ordered=False),)),),
+            ordered=False,
+        )
     ]
     assert blocks == expected_blocks, "the stray nested list was not nested"
 
@@ -143,7 +153,10 @@ def test_html_lifts_a_list_placed_first_in_a_list_to_its_items() -> None:
 def test_html_keeps_an_item_without_text_that_holds_a_nested_list() -> None:
     blocks = _blocks(b"<ul><li><ul><li>Rinde</li></ul></li></ul>")
     expected_blocks: list[Block] = [
-        ListBlock((ListItem("", (ListItem("Rinde"),)),), ordered=False)
+        ListBlock(
+            (ListItem("", (ListBlock((ListItem("Rinde"),), ordered=False),)),),
+            ordered=False,
+        )
     ]
     assert blocks == expected_blocks, "the item holding a nested list was dropped"
 
@@ -152,15 +165,42 @@ def test_html_joins_the_items_nested_deeper_than_the_list_depth_cap() -> None:
     depth = 5000
     texts = [f"Ebene {level}" for level in range(1, depth + 1)]
     data = "".join(f"<ul><li>{text}" for text in texts) + "</li></ul>" * depth
-    deepest = (ListItem(" ".join(texts[MAX_LIST_DEPTH:])),)
-    items = reduce(
-        lambda inner, text: (ListItem(text, inner),),
+    deepest = ListBlock((ListItem(" ".join(texts[MAX_LIST_DEPTH:])),), ordered=False)
+    outermost = reduce(
+        lambda inner, text: ListBlock((ListItem(text, (inner,)),), ordered=False),
         reversed(texts[:MAX_LIST_DEPTH]),
         deepest,
     )
     blocks = _blocks(data.encode())
-    expected_blocks: list[Block] = [ListBlock(items, ordered=False)]
+    expected_blocks: list[Block] = [outermost]
     assert blocks == expected_blocks, "items past the depth cap were not joined"
+
+
+def test_html_keeps_the_type_of_an_ordered_list_nested_in_an_unordered_list() -> None:
+    blocks = _blocks(b"<ul><li>Reise<ol><li>Pass</li><li>Visum</li></ol></li></ul>")
+    nested = (ListBlock((ListItem("Pass"), ListItem("Visum")), ordered=True),)
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Reise", nested),), ordered=False)
+    ]
+    assert blocks == expected_blocks, "the nested ordered list lost its type"
+
+
+def test_html_keeps_the_type_of_an_unordered_list_nested_in_an_ordered_list() -> None:
+    blocks = _blocks("<ol><li>Крок<ul><li>Mehl</li></ul></li></ol>".encode())
+    nested = (ListBlock((ListItem("Mehl"),), ordered=False),)
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Крок", nested),), ordered=True)
+    ]
+    assert blocks == expected_blocks, "the nested unordered list lost its type"
+
+
+def test_html_keeps_the_type_of_a_list_placed_directly_in_a_list() -> None:
+    blocks = _blocks(b"<ul><li>Garten</li><ol><li>Graben</li></ol></ul>")
+    nested = (ListBlock((ListItem("Graben"),), ordered=True),)
+    expected_blocks: list[Block] = [
+        ListBlock((ListItem("Garten", nested),), ordered=False)
+    ]
+    assert blocks == expected_blocks, "the stray nested list lost its type"
 
 
 def test_html_turns_a_table_into_rows_of_cell_texts() -> None:
